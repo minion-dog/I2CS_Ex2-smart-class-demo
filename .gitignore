@@ -9,6 +9,7 @@ android/.idea/
 *.iml
 server/data.json
 server/tokens.json
+server/pdfs.json
 server/lecturer-password.txt
 server/*.tmp
 server/__pycache__/

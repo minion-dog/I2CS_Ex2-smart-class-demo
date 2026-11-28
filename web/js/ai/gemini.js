@@ -16,9 +16,10 @@ export const GEMINI = Object.freeze({
  * Turns OpenAI-style messages into a Gemini request body.
  * system -> systemInstruction, assistant -> role "model".
  * @param {{role:string, content:string}[]} messages - the conversation
+ * @param {boolean} [json] - true to ask for a JSON answer
  * @returns {object} the request body
  */
-export function toGeminiBody(messages)
+export function toGeminiBody(messages, json)
 {
     const system = messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n\n');
     const contents = messages.filter((m) => m.role !== 'system').map((m) => ({
@@ -26,6 +27,10 @@ export function toGeminiBody(messages)
         parts: [{ text: m.content }]
     }));
     const body = { contents: contents, generationConfig: { temperature: 0.3 } };
+    if (json)
+    {
+        body.generationConfig.responseMimeType = 'application/json';
+    }
     if (system !== '')
     {
         body.systemInstruction = { parts: [{ text: system }] };
@@ -52,11 +57,14 @@ export function textOf(data)
  * Asks Gemini.
  * @param {string|function} key - the API key, or a sender function
  * @param {{role:string, content:string}[]} messages - the conversation
+ * @param {{json?:boolean, check?:string}} [opts] - json: ask for a JSON answer; check: the assignment
+ *        a student's check belongs to (the Worker counts it against the daily limit)
  * @returns {Promise<string>} the answer
  */
-export async function geminiChat(key, messages)
+export async function geminiChat(key, messages, opts)
 {
-    return textOf(await call(key, toGeminiBody(messages)));
+    const o = opts || {};
+    return textOf(await call(key, toGeminiBody(messages, o.json === true), o.check ? { check: o.check } : null));
 }
 
 /**
@@ -128,13 +136,14 @@ export function visionBody(prompt, base64, json)
  * @param {string|function(object):Promise<object>} auth - the API key, or a sender
  *        function (the Cloudflare Worker route: the key never reaches this browser)
  * @param {object} body - request body
+ * @param {{check:string}|null} [extra] - context for the Worker (a student's check)
  * @returns {Promise<object>} the response body
  */
-async function call(auth, body)
+async function call(auth, body, extra)
 {
     if (typeof auth === 'function')
     {
-        return auth(body);
+        return auth(body, extra || null);
     }
     const res = await fetch(GEMINI.BASE + GEMINI.MODEL + ':generateContent', {
         method: 'POST',

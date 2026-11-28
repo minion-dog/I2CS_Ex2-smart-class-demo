@@ -14,6 +14,7 @@
 // phone, show as "waiting to send", and are sent when the server is back.
 
 import { FakeStore } from './fake-store.js';
+import { HW, splitParts } from '../core/assignments.js';
 
 const POLL_MS = 1000;                       // how often to ask the server for news
 const TOKEN_KEY = 'smartclass-lan-token';
@@ -219,10 +220,54 @@ export class LanStore extends FakeStore
         await this.act({ type: 'addTranscript', sid: sid, index: index, text: text });
     }
 
-    /** @override */
+    /**
+     * Creates the assignment, then sends the PDF in pieces (a request is limited in size);
+     * the PDF is kept beside the database, not in the state that is polled every second.
+     * @override
+     */
     async createAssignment(a)
     {
-        return this.act({ type: 'createAssignment', assignment: a });
+        const parts = a.pdf && a.pdf.data ? splitParts(a.pdf.data, HW.PART_CHARS) : [];
+        const meta = parts.length > 0 ? { name: a.pdf.name, size: a.pdf.size, parts: parts.length } : null;
+        const aid = await this.act({
+            type: 'createAssignment',
+            assignment: { title: a.title, requirements: a.requirements || '', due: a.due || '', dueAt: a.dueAt || 0, pdf: meta }
+        });
+        for (let i = 0; i < parts.length; i++)
+        {
+            await this.act({ type: 'pdfPart', aid: aid, index: i, data: parts[i] });
+        }
+        return aid;
+    }
+
+    /** @override */
+    async updateAssignment(aid, fields)
+    {
+        await this.act({ type: 'updateAssignment', aid: aid, fields: fields });
+    }
+
+    /** @override */
+    async assignmentPdf(aid)
+    {
+        const res = await fetch('/api/pdf?aid=' + encodeURIComponent(aid), { headers: { Authorization: 'Bearer ' + this.token } });
+        if (!res.ok)
+        {
+            return null;
+        }
+        const data = await res.json();
+        return Array.isArray(data.parts) && data.parts.length > 0 ? data.parts.join('') : null;
+    }
+
+    /** @override */
+    async takeCheck(aid)
+    {
+        return this.act({ type: 'takeCheck', aid: aid });
+    }
+
+    /** @override */
+    async saveDigest(aid, line)
+    {
+        await this.act({ type: 'saveDigest', aid: aid, line: line });
     }
 
     /** @override */

@@ -13,6 +13,8 @@ import { newSessionId, isCurrentCode } from '../core/payload.js';
 import { FACES, claimId, withIds } from '../core/faces.js';
 import { QUIZ, splitKey, newQuizState } from '../core/quiz.js';
 import { reactionId, cleanEmojis } from '../core/reactions.js';
+import { HW, nextCounter } from '../core/assignments.js';
+import { putText, getText, clearTexts } from './blob-db.js';
 
 const KEY = 'smartclass-demo-v1';
 const STATUS_PRESENT = 'present';       // scanned the flicker QR
@@ -668,16 +670,54 @@ export class FakeStore
 
     // ----------------------------------------------------- assignments
     /**
-     * Creates an assignment (lecturer).
-     * @param {{title:string, requirements:string, due:string}} a - assignment
+     * Creates an assignment (lecturer): the PDF, its text for the AI, and the deadline.
+     * @param {{title:string, requirements:string, due:string, dueAt:number,
+     *          pdf:?{name:string, size:number, data:string}}} a - assignment; pdf.data is base64
      * @returns {Promise<string>} id
      */
     async createAssignment(a)
     {
         const id = 'a' + Date.now().toString(36);
-        this.state.assignments[id] = Object.assign({ id: id, createdAt: Date.now(), submissions: {} }, a);
+        let pdf = null;
+        if (a.pdf && a.pdf.data)
+        {
+            await putText(pdfKey(id), a.pdf.data);
+            pdf = { name: a.pdf.name, size: a.pdf.size, parts: 1 };
+        }
+        this.state.assignments[id] = {
+            id: id, createdAt: Date.now(), title: a.title, requirements: a.requirements || '',
+            due: a.due || '', dueAt: a.dueAt || 0, pdf: pdf, submissions: {}, checks: {}, digest: {}
+        };
         this.commit();
         return id;
+    }
+
+    /**
+     * Changes an assignment's deadline or title (lecturer).
+     * @param {string} aid - assignment
+     * @param {{title?:string, due?:string, dueAt?:number}} fields - new values
+     */
+    async updateAssignment(aid, fields)
+    {
+        const a = this.state.assignments[aid];
+        for (const k of ['title', 'due', 'dueAt'])
+        {
+            if (fields[k] !== undefined)
+            {
+                a[k] = fields[k];
+            }
+        }
+        this.commit();
+    }
+
+    /**
+     * Reads the assignment's PDF.
+     * @param {string} aid - assignment
+     * @returns {Promise<string|null>} the PDF as base64, or null when there is none
+     */
+    async assignmentPdf(aid)
+    {
+        return getText(pdfKey(aid));
     }
 
     /**
@@ -687,11 +727,11 @@ export class FakeStore
      */
     watchAssignments(cb)
     {
-        return this.watch(() => Object.values(this.state.assignments).map(stripSubmissions).sort(newestCreated), cb);
+        return this.watch(() => Object.values(this.state.assignments).map(publicAssignment).sort(newestCreated), cb);
     }
 
     /**
-     * Submits or re-submits (student). Review, grade and feedback are kept.
+     * Submits or re-submits (student). Grade and feedback are kept.
      * @param {string} aid - assignment
      * @param {{repoUrl:string, files:{name:string,text:string}[]}} s - submission
      */
@@ -699,8 +739,9 @@ export class FakeStore
     {
         const subs = this.state.assignments[aid].submissions;
         const old = subs[this.user.email] || {};
+        const now = Date.now();
         subs[this.user.email] = Object.assign({}, old, {
-            email: this.user.email, name: this.user.name, repoUrl: s.repoUrl, files: s.files, submittedAt: Date.now()
+            email: this.user.email, name: this.user.name, repoUrl: s.repoUrl, files: s.files, submittedAt: now, receivedAt: now
         });
         this.commit();
     }
@@ -717,14 +758,70 @@ export class FakeStore
     }
 
     /**
-     * Sets review / grade / feedback (lecturer).
+     * Sets grade / feedback (lecturer).
      * @param {string} aid - assignment
      * @param {string} email - student
-     * @param {object} fields - {review?, grade?, feedback?}
+     * @param {object} fields - {grade?, feedback?}
      */
     async updateSubmission(aid, email, fields)
     {
         Object.assign(this.state.assignments[aid].submissions[email], fields);
+        this.commit();
+    }
+
+    /**
+     * Counts one AI check of the signed-in student (at most HW.CHECKS_PER_DAY a day per assignment).
+     * @param {string} aid - assignment
+     * @returns {Promise<{day:number, n:number}>} the counter after this check
+     * @throws {Error} 'check-limit' when today's checks are used up
+     */
+    async takeCheck(aid)
+    {
+        const a = this.state.assignments[aid];
+        a.checks = a.checks || {};
+        const next = nextCounter(a.checks[this.user.email] || null, Date.now(), HW.CHECKS_PER_DAY);
+        if (next === null)
+        {
+            throw new Error('check-limit');
+        }
+        a.checks[this.user.email] = next;
+        this.commit();
+        return next;
+    }
+
+    /**
+     * Watches the signed-in student's check counter of one assignment.
+     * @param {string} aid - assignment
+     * @param {function(?{day:number, n:number}):void} cb - receives the counter or null
+     * @returns {function():void} unsubscribe
+     */
+    watchChecks(aid, cb)
+    {
+        return this.watch(() => ((this.state.assignments[aid] || {}).checks || {})[this.user ? this.user.email : ''] || null, cb);
+    }
+
+    /**
+     * The anonymous sentences about the OTHER students' work (for the comparison in a check).
+     * @param {string} aid - assignment
+     * @returns {Promise<string[]>} sentences, no names
+     */
+    async classDigest(aid)
+    {
+        const digest = (this.state.assignments[aid] || {}).digest || {};
+        const me = this.user ? this.user.email : '';
+        return Object.keys(digest).filter((k) => k !== me).map((k) => digest[k]).slice(0, HW.DIGEST_PEERS);
+    }
+
+    /**
+     * Saves the anonymous sentence about the signed-in student's own work (replaces the old one).
+     * @param {string} aid - assignment
+     * @param {string} line - one or two neutral sentences, no names
+     */
+    async saveDigest(aid, line)
+    {
+        const a = this.state.assignments[aid];
+        a.digest = a.digest || {};
+        a.digest[this.user.email] = String(line).slice(0, HW.DIGEST_CHARS);
         this.commit();
     }
 
@@ -733,6 +830,7 @@ export class FakeStore
     async resetDemo()
     {
         this.state = emptyState();
+        await clearTexts();
         this.commit();
     }
 
@@ -884,15 +982,28 @@ function clone(v)
 }
 
 /**
- * Copies an assignment without its submissions.
+ * Copies an assignment without what belongs to single students (submissions, check counters,
+ * digest sentences).
  * @param {object} a - assignment
  * @returns {object} copy
  */
-function stripSubmissions(a)
+function publicAssignment(a)
 {
     const c = Object.assign({}, a);
     delete c.submissions;
+    delete c.checks;
+    delete c.digest;
     return c;
+}
+
+/**
+ * The key of an assignment's PDF in the demo file store.
+ * @param {string} aid - assignment
+ * @returns {string} key
+ */
+function pdfKey(aid)
+{
+    return 'pdf:' + aid;
 }
 
 /**

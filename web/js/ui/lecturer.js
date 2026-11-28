@@ -18,14 +18,15 @@ import { buildAttendanceSheet, STATUS } from '../core/sheet.js';
 import { parseCsv, rosterFromRows } from '../core/classlist.js';
 import { writeXlsx, readXlsx } from '../core/xlsx.js';
 import { initAi, aiReady, chat } from '../ai/ai.js';
-import { summaryPrompt, submissionText, reviewPrompt, reviewSummaryLine } from '../ai/prompts.js';
-import { fetchRepoFiles } from '../ai/github.js';
+import { summaryPrompt } from '../ai/prompts.js';
 import { findFaces, checkRequest } from '../ai/facefind.js';
 import { FaceView } from './faceview.js';
 import { setupQuizHost } from './quiz-host.js';
 import { cleanSlots, dueSlot } from '../core/schedule.js';
 import { exportEverything } from './export.js';
 import { FACES, claimsOf, photoStats, compareWithScans, storedSize } from '../core/faces.js';
+import { HW, dueMs, dueFromInputs, dueInputs, lateBy, span, timeLeft, titleFromFile, bytesToBase64, notSubmitted } from '../core/assignments.js';
+import { openPdf } from './pdf-open.js';
 
 // ---------------------------------------------------------------------
 //  CONSTANTS & FIELDS
@@ -33,6 +34,11 @@ import { FACES, claimsOf, photoStats, compareWithScans, storedSize } from '../co
 
 
 const $ = (id) => document.getElementById(id);
+
+/** A PDF with less text than this is probably a scan (the AI check then has only the title). */
+const MIN_SHEET_CHARS = 40;
+/** The time of day a new deadline starts with. */
+const DEFAULT_DUE_TIME = '23:59';
 
 const { store, user } = await startPage('lecturer');
 let sessions = [];
@@ -87,7 +93,12 @@ setupTabs($('tabs'), (name) =>
     }
 });
 $('session-title').value = defaultTitle();
-initAi(store);                         // the built-in key: no settings for the lecturer
+// The built-in key: no settings for the lecturer. Where the AI is not connected yet
+// (the public demo), the recording card says so instead of failing on a click.
+initAi(store).catch(() => false).then((ready) =>
+{
+    $('ai-off').hidden = ready;
+});
 roster = await store.listRoster();
 fillRosterOptions();
 
@@ -203,11 +214,16 @@ $('close-view').onclick = () =>
     closeLive();
 };
 
-/** "Now in the lecture" shortcuts: jump to the quiz, the class photo, or the sheet to export. */
+/** "Now in the lecture" shortcuts: jump to the quiz, the recording and summary, the class photo, or the sheet to export. */
 $('act-quiz').onclick = () =>
 {
     $('quiz-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
     $('quiz-now').focus({ preventScroll: true });
+};
+$('act-record').onclick = () =>
+{
+    $('rec-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    $('rec-start').focus({ preventScroll: true });
 };
 $('act-photo').onclick = () => $('photo-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
 $('act-export').onclick = () => document.querySelector('[data-tab="sheet"]').click();
@@ -889,33 +905,182 @@ function fillRosterOptions()
 // ---------------------------------------------------------------------
 //  ASSIGNMENTS
 // ---------------------------------------------------------------------
+// Decision (28 Nov 2026): the lecturer gives an assignment the way it is
+// really given: upload the PDF, set the deadline (it can be moved later).
+// There is no AI on this side: the AI check is the student's tool, before
+// submitting. Here the lecturer sees who submitted, on time or late, and
+// gives the grade and feedback.
 
 let assignments = [];
 let currentAssignment = null;
 let stopSubs = null;
 let submissions = [];
+let chosenPdf = null;            // {name, size, data (base64), text} of the file picked in the form
 
+let assignmentsJson = '';
+let submissionsJson = '';
+
+// The demo and local stores call back on every change of the data; the lists are redrawn
+// only when they really changed, so a deadline or a grade being typed is not wiped.
 store.watchAssignments((list) =>
 {
-    assignments = list;
-    fill($('a-list'), ...list.map((a) => el('li', {}, [
-        el('span', { class: 'grow', text: a.title }),
-        el('span', { class: 'muted', text: a.due || '' }),
-        el('button', { class: 'secondary small', text: t('submissions'), onclick: () => openAssignment(a) })
-    ])));
-});
-
-$('a-create').onclick = async () =>
-{
-    const title = $('a-title').value.trim();
-    if (title === '')
+    const json = JSON.stringify(list);
+    if (json === assignmentsJson)
     {
         return;
     }
-    await store.createAssignment({ title: title, requirements: $('a-req').value.trim(), due: $('a-due').value });
-    $('a-title').value = '';
-    $('a-req').value = '';
+    assignmentsJson = json;
+    assignments = list;
+    $('a-empty').hidden = list.length > 0;
+    fill($('a-list'), ...list.map(assignmentRow));
+    if (currentAssignment !== null)
+    {
+        const again = list.find((a) => a.id === currentAssignment.id);
+        if (again)
+        {
+            currentAssignment = again;               // the deadline may have moved: redraw on time / late
+            drawSubmissions();
+        }
+    }
+});
+
+$('a-pdf').onchange = async (ev) =>
+{
+    const file = ev.target.files[0];
+    chosenPdf = null;
+    $('a-drop').classList.remove('ready');
+    if (!file)
+    {
+        return;
+    }
+    if (file.size > HW.PDF_MAX_BYTES)
+    {
+        ev.target.value = '';
+        toast(t('pdfTooBig'), 'warn');
+        return;
+    }
+    $('a-pdf-name').textContent = file.name;
+    $('a-pdf-info').textContent = t('pdfReading');
+    try
+    {
+        const buffer = await file.arrayBuffer();
+        const { pdfText } = await import('./pdf-text.js');
+        const read = await pdfText(buffer, HW.REQUIREMENTS_CHARS);
+        chosenPdf = { name: file.name, size: file.size, data: bytesToBase64(new Uint8Array(buffer)), text: read.text };
+        $('a-drop').classList.add('ready');
+        $('a-pdf-info').textContent = t('pdfPages').replace('{n}', read.pages).replace('{kb}', Math.max(1, Math.round(file.size / 1024)));
+        if (read.text.length < MIN_SHEET_CHARS)
+        {
+            toast(t('pdfNoText'), 'warn');
+        }
+        if ($('a-title').value.trim() === '')
+        {
+            $('a-title').value = titleFromFile(file.name);
+        }
+    }
+    catch (e)
+    {
+        ev.target.value = '';
+        $('a-pdf-name').textContent = t('choosePdf');
+        $('a-pdf-info').textContent = t('choosePdfHint');
+        toast(t('pdfBad'), 'error');
+    }
 };
+
+$('a-create').onclick = async () =>
+{
+    if (chosenPdf === null)
+    {
+        toast(t('needPdf'), 'warn');
+        return;
+    }
+    const title = $('a-title').value.trim() || titleFromFile(chosenPdf.name);
+    const dueAt = dueFromInputs($('a-due').value, $('a-due-time').value);
+    $('a-create').disabled = true;
+    $('a-status').textContent = t('publishing');
+    try
+    {
+        await store.createAssignment({
+            title: title, requirements: chosenPdf.text, due: $('a-due').value, dueAt: dueAt,
+            pdf: { name: chosenPdf.name, size: chosenPdf.size, data: chosenPdf.data }
+        });
+        chosenPdf = null;
+        $('a-pdf').value = '';
+        $('a-title').value = '';
+        $('a-due').value = '';
+        $('a-due-time').value = DEFAULT_DUE_TIME;
+        $('a-drop').classList.remove('ready');
+        $('a-pdf-name').textContent = t('choosePdf');
+        $('a-pdf-info').textContent = t('choosePdfHint');
+        $('a-status').textContent = '';
+        toast('✓ ' + t('published'));
+    }
+    catch (e)
+    {
+        $('a-status').textContent = t('error') + ': ' + e.message;
+    }
+    $('a-create').disabled = false;
+};
+
+/**
+ * One assignment in the list: title, deadline, open the PDF, move the deadline, see submissions.
+ * @param {object} a - assignment
+ * @returns {Element} row
+ */
+function assignmentRow(a)
+{
+    const due = dueMs(a);
+    const inputs = dueInputs(due);
+    const date = el('input', { type: 'date', value: inputs.date, 'aria-label': t('due') });
+    const time = el('input', { type: 'time', value: inputs.time || DEFAULT_DUE_TIME, 'aria-label': t('dueTime') });
+    const edit = el('div', { class: 'row due-edit', hidden: true }, [
+        date, time,
+        el('button', {
+            class: 'small', text: t('save'),
+            onclick: async () =>
+            {
+                try
+                {
+                    await store.updateAssignment(a.id, { due: date.value, dueAt: dueFromInputs(date.value, time.value) });
+                    toast('✓ ' + t('dueChanged'));
+                }
+                catch (e)
+                {
+                    toast(t('error') + ': ' + e.message, 'error');
+                }
+            }
+        })
+    ]);
+    const open = currentAssignment !== null && currentAssignment.id === a.id;
+    return el('div', { class: 'a-item' + (open ? ' open' : '') }, [
+        el('div', { class: 'row' }, [
+            el('b', { class: 'grow', text: a.title }),
+            el('span', { class: 'badge ' + (due === 0 ? '' : timeLeft(a, Date.now()).state), text: due === 0 ? t('noDue') : when(due) })
+        ]),
+        el('div', { class: 'row a-actions' }, [
+            a.pdf ? el('button', { class: 'secondary small', text: 'PDF', title: t('openPdf'), onclick: () => showPdf(a) }) : null,
+            el('button', { class: 'secondary small', text: t('changeDue'), onclick: () => { edit.hidden = !edit.hidden; } }),
+            el('button', { class: 'small', text: t('submissions'), onclick: () => openAssignment(a) })
+        ]),
+        edit
+    ]);
+}
+
+/**
+ * Opens an assignment's PDF in a new tab.
+ * @param {object} a - assignment
+ */
+async function showPdf(a)
+{
+    try
+    {
+        await openPdf(store, a);
+    }
+    catch (e)
+    {
+        toast(t('pdfBad'), 'error');
+    }
+}
 
 /**
  * Shows the submissions of one assignment.
@@ -924,39 +1089,89 @@ $('a-create').onclick = async () =>
 function openAssignment(a)
 {
     currentAssignment = a;
-    $('a-current').textContent = t('submissions') + ' · ' + a.title;
-    $('a-review-all').hidden = false;
+    $('a-subs-card').hidden = false;
+    fill($('a-list'), ...assignments.map(assignmentRow));
     if (stopSubs)
     {
         stopSubs();
     }
+    submissionsJson = '';
     stopSubs = store.watchSubmissions(a.id, (list) =>
     {
+        const json = JSON.stringify(list);
+        if (json === submissionsJson)
+        {
+            return;
+        }
+        submissionsJson = json;
         submissions = list;
-        fill($('a-subs'), ...list.map(submissionCard));
+        drawSubmissions();
     });
+    $('a-subs-card').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+/** Draws the submissions card: the count, each submission, and who did not submit yet. */
+function drawSubmissions()
+{
+    const a = currentAssignment;
+    const students = roster.filter((r) => !r.staff);
+    $('a-current').textContent = t('submissions') + ' · ' + a.title;
+    $('a-count').textContent = t('submittedCount').replace('{a}', submissions.length).replace('{b}', students.length);
+    const sorted = submissions.slice().sort((x, y) => sentAt(y) - sentAt(x));
+    fill($('a-subs'), ...(sorted.length > 0 ? sorted.map(submissionCard) : [el('p', { class: 'att-empty', text: t('noSubmissions') })]));
+    const missing = notSubmitted(roster, submissions);
+    $('a-missing-box').hidden = missing.length === 0;
+    $('a-missing-title').textContent = t('notSubmittedYet').replace('{n}', missing.length);
+    $('a-missing').textContent = missing.map((r) => r.first + ' ' + r.last).join(' · ');
 }
 
 /**
- * Builds the card of one submission: links, AI review, grade and feedback.
+ * When a submission arrived: the server's time when known, the phone's otherwise.
+ * @param {object} s - submission
+ * @returns {number} ms
+ */
+function sentAt(s)
+{
+    return s.receivedAt || s.submittedAt || 0;
+}
+
+/**
+ * "On time" or "late by 3 hours" for a submission.
+ * @param {object} a - assignment
+ * @param {object} s - submission
+ * @returns {Element} badge
+ */
+function timingBadge(a, s)
+{
+    const late = lateBy(a, sentAt(s));
+    if (late === 0)
+    {
+        return el('span', { class: 'badge present', text: t('onTime') });
+    }
+    const by = span(late);
+    return el('span', { class: 'badge over', text: t('lateBy').replace('{n}', by.n).replace('{unit}', t('unit_' + by.unit)) });
+}
+
+/**
+ * Builds the card of one submission: when, link and files, grade and feedback.
  * @param {object} s - submission
  * @returns {Element} card
  */
 function submissionCard(s)
 {
-    const grade = el('input', { type: 'number', min: 0, max: 100, value: s.grade !== undefined && s.grade !== null ? s.grade : '' });
-    const feedback = el('textarea', { rows: 2 });
+    const grade = el('input', { type: 'number', min: 0, max: 100, value: s.grade !== undefined && s.grade !== null ? s.grade : '', 'aria-label': t('grade') });
+    const feedback = el('textarea', { rows: 2, 'aria-label': t('feedback') });
     feedback.value = s.feedback || '';
-    return el('div', { class: 'comment' }, [
-        el('div', { class: 'meta' }, [el('b', { text: displayName(s.email) }), el('span', { text: when(s.submittedAt) })]),
-        safeLink(s.repoUrl),
-        el('p', { class: 'muted', text: (s.files || []).map((f) => f.name).join(', ') }),
-        s.review ? el('details', {}, [el('summary', { text: t('aiReview') }), el('p', { text: s.review })]) : null,
-        el('div', { class: 'row' }, [
-            el('button', { class: 'secondary small', text: t('aiReview'), onclick: () => reviewOne(s) }),
-            el('label', { class: 'check', text: t('grade') }),
-            grade
+    const names = (s.files || []).map((f) => f.name).join(', ');
+    return el('div', { class: 'comment sub' }, [
+        el('div', { class: 'meta' }, [
+            el('b', { text: displayName(s.email) }),
+            timingBadge(currentAssignment, s),
+            el('span', { text: when(sentAt(s)) })
         ]),
+        safeLink(s.repoUrl),
+        names ? el('p', { class: 'muted', text: names }) : null,
+        el('div', { class: 'row' }, [el('label', { class: 'check', text: t('grade') }), grade]),
         el('label', { text: t('feedback') }),
         feedback,
         el('p', {}, [el('button', {
@@ -971,44 +1186,6 @@ function submissionCard(s)
         })])
     ]);
 }
-
-/**
- * Runs the AI review of one submission, comparing it with the others.
- * @param {object} s - submission
- */
-async function reviewOne(s)
-{
-    if (!requireAi())
-    {
-        return;
-    }
-    toast(t('working'));
-    try
-    {
-        let files = s.files || [];
-        if (s.repoUrl)
-        {
-            files = files.concat(await fetchRepoFiles(s.repoUrl));
-        }
-        const peers = submissions.filter((o) => o.email !== s.email && o.review).map((o) => reviewSummaryLine(o.review));
-        const review = await chat(reviewPrompt(currentAssignment.requirements || currentAssignment.title,
-            submissionText(files), peers, lang()));
-        await store.updateSubmission(currentAssignment.id, s.email, { review: review });
-        toast('✓');
-    }
-    catch (e)
-    {
-        toast(t('error') + ': ' + e.message, 'error');
-    }
-}
-
-$('a-review-all').onclick = async () =>
-{
-    for (const s of submissions)
-    {
-        await reviewOne(s);
-    }
-};
 
 // ---------------------------------------------------------------------
 //  LOW-LEVEL HELPERS

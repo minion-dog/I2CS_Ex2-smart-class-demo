@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import com.google.android.gms.tasks.OnCompleteListener;
 import com.google.android.gms.tasks.Task;
 import com.google.android.gms.tasks.Tasks;
+import com.google.firebase.Timestamp;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.DocumentReference;
@@ -881,21 +882,8 @@ public final class Repo
     //                ASSIGNMENTS
     // ==========================================
 
-    /**
-     * Creates an assignment (lecturer).
-     * @param (String) title Title.
-     * @param (String) requirements Requirements text.
-     * @param (String) due Due date as text.
-     */
-    public void createAssignment(String title, String requirements, String due)
-    {
-        Map<String, Object> m = new HashMap<String, Object>();
-        m.put("title", title);
-        m.put("requirements", requirements);
-        m.put("due", due);
-        m.put("createdAt", System.currentTimeMillis());
-        db.collection("assignments").add(m);
-    }
+    // An assignment is published from the website (the lecturer uploads the PDF and sets the
+    // deadline there), so the app has no "create assignment".
 
     /**
      * Watches assignments, newest first.
@@ -908,7 +896,9 @@ public final class Repo
     }
 
     /**
-     * Submits or re-submits (student). Review, grade and feedback stay as they are.
+     * Submits or re-submits (student). The grade and the feedback stay as they are.
+     * receivedAt is the SERVER's time: it decides on time / late, so the phone's clock
+     * cannot turn a late submission into one that was on time (the rules require it).
      * @param (String) aid Assignment.
      * @param (String) repoUrl GitHub link (may be empty).
      * @param (List&lt;Map&lt;String, Object&gt;&gt;) files Files as {name, text}.
@@ -922,6 +912,7 @@ public final class Repo
         m.put("repoUrl", repoUrl);
         m.put("files", files);
         m.put("submittedAt", System.currentTimeMillis());
+        m.put("receivedAt", FieldValue.serverTimestamp());
         submissionDoc(aid, myEmail()).set(m, SetOptions.merge()).addOnCompleteListener(new OnCompleteListener<Void>()
         {
             @Override
@@ -955,7 +946,7 @@ public final class Repo
     }
 
     /**
-     * Sets review, grade or feedback (lecturer).
+     * Sets the grade or the feedback (lecturer).
      * @param (String) aid Assignment.
      * @param (String) email Student.
      * @param (Map&lt;String, Object&gt;) fields Fields to set.
@@ -1098,6 +1089,26 @@ public final class Repo
     public static long num(DocumentSnapshot d, String field)
     {
         Object v = d.get(field);
+        if (v instanceof Number)
+        {
+            return ((Number) v).longValue();
+        }
+        return 0;
+    }
+
+    /**
+     * Reads a time field safely: a number of milliseconds, or a server time stamp.
+     * @param (DocumentSnapshot) d Document.
+     * @param (String) field Field name.
+     * @return (long) Epoch milliseconds, or 0 when missing (a server time that was not sent yet).
+     */
+    public static long time(DocumentSnapshot d, String field)
+    {
+        Object v = d.get(field);
+        if (v instanceof Timestamp)
+        {
+            return ((Timestamp) v).toDate().getTime();
+        }
         if (v instanceof Number)
         {
             return ((Number) v).longValue();

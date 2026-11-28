@@ -28,20 +28,12 @@
                 <button id="as-student" class="big" data-i18n="asStudent"></button>
                 <button id="as-lecturer" class="big secondary" data-i18n="asLecturer"></button>
             </div>
+            <!-- One button for everybody, and no password is typed in this site: the account is
+                 the Google account of the phone. The lecturer uses the same button. -->
             <div id="real-login">
                 <p class="hint" data-i18n="loginStudent"></p>
                 <button id="google" class="big" data-i18n="loginGoogle">כניסה עם Google</button>
-                <div class="or">· · ·</div>
-                <details>
-                    <summary data-i18n="loginLecturer">כניסת מרצה</summary>
-                    <form id="lecturer-form">
-                        <label for="lec-email" data-i18n="email"></label>
-                        <input id="lec-email" type="email" autocomplete="username" required>
-                        <label for="lec-pass" data-i18n="password"></label>
-                        <input id="lec-pass" type="password" autocomplete="current-password" required>
-                        <p><button type="submit" data-i18n="enter">כניסה</button></p>
-                    </form>
-                </details>
+                <p class="hint" data-i18n="loginNoPassword"></p>
             </div>
 
             <div id="lan-login" hidden>
