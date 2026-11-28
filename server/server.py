@@ -700,9 +700,19 @@ def urls() -> dict[str, str]:
     return {"pc": f"https://localhost:{PORT}/?lan=1", "phones": f"https://{lan_ip()}:{PORT}/?lan=1"}
 
 
+class ClassServer(ThreadingHTTPServer):
+    """The HTTP server, with room for a whole class that scans in the same seconds.
+
+    Python's default lets only 5 connections wait; the 6th phone that connects in the same
+    moment is refused. Found by TC-SRV-23 (40 automatic students at once).
+    """
+
+    request_queue_size = 128
+
+
 def make_server(port: int, use_tls: bool = True) -> ThreadingHTTPServer:
     """Creates the server (HTTPS with the demo certificate, or plain HTTP for tests)."""
-    httpd = ThreadingHTTPServer(("0.0.0.0", port), Handler)
+    httpd = ClassServer(("0.0.0.0", port), Handler)
     if use_tls:
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         ctx.load_cert_chain(certfile=str(CERT), keyfile=str(KEY))

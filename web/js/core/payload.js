@@ -20,7 +20,7 @@ export const CODE = Object.freeze({
     SEPARATOR: '/',
     ROTATE_MS: 5000,       // a new token every 5 s (decision 25 Nov: sign-in is fast, no Moodle wait)
     NETWORK_SLACK_MS: 2000, // time for the scan to reach the server
-    TOKEN_CHARS: 14,       // 14 x 5 bits = 70 random bits, and it lives only 60 s
+    TOKEN_CHARS: 14,       // 14 x 5 bits = 70 random bits, and it lives about 10 s
     SESSION_CHARS: 10,     // 50 random bits per lecture
     // 32 symbols without I, L, O, U (no confusion with 1 and 0)
     ALPHABET: '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
