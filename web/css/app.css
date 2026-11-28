@@ -237,6 +237,11 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .transcript-text { white-space: pre-wrap; max-height: 320px; overflow-y: auto; font-size: .9rem; }
 .head-compare { font-weight: 600; margin: 10px 0; }
 .head-compare.ok-text { color: var(--ok); }
+/* The result of the attendance check ("registered 38 · in the photo 32") is the main message
+   of the lecturer's page: once more above the list, large, readable from the back of the room. */
+#head-top { font-size: 1.35rem; font-weight: 700; line-height: 1.4; padding: 14px 18px; border-radius: 16px; margin: 0 0 16px; }
+#head-top.ok-text { background: var(--ok-soft); }
+#head-top.hint { background: var(--note); color: var(--text); }
 .plain-list { margin: 8px 0; padding-inline-start: 20px; }
 .plain-list li { margin-block-end: 4px; }
 .comment p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
