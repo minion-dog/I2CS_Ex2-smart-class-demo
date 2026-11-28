@@ -1,9 +1,11 @@
 // =====================================================================
 //  lecturer.js - the lecturer's website
 // =====================================================================
-// Tabs: live lecture (QR, attendance, comments, polls & quizzes, recorded lesson:
-// transcript + summary + the lecturer's report, class photo), attendance sheet,
-// class list, assignments, settings.
+// Tabs: the lesson (the code, who registered, the class photo, a question for the class,
+// comments, the recorded lesson: transcript + summary + the lecturer's report),
+// attendance sheet, class list, assignments.
+// One lesson is open at a time. Every screen has one clear next step: the page was
+// reviewed on 28 Nov 2026 as a lecturer who is not used to phones would use it.
 // The page only talks to the data layer (store) - never to Firebase
 // directly - so the same page runs on real Firebase and in demo mode.
 
@@ -24,7 +26,7 @@ import { findFaces, checkRequest } from '../ai/facefind.js';
 import { FaceView } from './faceview.js';
 import { setupQuizHost } from './quiz-host.js';
 import { setupLessonReport } from './lesson-report.js';
-import { cleanSlots, dueSlot } from '../core/schedule.js';
+import { cleanSlots, dueSlot, openLesson, lessonsToEnd, askIfSame } from '../core/schedule.js';
 import { exportEverything, exportComments } from './export.js';
 import { FACES, claimsOf, photoStats, compareWithScans, storedSize, keptCount, registered, keepPhotoUntil, photosToForget } from '../core/faces.js';
 import { HW, dueMs, dueFromInputs, dueInputs, lateBy, span, timeLeft, titleFromFile, bytesToBase64, notSubmitted } from '../core/assignments.js';
@@ -51,12 +53,14 @@ let rotateTimer = null;
 let countdownTimer = null;
 let recorder = null;
 let attendanceNow = [];
-let dismissedId = null;      // an open session the lecturer closed the view of
+const askedSame = new Set(); // lessons the "is this the same lesson?" question was answered for
+let startedHere = null;      // the lesson this page started itself (no question about it)
 let photo = null;            // the saved class photo of the current session {v, image, boxes, aspect}
 let draft = null;            // the photo being checked {image, aspect, newVersion}
 let requests = [];           // students' "no box on me" requests
 const aiChecks = new Map();  // request key -> 'checking' | Gemini's answer
 const forgetting = new Set(); // lessons whose old photo is being deleted right now
+const ending = new Set();     // lessons this page is ending right now (declared here: the first list of lessons arrives early)
 const editView = new FaceView($('face-edit-view'), { mode: 'edit', onChange: (b) => { $('face-count').textContent = b.length; } });
 const watchView = new FaceView($('face-watch-view'), { mode: 'watch', onBox: showBoxInfo });
 const watchQuizzes = setupQuizHost(store, () => current,
@@ -70,7 +74,13 @@ const lessonReport = setupLessonReport(store, () => current, () => sessions, {
     talk: $('talk-box'), minutes: $('talk-minutes'), wpm: $('talk-wpm'), fillers: $('talk-fillers'), repeats: $('talk-repeats'),
     tips: $('talk-tips'), card: $('coach-card'), box: $('coach-box'), trendBox: $('coach-trend-box'), trend: $('coach-trend')
 });
-$('tr-sample').hidden = store.kind !== 'demo';      // the made-up sample lesson is for trying the demo
+// Demo mode has no real class: a made-up recorded lesson, sample students and a sample photo,
+// so one person can see every part of the page work.
+const DEMO = store.kind === 'demo';
+const DEMO_MARK_MS = 2500;   // demo: the sample students mark themselves this long after a photo is shown
+$('tr-sample').hidden = !DEMO;
+$('demo-class').hidden = !DEMO;
+$('demo-photo').hidden = !DEMO;
 const qr = new NoisyQrDisplay($('qr'), globalThis.qrcode);
 if (store.kind === 'lan')
 {
@@ -110,7 +120,6 @@ initAi(store).catch(() => false).then((ready) =>
     $('ai-off').hidden = ready;
 });
 roster = await store.listRoster();
-fillRosterOptions();
 
 // ------------------------------------------------ timetable (our first SRS)
 let slots = cleanSlots(await store.loadSchedule());
@@ -166,13 +175,16 @@ $('schedule-save').onclick = async () =>
     toast('✓ ' + t('scheduleSaved'));
 };
 
-store.watchSessions((list) =>
+store.watchSessions((all) =>
 {
+    // a practice lesson belongs to a student trying the demo on this device: not the lecturer's
+    const list = all.filter((s) => !s.practice);
     sessions = list;
     renderPastSessions();
     forgetOldPhotos(list);
-    const open = list.find((s) => s.endedAt === null);
-    if (current === null && open && open.id !== dismissedId)
+    endLeftOpen(list);
+    const open = openLesson(list, Date.now());
+    if (current === null && open)
     {
         openLive(open);
     }
@@ -181,29 +193,103 @@ store.watchSessions((list) =>
         const fresh = list.find((s) => s.id === current.id);
         if (fresh)
         {
+            const justEnded = current.endedAt === null && fresh.endedAt !== null;
             current = fresh;
             showSummary(fresh.summary);
+            if (justEnded)
+            {
+                showEnded();            // ended from another device, or by itself
+            }
             showKept();
         }
     }
 });
 
+/**
+ * Two lessons are never open together, and a lesson nobody ended does not stay open for
+ * days: this page ends an older open lesson and a lesson open for too long (core/schedule.js).
+ * @param {object[]} list - all lessons
+ */
+async function endLeftOpen(list)
+{
+    for (const s of lessonsToEnd(list, Date.now()))
+    {
+        if (ending.has(s.id))
+        {
+            continue;
+        }
+        ending.add(s.id);
+        try
+        {
+            await endLesson(s);
+            toast(t('autoEnded').replace('{title}', s.title));
+        }
+        catch (e)
+        {
+            console.warn('lesson not ended yet:', e.message);
+        }
+        ending.delete(s.id);
+    }
+}
+
+/**
+ * Ends a lesson: scanning closes. Decision (ours, 28 Nov 2026): the class photo stays for
+ * the appeal time (a student who could not mark himself, "I was here") and is then deleted
+ * with "who marked which box"; only the numbers stay (core/faces.js).
+ * @param {object} s - the lesson (the one on the screen, or one that was left open)
+ * @returns {Promise<{endedAt:number, photoUntil:?number, headcount:?object}>} what was saved
+ */
+async function endLesson(s)
+{
+    const now = Date.now();
+    const onScreen = current !== null && current.id === s.id;
+    let p = photo;
+    let list = attendanceNow;
+    if (!onScreen)
+    {
+        const [old, all] = await Promise.all([photoOnce(s.id), store.loadAttendance([s.id])]);
+        p = old;
+        list = Object.values(all[s.id] || {});
+    }
+    const kept = p !== null ? keptCount(p, list, now) : null;
+    const until = p !== null ? keepPhotoUntil(now) : null;
+    await store.endSession(s.id, kept, until);
+    return { endedAt: now, photoUntil: until, headcount: kept };
+}
+
 // ---------------------------------------------------------------------
 //  LIVE LECTURE
 // ---------------------------------------------------------------------
 
-$('start-session').onclick = async () =>
+$('start-session').onclick = () => startLesson($('session-title').value.trim() || defaultTitle());
+
+/**
+ * Starts a new lesson and shows it. A lesson that is still open is ended first.
+ * @param {string} title - the lesson's name
+ */
+async function startLesson(title)
 {
     $('start-session').disabled = true;
-    const title = $('session-title').value.trim() || defaultTitle();
-    const id = await store.createSession(title);     // no location: attendance is the live scan
+    try
+    {
+        for (const s of sessions.filter((x) => x.endedAt === null))
+        {
+            await endLesson(s);
+        }
+        const id = await store.createSession(title);     // no location: attendance is the live scan
+        startedHere = id;
+        openLive({ id: id, title: title, endedAt: null, startedAt: Date.now() });
+    }
+    catch (e)
+    {
+        toast(t('error') + ': ' + e.message, 'error');
+    }
     $('start-session').disabled = false;
-    openLive({ id: id, title: title, endedAt: null, startedAt: Date.now() });
-};
+}
 
 $('end-session').onclick = async () =>
 {
-    if (current === null)
+    if (current === null || current.endedAt !== null || !confirm(t('endAsk').replace('{title}', current.title)))
     {
         return;
     }
@@ -212,58 +298,107 @@ $('end-session').onclick = async () =>
         recorder.stop();
         recorder = null;
     }
-    // Decision (ours, 28 Nov 2026): ending the lesson closes the scanning. The class photo
-    // stays for the appeal time (a student who could not mark himself, "I was here") and is
-    // then deleted with "who marked which box"; only the numbers stay (core/faces.js).
-    const now = Date.now();
-    const kept = photo !== null ? keptCount(photo, attendanceNow, now) : null;
-    const until = photo !== null ? keepPhotoUntil(now) : null;
-    await store.endSession(current.id, kept, until);
-    current = Object.assign({}, current, { endedAt: now, photoUntil: until }, kept ? { headcount: kept } : {});
+    $('end-session').disabled = true;
+    try
+    {
+        const saved = await endLesson(current);
+        current = Object.assign({}, current, { endedAt: saved.endedAt, photoUntil: saved.photoUntil }, saved.headcount ? { headcount: saved.headcount } : {});
+        showEnded();
+        showKept();
+        toast(t('lessonEndedToast'));
+    }
+    catch (e)
+    {
+        toast(t('error') + ': ' + e.message, 'error');
+    }
+    $('end-session').disabled = false;
+};
+
+/** The lesson on the screen has ended: no code, no scanning; the rest stays to read and to finish. */
+function showEnded()
+{
     stopQr();
-    $('end-session').hidden = true;
-    $('fullscreen').hidden = true;
-    $('qr-wrap').closest('.qr-card').hidden = true;
-    setHero(current.title, when(current.startedAt));
+    showHeroFor(current);
+    $('still-open').hidden = true;
     draft = null;
     $('face-edit').hidden = true;
     $('face-live').hidden = photo === null;
     $('face-status').textContent = '';
-    showKept();
-};
+}
+
+/**
+ * The top band of a lesson: its name, when, and the buttons that fit (an open lesson:
+ * the big code and "End"; an ended lesson: back to the list).
+ * @param {object} s - lesson
+ */
+function showHeroFor(s)
+{
+    const isOpen = s.endedAt === null;
+    setHero(s.title, when(s.startedAt) + ' · ' + t(isOpen ? 'heroLive' : 'lessonEnded'));
+    $('hero-actions').hidden = false;
+    $('end-session').hidden = !isOpen;
+    $('fullscreen').hidden = !isOpen;
+    $('close-view').hidden = isOpen;
+    $('qr-wrap').closest('.qr-card').hidden = !isOpen;
+    $('demo-class').hidden = !(DEMO && isOpen);
+}
 
 $('close-view').onclick = () =>
 {
-    dismissedId = current ? current.id : null;
     closeLive();
+    $('session-title').value = defaultTitle();
 };
 
-/** "Now in the lecture" shortcuts: jump to the quiz, the recording and summary, the class photo, or the sheet to export. */
+/** Shortcuts: jump to the class photo, the question for the class, the recorded lesson, or the sheet. */
+$('act-photo').onclick = () => $('photo-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
 $('act-quiz').onclick = () =>
 {
     $('quiz-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    $('quiz-now').focus({ preventScroll: true });
+    const first = $('quiz-presets').querySelector('button');
+    if (first)
+    {
+        first.focus({ preventScroll: true });
+    }
 };
-$('act-record').onclick = () =>
-{
-    $('rec-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    $('rec-start').focus({ preventScroll: true });
-};
-$('act-photo').onclick = () => $('photo-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+$('act-record').onclick = () => $('rec-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
 $('act-export').onclick = () => document.querySelector('[data-tab="sheet"]').click();
 
-$('fullscreen').onclick = () =>
+/** The code on the whole screen, for the projector; a click anywhere brings the page back. */
+function toggleBigCode()
 {
-    const wrap = $('qr-wrap');
-    wrap.classList.toggle('full');
-    if (wrap.classList.contains('full'))
+    $('qr-wrap').classList.toggle('full');
+}
+$('fullscreen').onclick = toggleBigCode;
+$('qr-wrap').onclick = toggleBigCode;
+
+// the question for the class: the list of what was asked shows only when there is something in it
+new MutationObserver(() =>
+{
+    $('quiz-asked').hidden = $('quiz-list').children.length === 0;
+}).observe($('quiz-list'), { childList: true });
+
+// "The same lesson?": asked when the page finds a lesson that is open for a while
+$('still-yes').onclick = () =>
+{
+    askedSame.add(current.id);
+    $('still-open').hidden = true;
+};
+$('still-new').onclick = async () =>
+{
+    const old = current;
+    $('still-new').disabled = true;
+    try
     {
-        wrap.onclick = () =>
-        {
-            wrap.classList.remove('full');
-            wrap.onclick = null;
-        };
+        await endLesson(old);
+        closeLive();
+        $('session-title').value = defaultTitle();
+        $('session-title').focus();
     }
+    catch (e)
+    {
+        toast(t('error') + ': ' + e.message, 'error');
+    }
+    $('still-new').disabled = false;
 };
 
 /**
@@ -278,11 +413,11 @@ function openLive(s)
     $('live').hidden = false;
     $('live-title').textContent = s.title + ' · ' + when(s.startedAt);
     const isOpen = s.endedAt === null;
-    setHero(s.title, when(s.startedAt) + (isOpen ? ' · ' + t('heroLive') : ''));
-    $('hero-actions').hidden = false;
-    $('end-session').hidden = !isOpen;
-    $('fullscreen').hidden = !isOpen;
-    $('qr-wrap').closest('.qr-card').hidden = !isOpen;
+    showHeroFor(s);
+    const ask = isOpen && s.id !== startedHere && !askedSame.has(s.id) && askIfSame(s, Date.now());
+    $('still-open').hidden = !ask;
+    $('still-text').textContent = ask ? t('stillText').replace('{title}', s.title).replace('{time}', when(s.startedAt).split(', ').pop()) : '';
+    showManual(false);
     if (isOpen)
     {
         startQr();
@@ -320,6 +455,7 @@ function closeLive()
     $('live').hidden = true;
     $('no-session').hidden = false;
     $('hero-actions').hidden = true;
+    $('still-open').hidden = true;
     setHero(null);
     photo = null;
     draft = null;
@@ -419,29 +555,139 @@ function drawAttendanceRows()
             el('td', { class: onPhoto ? 'ok-text' : 'muted', text: onPhoto ? '✓' : '—' }),
             el('td', {}, [el('span', { class: 'badge ' + kind, text: label })]),
             el('td', {}, [el('button', {
-                class: 'secondary small icon', text: '✕', title: t('remove'), 'aria-label': t('remove'),
-                onclick: () => store.setAttendance(current.id, r.email, null)
+                class: 'secondary small', text: t('remove'),
+                onclick: () =>
+                {
+                    if (confirm(t('removeAttAsk').replace('{name}', name)))
+                    {
+                        store.setAttendance(current.id, r.email, null);
+                    }
+                }
             })])
         ]));
     }
     fill($('attendance-list'), ...rows);
     $('att-empty').hidden = rows.length > 0;
-    const present = attendanceNow.length;
-    $('n-present').textContent = present + (roster.length > 0 ? '/' + roster.length : '');
+    // "registered 38/40": the students of the class list (the staff are not counted)
+    const students = roster.filter((r) => !r.staff).length;
+    $('n-present').textContent = registered(attendanceNow) + (students > 0 ? '/' + students : '');
     $('n-manual').textContent = counts.manual;
+    drawManual();
 }
 
-$('manual-add').onclick = async () =>
+// -------------------------------------------------------- adding a student by hand
+// Decision (ours, 28 Nov 2026): no typing of e-mails. The lecturer opens a list of the
+// students who are not registered yet, may type a part of a name, and taps "Add".
+// It works after the lesson too: this is how an appeal ("I was there") is accepted.
+
+$('manual-open').onclick = () => showManual($('manual-box').hidden);
+$('manual-search').oninput = drawManual;
+
+/**
+ * Opens or closes the "add by hand" list.
+ * @param {boolean} open - true to show it
+ */
+function showManual(open)
 {
-    const value = $('manual-search').value.trim().toLowerCase();
-    const match = roster.find((r) => r.email === value || value.includes(r.email));
-    if (!match || current === null)
+    $('manual-box').hidden = !open;
+    $('manual-open').textContent = t(open ? 'manualClose' : 'markByHand');
+    $('manual-open').setAttribute('aria-expanded', String(open));
+    if (open)
     {
-        toast(t('notOnList'), 'warn');
+        $('manual-search').value = '';
+        drawManual();
+        $('manual-search').focus({ preventScroll: true });
+    }
+}
+
+/** Draws the students who are not registered for this lesson, filtered by the typed part of a name. */
+function drawManual()
+{
+    if ($('manual-box').hidden || current === null)
+    {
         return;
     }
-    await store.setAttendance(current.id, match.email, STATUS.MANUAL);
-    $('manual-search').value = '';
+    const students = roster.filter((r) => !r.staff);
+    const here = new Set(attendanceNow.map((r) => r.email));
+    const waiting = students.filter((r) => !here.has(r.email));
+    const typed = $('manual-search').value.trim().toLowerCase();
+    const shown = waiting.filter((r) => typed === '' || (r.first + ' ' + r.last + ' ' + r.first).toLowerCase().includes(typed))
+        .sort((a, b) => (a.first + ' ' + a.last).localeCompare(b.first + ' ' + b.last, 'he'));
+    fill($('manual-list'), ...shown.map((r) => el('li', {}, [
+        el('span', { class: 'grow', text: r.first + ' ' + r.last }),
+        el('button', { class: 'small', text: t('add'), onclick: () => addByHand(r) })
+    ])));
+    let empty = '';
+    if (students.length === 0)
+    {
+        empty = t('manualNoRoster');
+    }
+    else if (waiting.length === 0)
+    {
+        empty = t('manualAll');
+    }
+    else if (shown.length === 0)
+    {
+        empty = t('manualNoMatch');
+    }
+    $('manual-empty').textContent = empty;
+    $('manual-empty').hidden = empty === '';
+    $('manual-search').hidden = waiting.length === 0;
+}
+
+/**
+ * Registers one student by hand in the lesson on the screen.
+ * @param {{first:string, last:string, email:string}} r - the student, from the class list
+ */
+async function addByHand(r)
+{
+    try
+    {
+        await store.setAttendance(current.id, r.email, STATUS.MANUAL);
+        toast(t('manualAdded').replace('{name}', r.first + ' ' + r.last));
+        $('manual-search').value = '';
+        drawManual();
+    }
+    catch (e)
+    {
+        toast(t('error') + ': ' + e.message, 'error');
+    }
+}
+
+// -------------------------------------------------------- demo: a sample class
+// Demo mode has no students: one press registers sample students as if they scanned, and
+// after a class photo is shown they mark themselves in it. Only the demo store can do this.
+$('demo-class').onclick = async () =>
+{
+    if (current === null)
+    {
+        return;
+    }
+    const n = await store.demoClass(current.id, true);
+    toast(t('demoClassDone').replace('{n}', n));
+};
+
+$('demo-photo').onclick = async () =>
+{
+    if (current === null || current.endedAt !== null)
+    {
+        return;
+    }
+    try
+    {
+        const sample = await (await fetch('demo/class-sample.json')).json();
+        draft = { image: sample.image, aspect: sample.aspect, newVersion: true };
+        editView.setPhoto(sample.image, sample.boxes, sample.aspect);
+        $('face-count').textContent = editView.boxes.length;
+        $('face-live').hidden = true;
+        $('face-edit').hidden = false;
+        $('face-status').textContent = '';
+        $('face-edit').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    catch (e)
+    {
+        toast(t('error') + ': ' + e.message, 'error');
+    }
 };
 
 // -------------------------------------------------------- comments
@@ -653,6 +899,17 @@ $('face-save').onclick = async () =>
         $('face-edit').hidden = true;
         $('face-status').textContent = '';
         toast(t('photoSaved'));
+        if (DEMO)
+        {
+            const sid = current.id;
+            setTimeout(async () =>
+            {
+                if (await store.demoClass(sid, false) > 0)
+                {
+                    toast(t('demoClassMarked'));
+                }
+            }, DEMO_MARK_MS);
+        }
     }
     catch (e)
     {
@@ -819,6 +1076,7 @@ function updatePhotoStats()
     $('head-compare').className = 'head-compare ' + (cmp.suspicious ? 'banner error' : (cmp.state === 'match' ? 'ok-text' : 'hint'));
     const missing = attendanceNow.filter((r) => r.photoV === photo.v && r.face === FACES.NOT_FOUND);
     fill($('not-found-list'), ...missing.map((r) => el('li', {}, [el('span', { class: 'grow', text: '⚠ ' + displayName(r.email) })])));
+    $('not-found-box').hidden = missing.length === 0;
 }
 
 /** The students' box requests: on the photo (dashed) and as a list with Approve / Reject. */
@@ -827,6 +1085,7 @@ function drawRequests()
     const v = photo ? photo.v : -1;
     const open = requests.filter((r) => r.v === v && r.status !== 'ok');
     watchView.setExtra(open.map((r) => Object.assign({ label: displayName(r.email), state: r.status }, r.box)));
+    $('req-box').hidden = open.length === 0;
     fill($('req-list'), ...open.map((r) =>
     {
         const check = aiChecks.get(r.email + '@' + r.at);
@@ -984,7 +1243,7 @@ $('roster-file').onchange = async (ev) =>
         const entries = rosterFromRows(rows);
         await store.saveRoster(entries);
         roster = entries;
-        fillRosterOptions();
+        drawAttendanceRows();
         renderRoster();
         toast('✓ ' + entries.length);
     }
@@ -1020,7 +1279,7 @@ async function removeFromRoster(email)
     }
     await store.saveRoster(roster.filter((r) => r.email !== email));
     await renderRoster();
-    fillRosterOptions();
+    drawAttendanceRows();
 }
 
 $('ra-add').onclick = async () =>
@@ -1038,7 +1297,7 @@ $('ra-add').onclick = async () =>
         $(id).value = '';
     }
     await renderRoster();
-    fillRosterOptions();
+    drawAttendanceRows();
 };
 
 $('export-zip').onclick = async () =>
@@ -1058,13 +1317,6 @@ $('export-zip').onclick = async () =>
         $('export-zip').disabled = false;
     }
 };
-
-/** Fills the search suggestions for manual marking. */
-function fillRosterOptions()
-{
-    fill($('roster-options'), ...roster.filter((r) => !r.staff).map((r) =>
-        el('option', { value: r.email, text: r.first + ' ' + r.last })));
-}
 
 // ---------------------------------------------------------------------
 //  ASSIGNMENTS
@@ -1355,13 +1607,14 @@ function submissionCard(s)
 //  LOW-LEVEL HELPERS
 // ---------------------------------------------------------------------
 
-/** Lists past sessions to reopen. */
+/** Lists the earlier lessons: to read, to add a student by hand, to upload the recording's transcript. */
 function renderPastSessions()
 {
+    $('past-box').hidden = sessions.length === 0;
     fill($('past-sessions'), ...sessions.map((s) => el('li', {}, [
         el('span', { class: 'grow', text: s.title }),
-        el('span', { class: 'muted', text: when(s.startedAt) + (s.endedAt === null ? ' ●' : '') }),
-        el('button', { class: 'secondary small', text: '→', onclick: () => openLive(s) })
+        el('span', { class: 'muted', text: when(s.startedAt) }),
+        el('button', { class: 'secondary small', text: t('openLesson'), onclick: () => openLive(s) })
     ])));
 }
 

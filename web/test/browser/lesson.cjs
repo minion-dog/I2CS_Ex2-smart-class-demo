@@ -3,19 +3,25 @@
 // =====================================================================
 // An automatic lecturer and automatic students go through a whole lesson
 // on the real pages (demo mode). Every step is checked:
-//   1. attendance: a student films the code and is registered; a PHOTO of
-//      the code registers nobody; with no internet the student is told he is
-//      not registered; registered against people in the photo; each student
-//      marks himself, also after the lesson, inside the appeal week; when
-//      the week has passed the photo is deleted and numbers stay; the
+//   1. attendance: a student films the code and is registered, and from
+//      that moment he is done (no scan button, nothing holds him); a PHOTO
+//      of the code registers nobody; with no internet the student is told he
+//      is not registered; the lecturer adds a student by hand by his name;
+//      registered against people in the photo; each student marks himself
+//      and the photo closes; also after the lesson, inside the appeal week;
+//      when the week has passed the photo is deleted and numbers stay; the
 //      sheet's check rows; the Excel file
-//   2. a comment from a shy student, "comments after the lesson only",
-//      the comments' Excel file, a one-tap poll
+//   2. a second lesson on the same day: the student registers again; then a
+//      comment from a shy student, "comments after the lesson only", the
+//      comments' Excel file, a one-tap poll
 //   3. the recorded lesson: transcript file -> numbers -> the lecturer's
 //      report; students get the transcript with no names and no report
 //   4. homework: PDF + deadline, the student's check before submitting
 //      (the AI's answer is faked here), the class comparison, submit
 //   5. "Delete the photo now" on a lesson that ended
+//   6. a lesson that was left open: the lecturer is asked, and after six
+//      hours it is closed by itself
+//   7. the demo alone: sample students, a sample photo, answers to a poll
 // The phone's camera is replaced by a moving picture of a room with the
 // lesson's code in it, drawn by the site's own display code (the one the
 // lecturer's screen uses), so the real scanner reads real flicker.
@@ -145,8 +151,12 @@ async function pointCameraAtBoard(page, live)
         {
             const data = JSON.parse(localStorage.getItem('smartclass-demo-v1'));
             const open = Object.values(data.sessions).find((x) => x.endedAt === null);
-            const newest = Object.entries(data.sub[open.id].codes).sort((a, b) => b[1].createdAt - a[1].createdAt)[0][0];
-            return encodePayload(open.id, newest);
+            const codes = open ? Object.entries(data.sub[open.id].codes) : [];
+            if (codes.length === 0)
+            {
+                return null;                          // no lesson is open: the board shows no new code
+            }
+            return encodePayload(open.id, codes.sort((a, b) => b[1].createdAt - a[1].createdAt)[0][0]);
         };
         let shown = onBoard();
         qr.setText(shown);
@@ -156,7 +166,7 @@ async function pointCameraAtBoard(page, live)
             setInterval(() =>
             {
                 const now = onBoard();
-                if (now !== shown)
+                if (now !== null && now !== shown)
                 {
                     shown = now;
                     qr.setText(now);
@@ -213,9 +223,9 @@ async function main()
 
     const first = await ctx.newPage();
     await first.goto(site.url + '/index.html?demo=1');
-    await first.click('#demo-load');
-    await first.waitForTimeout(300);
-    const emails = await first.$$eval('#demo-student option', (os) => os.map((o) => o.value).filter(Boolean));
+    await first.waitForSelector('#demo-student option', { state: 'attached' });     // the sample class loads by itself
+    const students = await first.$$eval('#demo-student option', (os) => os.map((o) => ({ email: o.value, name: o.textContent })));
+    const emails = students.map((x) => x.email);
     await first.close();
     const L = await enter(ctx, site.url, null, errors);
     L.on('dialog', (d) => d.accept());
@@ -228,19 +238,17 @@ async function main()
     const filmer = await enter(ctx, site.url, emails[2], errors);
     await pointCameraAtBoard(filmer, true);
     await filmer.click('#scan-start');
-    await filmer.waitForSelector('#scan-where.present', { timeout: 25000 });
-    await L.waitForFunction(() => document.querySelector('#n-present').textContent.startsWith('1'));
+    await filmer.waitForSelector('#me-state:not([hidden])', { timeout: 25000 });
+    await L.waitForFunction(() => document.querySelector('#n-present').textContent.startsWith('1/'));
     check('a student who films the live code is registered as in class', await L.locator('#attendance-list .badge.present').count() === 1);
-    await filmer.click('#scan-start');
-    await filmer.waitForFunction(() => document.querySelector('#scan-result').textContent.trim() !== ''
-        && document.querySelector('#scanner').hidden, null, { timeout: 25000 });
-    check('a second scan does not register again', await L.locator('#attendance-list tr').count() === 1);
+    check('once registered the student is done: no scan button, the camera is off, nothing to wait for',
+        await filmer.isHidden('#scan-start') && await filmer.isHidden('#scanner') && await filmer.isHidden('#face-step'));
     await filmer.close();
     const cheater = await enter(ctx, site.url, emails[3], errors);
     await pointCameraAtBoard(cheater, false);
     await cheater.click('#scan-start');
     await cheater.waitForTimeout(8000);
-    check('a photo of the code registers nobody', await cheater.isHidden('#scan-where')
+    check('a photo of the code registers nobody', await cheater.isHidden('#me-state')
         && await L.locator('#attendance-list tr').count() === 1);
     await cheater.close();
     const noNet = await enter(ctx, site.url, emails[5], errors);
@@ -248,16 +256,22 @@ async function main()
     await ctx.setOffline(true);
     await noNet.click('#scan-start');
     await noNet.waitForSelector('#scan-result.error', { timeout: 25000 });
-    check('with no internet the student is told he is NOT registered', await noNet.isHidden('#scan-where')
+    check('with no internet the student is told he is NOT registered', await noNet.isHidden('#me-state')
         && await L.locator('#attendance-list tr').count() === 1);
     await ctx.setOffline(false);
     await noNet.close();
-    for (const e of [emails[0], emails[1], emails[4]])   // three more are added by hand: 4 registered
+    // three more are added by hand, by name (no e-mail is typed): 4 registered
+    await L.click('#manual-open');
+    check('"add by hand" lists the students who are not registered yet', await L.locator('#manual-list li').count() === students.length - 1);
+    for (const who of [students[0], students[1], students[4]])
     {
-        await L.fill('#manual-search', e);
-        await L.click('#manual-add');
-        await L.waitForTimeout(120);
+        await L.fill('#manual-search', who.name.split(' ')[0]);          // a part of the name is enough
+        await L.click('#manual-list li:has-text("' + who.name + '") button');
+        await L.waitForFunction((n) => ![...document.querySelectorAll('#manual-list li')].some((li) => li.textContent.includes(n)), who.name);
     }
+    check('three students were added by hand with one tap each', await L.textContent('#n-manual') === '3'
+        && (await L.textContent('#n-present')).startsWith('4/'));
+    await L.click('#manual-open');
     await L.setInputFiles('#photo', PHOTO);
     await L.waitForSelector('#face-edit:not([hidden])');
     await L.waitForTimeout(1200);
@@ -282,6 +296,9 @@ async function main()
     await S.click('#face-yes');
     await L.waitForFunction(() => document.querySelector('#f-confirmed').textContent === '1');
     check('the student marked himself and the lecturer sees it', true);
+    await S.waitForFunction(() => document.querySelector('#face-step').hidden);
+    check('after marking, the photo closes and the page says he is done',
+        await S.isVisible('#next-step.ok') && await S.isHidden('#scan-start') && await S.isVisible('#face-open'));
     const S2 = await enter(ctx, site.url, emails[1], errors);
     await S2.waitForSelector('#face-step:not([hidden])');
     check('a classmate sees that box as taken', await S2.locator('#face-pick-view .fv-box.taken').count() === 1);
@@ -330,6 +347,19 @@ async function main()
     await L.fill('#session-title', 'Lesson 2');
     await L.click('#start-session');
     await L.waitForSelector('#live:not([hidden])');
+    // a second lesson on the same day: a student of the first lesson registers again
+    await S.waitForSelector('#scan-start:not([hidden])');
+    check('a second lesson on the same day: the student is offered to register again', await S.isHidden('#me-state'));
+    await pointCameraAtBoard(S, true);
+    await S.click('#scan-start');
+    await S.waitForSelector('#me-state:not([hidden])', { timeout: 25000 });
+    await L.waitForFunction(() => document.querySelector('#n-present').textContent.startsWith('1/'));
+    check('the same student is registered in the second lesson too', (await S.textContent('#me-state-sub')).includes('Lesson 2'));
+    await S2.waitForSelector('#demo-join:not([hidden])');
+    await S2.click('#demo-join');                     // demo only: a second window of one browser registers with one press
+    await S2.waitForSelector('#me-state:not([hidden])');
+    await L.waitForFunction(() => document.querySelector('#n-present').textContent.startsWith('2/'));
+    check('demo: a window of the same browser registers with one press (it cannot film its own screen)', true);
     await S.click('#tabs button[data-tab="lecture"]');
     await S.waitForFunction(() => !document.querySelector('#lecture-body').hidden);
     await S.fill('#comment-text', 'I did not understand the last part');
@@ -432,6 +462,66 @@ async function main()
     await L.waitForFunction(() => document.querySelector('#photo-forget').hidden);
     check('"Delete the photo now" removes it at once; the numbers stay on the screen',
         /1/.test(await L.textContent('#photo-kept')) && await L.isHidden('#face-live'));
+
+    // -------------------------------------------------- 6. a lesson left open
+    scene = 'a lesson left open';
+    const moveStart = (minutesAgo) => L.evaluate((m) =>
+    {
+        const data = JSON.parse(localStorage.getItem('smartclass-demo-v1'));
+        const open = Object.values(data.sessions).find((x) => x.endedAt === null);
+        open.startedAt = Date.now() - m * 60000;
+        localStorage.setItem('smartclass-demo-v1', JSON.stringify(data));
+    }, minutesAgo);
+    await L.click('#close-view');
+    await L.fill('#session-title', 'Lesson 3');
+    await L.click('#start-session');
+    await L.waitForSelector('#live:not([hidden])');
+    check('a lesson the lecturer just started is not asked about', await L.isHidden('#still-open'));
+    await moveStart(30);
+    await L.reload();
+    await L.waitForSelector('#still-open:not([hidden])');
+    check('opening the site on a lesson that is open for a while asks "the same lesson?"', (await L.textContent('#still-text')).includes('Lesson 3'));
+    await L.click('#still-yes');
+    check('"Yes, go on" keeps the lesson and its code', await L.isHidden('#still-open') && await L.isVisible('#qr'));
+    await moveStart(7 * 60);
+    await L.reload();
+    await L.waitForSelector('#no-session:not([hidden])');
+    const leftOpen = await L.evaluate(() => Object.values(JSON.parse(localStorage.getItem('smartclass-demo-v1')).sessions).filter((x) => x.endedAt === null).length);
+    check('a lesson open for more than six hours is closed by itself', leftOpen === 0);
+
+    // ------------------------------------------------------- 7. the demo alone
+    scene = 'the demo alone';
+    await L.fill('#session-title', 'Lesson 4');
+    await L.click('#start-session');
+    await L.waitForSelector('#live:not([hidden])');
+    await L.click('#demo-class');
+    await L.waitForFunction(() => document.querySelector('#n-present').textContent === '43/44');
+    check('one press registers the sample class: 43 of 44', await L.locator('#attendance-list tr').count() === 43);
+    await L.click('#demo-photo');
+    await L.waitForSelector('#face-edit:not([hidden])');
+    await L.waitForFunction(() => document.querySelector('#face-count').textContent === '43');
+    await L.click('#face-save');
+    await L.waitForSelector('#face-live:not([hidden])');
+    check('the sample photo: 43 people against 43 registered is a match', (await L.getAttribute('#head-compare', 'class')).includes('ok-text'));
+    await L.waitForFunction(() => document.querySelector('#f-confirmed').textContent === '41', null, { timeout: 10000 });
+    check('the sample students mark themselves in the photo; two do not', await L.textContent('#k-waiting') === '2');
+    await L.click('#quiz-presets button');
+    await L.waitForSelector('#quiz-stage:not([hidden]) .qz-bars');
+    await L.waitForFunction(() => parseInt(document.querySelector('#quiz-stage').innerText.match(/(\d+) /)[1], 10) >= 30, null, { timeout: 15000 }).catch(() => {});
+    const answered = await L.evaluate(() =>
+    {
+        const data = JSON.parse(localStorage.getItem('smartclass-demo-v1'));
+        const open = Object.values(data.sessions).find((x) => x.endedAt === null);
+        return Object.values(data.sub[open.id].quizzes).reduce((n, q) => n + Object.keys(q.answers).length, 0);
+    });
+    check('the sample students answer the question on the board (most of them)', answered >= 30 && answered < 43);
+    await L.click('#quiz-stage .qz-skip');
+    await L.waitForTimeout(300);
+    await L.click('#quiz-stage .qz-go');
+    const asStudent = await enter(ctx, site.url, emails[3], errors);     // a person signs in under a sample student's name
+    await asStudent.waitForSelector('#demo-join:not([hidden])');
+    check('a person who signs in under a sample student\'s name registers and marks himself', await asStudent.isHidden('#me-state'));
+    await asStudent.close();
 
     scene = 'all pages';
     check('no page raised an error', errors.length === 0);

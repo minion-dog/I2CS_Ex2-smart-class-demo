@@ -28,9 +28,9 @@
         <header class="hero" id="hero">
             <div class="hero-text" aria-live="polite"><p class="hero-hi" id="hero-hi"></p><h1 class="hero-title" id="hero-title"></h1><p class="hero-sub" id="hero-sub"></p></div>
             <div class="hero-actions" id="hero-actions" hidden>
-                <button class="hero-btn ghost" id="end-session" data-i18n="endSession"></button>
                 <button class="hero-btn solid" id="fullscreen"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg><span data-i18n="qrProject"></span></button>
-                <button class="hero-btn ghost icon" id="close-view" aria-label="✕">✕</button>
+                <button class="hero-btn ghost" id="end-session" data-i18n="endSession"></button>
+                <button class="hero-btn ghost" id="close-view" data-i18n="backToLessons"></button>
             </div>
         </header>
         <div id="demo-banner" class="banner" hidden data-i18n="demoBanner"></div>
@@ -47,14 +47,19 @@
 
         <!-- ============================ LIVE LECTURE ============================ -->
         <section id="tab-live">
+            <!-- no lesson on the screen: start one, or open an earlier one -->
             <div id="no-session" class="card">
+                <h2 data-i18n="newLesson"></h2>
                 <label for="session-title" data-i18n="sessionTitle"></label>
                 <div class="row">
                     <input id="session-title" type="text" class="grow">
                     <button id="start-session" data-i18n="startSession"></button>
                 </div>
-                <h3 data-i18n="chooseSession"></h3>
-                <ul class="list" id="past-sessions"></ul>
+                <p class="hint" data-i18n="startHint"></p>
+                <div id="past-box" hidden>
+                    <h3 data-i18n="pastLessons"></h3>
+                    <ul class="list" id="past-sessions"></ul>
+                </div>
                 <details id="schedule-box">
                     <summary data-i18n="scheduleTitle"></summary>
                     <p class="hint" data-i18n="scheduleHint"></p>
@@ -68,6 +73,12 @@
 
             <div id="live" hidden>
                 <span id="live-title" hidden></span><span id="n-head" hidden></span>
+                <!-- the page was opened and found a lesson that is open for a while: the same lesson, or a new one? -->
+                <div id="still-open" class="banner still-open" hidden>
+                    <span class="grow" id="still-text"></span>
+                    <button id="still-yes" class="secondary small" data-i18n="stillYes"></button>
+                    <button id="still-new" class="small" data-i18n="stillNew"></button>
+                </div>
                 <div class="kpis">
                     <div class="stat k-violet"><span data-i18n="kpiPresent"></span><b id="n-present">0</b></div>
                     <div class="stat k-green"><span data-i18n="kpiConfirmed"></span><b id="k-confirmed">–</b></div>
@@ -78,9 +89,15 @@
                     <div class="card att-card">
                         <div class="row att-head">
                             <h2 class="grow" data-i18n="whoHere"></h2>
-                            <input id="manual-search" type="search" list="roster-options" data-i18n-placeholder="searchStudent">
-                            <datalist id="roster-options"></datalist>
-                            <button id="manual-add" class="small" data-i18n="markByHand"></button>
+                            <button id="demo-class" class="secondary small" data-i18n="demoClass" hidden></button>
+                            <button id="manual-open" class="secondary small" data-i18n="markByHand" aria-expanded="false" aria-controls="manual-box"></button>
+                        </div>
+                        <!-- adding a student by hand: his name in a list, one tap -->
+                        <div id="manual-box" class="manual-box" hidden>
+                            <p class="hint" data-i18n="manualHint"></p>
+                            <input id="manual-search" type="search" data-i18n-placeholder="searchStudent">
+                            <ul class="list manual-list" id="manual-list"></ul>
+                            <p class="att-empty" id="manual-empty" hidden></p>
                         </div>
                         <div class="table-wrap">
                             <table class="att">
@@ -101,48 +118,109 @@
                         </div>
                         <div class="card now-card t-violet">
                             <h2 data-i18n="nowInLecture"></h2>
+                            <button class="act" id="act-photo" type="button"><span class="act-ico c-teal"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></span><span class="act-text"><b data-i18n="actPhoto"></b><small data-i18n="actPhotoSub"></small></span></button>
                             <button class="act" id="act-quiz" type="button"><span class="act-ico c-violet"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 3 14 9-14 9V3z"/></svg></span><span class="act-text"><b data-i18n="actQuiz"></b><small data-i18n="actQuizSub"></small></span></button>
                             <button class="act" id="act-record" type="button"><span class="act-ico c-sun"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg></span><span class="act-text"><b data-i18n="actRecord"></b><small data-i18n="actRecordSub"></small></span></button>
-                            <button class="act" id="act-photo" type="button"><span class="act-ico c-teal"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></span><span class="act-text"><b data-i18n="actPhoto"></b><small data-i18n="actPhotoSub"></small></span></button>
                             <button class="act" id="act-export" type="button"><span class="act-ico c-rose"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg></span><span class="act-text"><b data-i18n="actExport"></b><small data-i18n="actExportSub"></small></span></button>
                         </div>
                     </div>
                 </div>
                 <div class="grid two live-more">
-                    <div class="card">
-                        <h2 data-i18n="comments"></h2>
+                    <!-- the order of a lesson: the class photo, a question, the comments, the recording -->
+                    <div class="card" id="photo-card">
+                        <h2 data-i18n="classPhoto"></h2>
+                        <p class="hint" data-i18n="photoHint"></p>
+                        <div class="row wrap" id="photo-take">
+                            <label class="btn" style="display:inline-flex;align-items:center;margin:0">
+                                <span data-i18n="takePhoto"></span>
+                                <input id="photo" type="file" accept="image/*" capture="environment" hidden>
+                            </label>
+                            <button id="demo-photo" class="secondary" data-i18n="demoPhoto" hidden></button>
+                        </div>
+                        <p id="photo-kept" class="head-compare" role="status" hidden></p>
+                        <p><button id="photo-forget" class="secondary small" data-i18n="photoForget" hidden></button></p>
+                        <p class="hint" id="face-status" role="status"></p>
+
+                        <!-- step 1: the lecturer checks the boxes -->
+                        <div id="face-edit" hidden>
+                            <p><span class="face-count" id="face-count">0</span><small data-i18n="facesFound"></small></p>
+                            <p class="hint" data-i18n="editHint"></p>
+                            <div id="face-edit-view"></div>
+                            <div class="row wrap">
+                                <button id="face-save" data-i18n="savePhoto"></button>
+                                <button id="face-undo" class="secondary" data-i18n="undo"></button>
+                                <label class="btn secondary" style="display:inline-flex;align-items:center;margin:0">
+                                    <span data-i18n="retakePhoto"></span>
+                                    <input id="photo-again" type="file" accept="image/*" capture="environment" hidden>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- step 2: live, who chose which face -->
+                        <div id="face-live" hidden>
+                            <p id="head-compare" class="head-compare" role="status"></p>
+                            <div class="stats">
+                                <div class="stat"><b id="f-faces">0</b><span data-i18n="facesFound"></span></div>
+                                <div class="stat present"><b id="f-confirmed">0</b><span data-i18n="confirmedFaces"></span></div>
+                                <div class="stat"><b id="f-waiting">0</b><span data-i18n="waitingFaces"></span></div>
+                                <div class="stat manual"><b id="f-notfound">0</b><span data-i18n="notInPhoto"></span></div>
+                            </div>
+                            <div id="face-watch-view"></div>
+                            <div id="box-info" class="row" hidden>
+                                <span class="grow" id="box-name"></span>
+                                <button id="box-free" class="secondary small" data-i18n="freeBox"></button>
+                            </div>
+                            <div id="req-box" hidden>
+                                <h3 data-i18n="boxRequests"></h3>
+                                <ul class="list req-list" id="req-list"></ul>
+                            </div>
+                            <div id="not-found-box" hidden>
+                                <h3 data-i18n="notInPhoto"></h3>
+                                <ul class="list not-found" id="not-found-list"></ul>
+                            </div>
+                            <p><button id="face-reedit" class="secondary small" data-i18n="editBoxes"></button></p>
+                        </div>
+                    </div>
+
+                    <div class="card" id="quiz-card">
+                        <h2 data-i18n="askClass"></h2>
+                        <p class="hint" data-i18n="quizPresets"></p>
+                        <div class="row wrap" id="quiz-presets"></div>
+                        <details id="quiz-own">
+                            <summary data-i18n="quizOwn"></summary>
+                            <p class="hint" data-i18n="quizHint"></p>
+                            <div id="quiz-blocks"></div>
+                            <div class="row wrap">
+                                <button id="quiz-now" data-i18n="quizAskNow"></button>
+                                <button id="quiz-add" class="secondary small" data-i18n="quizAdd"></button>
+                                <button id="quiz-save" class="secondary small" data-i18n="quizSave"></button>
+                            </div>
+                            <details>
+                                <summary data-i18n="quizMore"></summary>
+                                <label for="quiz-name" data-i18n="quizName"></label>
+                                <input id="quiz-name" type="text" maxlength="120">
+                                <label for="quiz-topic" data-i18n="quizTopic"></label>
+                                <textarea id="quiz-topic" rows="2"></textarea>
+                                <p><button id="quiz-ai" class="secondary" data-i18n="quizAi"></button></p>
+                            </details>
+                        </details>
+                        <div id="quiz-asked" hidden>
+                            <h3 data-i18n="quizThisLecture"></h3>
+                            <ul class="list" id="quiz-list"></ul>
+                        </div>
+                    </div>
+
+                    <div class="card" id="comments-card">
+                        <h2 data-i18n="commentsFromClass"></h2>
                         <div class="feed" id="comment-feed"></div>
                         <div class="row">
-                            <input id="comment-text" type="text" class="grow" data-i18n-placeholder="writeComment">
+                            <input id="comment-text" type="text" class="grow" data-i18n-placeholder="replyComment">
                             <button id="comment-send" data-i18n="send"></button>
                         </div>
                         <div class="row wrap">
                             <label class="check grow"><input type="checkbox" id="comments-live" checked> <span data-i18n="commentsLive"></span></label>
                             <button id="comments-xlsx" class="secondary small" data-i18n="commentsXlsx"></button>
                         </div>
-                    </div>
-
-                    <div class="card" id="quiz-card">
-                        <h2 data-i18n="quizTitle"></h2>
-                        <p class="hint" data-i18n="quizHint"></p>
-                        <p class="hint" data-i18n="quizPresets"></p>
-                        <div class="row wrap" id="quiz-presets"></div>
-                        <div id="quiz-blocks"></div>
-                        <div class="row wrap">
-                            <button id="quiz-now" data-i18n="quizAskNow"></button>
-                            <button id="quiz-add" class="secondary small" data-i18n="quizAdd"></button>
-                            <button id="quiz-save" class="secondary small" data-i18n="quizSave"></button>
-                        </div>
-                        <details>
-                            <summary data-i18n="quizMore"></summary>
-                            <label for="quiz-name" data-i18n="quizName"></label>
-                            <input id="quiz-name" type="text" maxlength="120">
-                            <label for="quiz-topic" data-i18n="quizTopic"></label>
-                            <textarea id="quiz-topic" rows="2"></textarea>
-                            <p><button id="quiz-ai" class="secondary" data-i18n="quizAi"></button></p>
-                        </details>
-                        <h3 data-i18n="quizThisLecture"></h3>
-                        <ul class="list" id="quiz-list"></ul>
                     </div>
 
                     <div class="card" id="rec-card">
@@ -154,13 +232,13 @@
                                 <span data-i18n="uploadTranscript"></span>
                                 <input id="tr-upload" type="file" accept=".vtt,.srt,.txt,text/vtt,text/plain" hidden>
                             </label>
+                            <button id="tr-sample" class="secondary" data-i18n="sampleTranscript"></button>
                             <button id="rec-start" class="secondary" data-i18n="recordStart"></button>
                             <button id="rec-stop" class="secondary" data-i18n="recordStop" hidden></button>
                             <label class="btn secondary" style="display:inline-flex;align-items:center;margin:0">
                                 <span data-i18n="uploadRecording"></span>
                                 <input id="rec-upload" type="file" accept="audio/*,video/*" hidden>
                             </label>
-                            <button id="tr-sample" class="secondary small" data-i18n="sampleTranscript"></button>
                         </div>
                         <p class="hint" id="rec-status" role="status"></p>
 
@@ -190,55 +268,7 @@
                             <div id="coach-box" class="comment private"></div>
                         </div>
                         <details id="coach-trend-box"><summary data-i18n="coachTrend"></summary><div id="coach-trend"></div></details>
-                        <details><summary data-i18n="transcript"></summary><div id="transcript-box" class="comment transcript-text"></div></details>
-                    </div>
-
-                    <div class="card" id="photo-card">
-                        <h2 data-i18n="classPhoto"></h2>
-                        <p class="hint" data-i18n="photoHint"></p>
-                        <label class="btn" id="photo-take" style="display:inline-flex;align-items:center;margin:0">
-                            <span data-i18n="takePhoto"></span>
-                            <input id="photo" type="file" accept="image/*" capture="environment" hidden>
-                        </label>
-                        <p id="photo-kept" class="head-compare" role="status" hidden></p>
-                        <p><button id="photo-forget" class="secondary small" data-i18n="photoForget" hidden></button></p>
-                        <p class="hint" id="face-status" role="status"></p>
-
-                        <!-- step 1: the lecturer checks the boxes -->
-                        <div id="face-edit" hidden>
-                            <p><span class="face-count" id="face-count">0</span><small data-i18n="facesFound"></small></p>
-                            <p class="hint" data-i18n="editHint"></p>
-                            <div id="face-edit-view"></div>
-                            <div class="row">
-                                <button id="face-undo" class="secondary" data-i18n="undo"></button>
-                                <label class="btn secondary" style="display:inline-flex;align-items:center;margin:0">
-                                    <span data-i18n="retakePhoto"></span>
-                                    <input id="photo-again" type="file" accept="image/*" capture="environment" hidden>
-                                </label>
-                                <button id="face-save" data-i18n="savePhoto"></button>
-                            </div>
-                        </div>
-
-                        <!-- step 2: live, who chose which face -->
-                        <div id="face-live" hidden>
-                            <div class="stats">
-                                <div class="stat"><b id="f-faces">0</b><span data-i18n="facesFound"></span></div>
-                                <div class="stat present"><b id="f-confirmed">0</b><span data-i18n="confirmedFaces"></span></div>
-                                <div class="stat"><b id="f-waiting">0</b><span data-i18n="waitingFaces"></span></div>
-                                <div class="stat manual"><b id="f-notfound">0</b><span data-i18n="notInPhoto"></span></div>
-                            </div>
-                            <p id="head-compare" class="head-compare" role="status"></p>
-                            <div id="face-watch-view"></div>
-                            <div id="box-info" class="row" hidden>
-                                <span class="grow" id="box-name"></span>
-                                <button id="box-free" class="secondary small" data-i18n="freeBox"></button>
-                            </div>
-                            <h3 data-i18n="boxRequests"></h3>
-                            <ul class="list req-list" id="req-list"></ul>
-                            <h3 data-i18n="notInPhoto"></h3>
-                            <ul class="list not-found" id="not-found-list"></ul>
-                            <p><button id="face-reedit" class="secondary small" data-i18n="editBoxes"></button></p>
-                        </div>
+                        <details><summary data-i18n="transcriptFull"></summary><div id="transcript-box" class="comment transcript-text"></div></details>
                     </div>
                 </div>
             </div>

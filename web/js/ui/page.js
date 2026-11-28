@@ -81,5 +81,7 @@ export function setHero(title, sub)
     const first = heroUser && heroUser.name ? heroUser.name.split(' ')[0] : '';
     hi.textContent = t(part) + (first ? ', ' + first : '');
     document.getElementById('hero-title').textContent = title || t('heroIdle');
-    document.getElementById('hero-sub').textContent = sub || (title ? '' : t('heroIdleSub'));
+    // with no lesson, the line under the title says what this user does next
+    const idle = heroUser && heroUser.role === 'lecturer' ? 'heroIdleLecturer' : 'heroIdleSub';
+    document.getElementById('hero-sub').textContent = sub || (title ? '' : t(idle));
 }

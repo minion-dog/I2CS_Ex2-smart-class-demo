@@ -33,8 +33,8 @@
 
         <!-- ============================ SCAN ============================ -->
         <section id="tab-scan" class="card">
-            <h2 data-i18n="scanTitle"></h2>
-            <p class="hint" data-i18n="scanHint"></p>
+            <h2 id="scan-title"></h2>
+            <p class="hint" id="scan-hint"></p>
             <div class="scanner" id="scanner" hidden>
                 <video id="video" muted playsinline></video>
                 <div class="frame" id="frame"></div>
@@ -52,8 +52,18 @@
             </div>
             <p class="center"><button id="scan-stop" class="secondary small" hidden data-i18n="cancel"></button></p>
             <div class="scan-result" id="scan-result" role="status" aria-live="polite"></div>
-            <div class="where" id="scan-where" hidden></div>
-            <!-- last step: tap your own face in the class photo -->
+            <div class="where" id="scan-read" hidden></div>
+            <p><button id="scan-start" class="big" data-i18n="startCamera" hidden></button></p>
+
+            <!-- registered: one clear status, then the one thing that is left (if any) -->
+            <div class="me-state" id="me-state" role="status" aria-live="polite" hidden>
+                <b id="me-state-title"></b>
+                <span id="me-state-sub"></span>
+            </div>
+            <p class="next-step" id="next-step" role="status" aria-live="polite" hidden></p>
+            <p class="center"><button id="face-open" class="secondary small" type="button" hidden></button></p>
+
+            <!-- the class photo: open only while the student has something to do in it -->
             <div id="face-step" hidden>
                 <h3 id="face-title" data-i18n="pickTitle"></h3>
                 <p class="banner" id="face-after" hidden></p>
@@ -76,14 +86,21 @@
                     <button id="place-cancel" class="secondary" data-i18n="cancel"></button>
                 </div>
                 <p class="hint" id="place-status" role="status"></p>
-                <div class="row">
+                <div class="row wrap">
                     <button id="face-place" class="secondary small" data-i18n="placeBox"></button>
                     <button id="face-none" class="secondary small" data-i18n="cantFind"></button>
                 </div>
             </div>
-            <div class="scan-result" id="face-msg" role="status" aria-live="polite"></div>
-            <p><button id="scan-start" class="big" data-i18n="startCamera"></button></p>
-            <p id="demo-practice-row" hidden><button id="demo-practice" class="secondary small" data-i18n="demoPractice"></button></p>
+
+            <div class="demo-box" id="demo-box" hidden>
+                <p class="hint" id="demo-hint" data-i18n="demoBoxHint"></p>
+                <div class="row wrap">
+                    <button id="demo-join" class="small" data-i18n="demoJoin" hidden></button>
+                    <button id="demo-practice" class="secondary small" data-i18n="demoPractice"></button>
+                    <button id="demo-practice-end" class="secondary small" data-i18n="demoPracticeEnd" hidden></button>
+                </div>
+            </div>
+            <h3 class="list-title" id="my-attendance-title" data-i18n="myAttendance" hidden></h3>
             <ul class="list" id="my-attendance"></ul>
         </section>
 

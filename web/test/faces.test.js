@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     FACES, iou, mergeBoxes, trustLocal, requestedBox, checkCrop, parseCheck, parseGeminiBoxes, tiles, hitTest, boxAt, withIds,
-    claimsOf, myStep, photoStats, claimId, compareWithScans, storedSize, keptCount, markedInPhoto, keepPhotoUntil, photoOpen, photosToForget
+    claimsOf, myStep, photoStats, claimId, compareWithScans, storedSize, keptCount, markedInPhoto, keepPhotoUntil, photoOpen, photosToForget,
+    nextStep
 } from '../js/core/faces.js';
 
 const box = (x, y, w, h, score) => ({ x: x, y: y, w: w, h: h, score: score });
@@ -175,4 +176,23 @@ test('TC-FACE-11: after the photo is deleted only numbers are kept, and each rec
     assert.ok(!JSON.stringify(kept).includes('data:image') && kept.boxes === undefined, 'no picture and no boxes in what is kept');
     assert.deepEqual(attendance.map((r) => markedInPhoto(r, kept.v)), ['yes', 'not-found', '', '', '']);
     assert.equal(markedInPhoto(attendance[0], 0), '', 'a lesson with no photo');
+});
+
+test('TC-FACE-13: a student always has ONE next step, and a registered student is never left waiting', () =>
+{
+    const photo = { v: 2 };
+    const registered = { status: 'present' };
+    assert.equal(nextStep(null, null, null), 'scan', 'not registered: scan the code');
+    assert.equal(nextStep(null, photo, null), 'scan', 'a photo changes nothing for a student who did not register');
+    assert.equal(nextStep(registered, null, null), 'wait', 'registered, no photo yet: he may close the site');
+    assert.equal(nextStep(registered, photo, null), 'mark', 'the photo is up: mark yourself');
+    assert.equal(nextStep({ status: 'present', face: 4, photoV: 2 }, photo, null), 'done', 'marked: nothing left');
+    assert.equal(nextStep({ status: 'present', face: 4, photoV: 1 }, photo, null), 'mark', 'a new photo: mark again');
+    assert.equal(nextStep({ status: 'present', face: FACES.NOT_FOUND, photoV: 2 }, photo, null), 'told');
+    // "no box on me": the request waits for the lecturer, the student does not
+    assert.equal(nextStep(registered, photo, { v: 2, status: 'pending' }), 'asked');
+    assert.equal(nextStep(registered, photo, { v: 2, status: 'no' }), 'refused');
+    assert.equal(nextStep(registered, photo, { v: 1, status: 'pending' }), 'mark', 'a request on an older photo does not count');
+    assert.equal(nextStep({ status: 'present', face: 9, photoV: 2 }, photo, { v: 2, status: 'ok' }), 'done', 'approved: the box is his');
+    assert.equal(nextStep({ status: 'manual' }, photo, null), 'mark', 'a student added by hand marks himself too');
 });

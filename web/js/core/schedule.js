@@ -82,3 +82,59 @@ export function newlyOpened(known, sessions)
 {
     return sessions.filter((s) => s.endedAt === null && !known.has(s.id)).map((s) => s.id);
 }
+
+/** How long a lesson can stay open. */
+export const LESSON = Object.freeze({
+    MAX_HOURS: 6,              // open longer than this = the lecturer forgot to end it
+    ASK_AFTER_MIN: 20          // a page that finds a lesson open this long asks "the same lesson?"
+});
+
+/**
+ * Tells whether a lesson was left open by mistake (nobody pressed "End the lesson").
+ * @param {{startedAt:number, endedAt:number|null}} s - lesson
+ * @param {number} now - ms
+ * @returns {boolean} true when it is open for more than LESSON.MAX_HOURS
+ */
+export function forgotten(s, now)
+{
+    return s.endedAt === null && now - s.startedAt > LESSON.MAX_HOURS * 3600 * 1000;
+}
+
+/**
+ * The lesson that is open now: the newest one that was not ended and not forgotten.
+ * A second lesson on the same day is a new lesson with its own registration.
+ * @param {{startedAt:number, endedAt:number|null}[]} sessions - all lessons
+ * @param {number} now - ms
+ * @returns {?object} the open lesson, or null
+ */
+export function openLesson(sessions, now)
+{
+    const open = sessions.filter((s) => s.endedAt === null && !forgotten(s, now));
+    open.sort((a, b) => b.startedAt - a.startedAt);
+    return open[0] || null;
+}
+
+/**
+ * The lessons the lecturer's page must end by itself: forgotten ones, and every open
+ * lesson except the newest (two lessons are never open together).
+ * @param {{id:string, startedAt:number, endedAt:number|null}[]} sessions - all lessons
+ * @param {number} now - ms
+ * @returns {object[]} lessons to end
+ */
+export function lessonsToEnd(sessions, now)
+{
+    const keep = openLesson(sessions, now);
+    return sessions.filter((s) => s.endedAt === null && (keep === null || s.id !== keep.id));
+}
+
+/**
+ * A lecturer who opens the site and finds a lesson open for a while is asked whether it
+ * is still the same lesson (a lecture at 10:00 that was not ended, and a tutorial at 14:00).
+ * @param {{startedAt:number, endedAt:number|null}} s - the open lesson
+ * @param {number} now - ms
+ * @returns {boolean} true when the question should be shown
+ */
+export function askIfSame(s, now)
+{
+    return s.endedAt === null && now - s.startedAt > LESSON.ASK_AFTER_MIN * 60 * 1000;
+}

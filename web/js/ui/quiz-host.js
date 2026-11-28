@@ -245,6 +245,10 @@ async function runStage(store, sid, quiz0, stage, latest, getPlayers)
         localStart = Date.now();
         await state({ startedAt: 'now' });
         drawQuestion();
+        if (store.kind === 'demo')
+        {
+            store.demoAnswers(sid, quiz0.id, index, qs[index].options.length);   // demo: the sample students answer
+        }
         clearInterval(timer);
         timer = setInterval(() =>
         {
