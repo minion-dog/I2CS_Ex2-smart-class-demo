@@ -298,8 +298,12 @@ async function main()
     await L.click('#face-save');
     await L.waitForSelector('#face-live:not([hidden])');
     const line = await L.textContent('#head-compare');
-    check('4 registered and 2 in the photo is shown as a mismatch', /4/.test(line) && /2/.test(line)
-        && (await L.getAttribute('#head-compare', 'class')).includes('error'));
+    // the same line stands at the top of the page too, where nobody has to scroll for it
+    check('4 registered and 2 in the photo is shown as a mismatch, in the photo card and at the top of the page',
+        /4/.test(line) && /2/.test(line)
+        && (await L.getAttribute('#head-compare', 'class')).includes('error')
+        && await L.isVisible('#head-top') && await L.textContent('#head-top') === line
+        && (await L.getAttribute('#head-top', 'class')).includes('error'));
     const S = await enter(ctx, site.url, emails[0], errors);
     await S.waitForSelector('#face-step:not([hidden])');
     await S.evaluate(() => document.querySelector('#face-pick-view').scrollIntoView());
@@ -533,7 +537,9 @@ async function main()
     await L.waitForFunction(() => document.querySelector('#face-count').textContent === '43');
     await L.click('#face-save');
     await L.waitForSelector('#face-live:not([hidden])');
-    check('the sample photo: 43 people against 43 registered is a match', (await L.getAttribute('#head-compare', 'class')).includes('ok-text'));
+    check('the sample photo: 43 people against 43 registered is a match',
+        (await L.getAttribute('#head-compare', 'class')).includes('ok-text')
+        && (await L.getAttribute('#head-top', 'class')).includes('ok-text') && /43/.test(await L.textContent('#head-top')));
     await L.waitForFunction(() => document.querySelector('#f-confirmed').textContent === '41', null, { timeout: 10000 });
     check('the sample students mark themselves in the photo; two do not', await L.textContent('#k-waiting') === '2');
     await L.click('#quiz-presets button');

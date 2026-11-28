@@ -1042,6 +1042,7 @@ function showPhoto(p)
 function updatePhotoStats()
 {
     drawAttendanceRows();
+    $('head-top').hidden = photo === null;
     if (photo === null)
     {
         $('n-head').textContent = '–';
@@ -1067,8 +1068,13 @@ function updatePhotoStats()
     const scans = registered(attendanceNow);
     const cmp = compareWithScans(st.faces, scans);
     const line = { match: 'headMatch', moreScans: 'headMoreScans', morePeople: 'headMorePeople' }[cmp.state];
-    $('head-compare').textContent = t(line).replace('{a}', scans).replace('{b}', st.faces).replace('{d}', cmp.diff);
-    $('head-compare').className = 'head-compare ' + (cmp.suspicious ? 'banner error' : (cmp.state === 'match' ? 'ok-text' : 'hint'));
+    // the same line twice: in the photo card, and at the top of the page, where the class
+    // sees it on the board without scrolling ("registered 38, in the photo 32")
+    for (const id of ['head-compare', 'head-top'])
+    {
+        $(id).textContent = t(line).replace('{a}', scans).replace('{b}', st.faces).replace('{d}', cmp.diff);
+        $(id).className = 'head-compare ' + (cmp.suspicious ? 'banner error' : (cmp.state === 'match' ? 'ok-text' : 'hint'));
+    }
     const missing = attendanceNow.filter((r) => r.photoV === photo.v && r.face === FACES.NOT_FOUND);
     fill($('not-found-list'), ...missing.map((r) => el('li', {}, [el('span', { class: 'grow', text: '⚠ ' + displayName(r.email) })])));
     $('not-found-box').hidden = missing.length === 0;
