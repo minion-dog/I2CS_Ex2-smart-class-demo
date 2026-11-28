@@ -55,6 +55,45 @@ export function buildAttendanceSheet(roster, sessions, attendance)
 }
 
 /**
+ * The comments of one lesson as a sheet for the lecturer ("the lecturer gets an Excel with
+ * the students' comments", lecture of 11 Nov 2026). Oldest first. An anonymous comment has
+ * no name anywhere in the system, so the sheet says "anonymous".
+ * @param {{createdAt:number, visibility:string, authorName?:string, fromLecturer?:boolean, text:string}[]} comments - the lesson's comments
+ * @param {{time:string, from:string, visibility:string, text:string, anonymous:string, lecturer:string}} words - column titles and labels
+ * @param {function(number):string} showTime - turns a time stamp into text
+ * @returns {{header:string[], rows:string[][]}} the sheet
+ */
+export function commentsSheet(comments, words, showTime)
+{
+    const rows = comments.slice()
+        .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))
+        .map((c) => [
+            showTime(c.createdAt),
+            c.fromLecturer ? words.lecturer : (c.authorName || words.anonymous),
+            c.visibility,
+            c.text
+        ]);
+    return { header: [words.time, words.from, words.visibility, words.text], rows: rows };
+}
+
+/**
+ * May a student write a comment on this lesson right now?
+ * Decision (after the lecture of 11 Nov 2026: "maybe he does not want you to play with the
+ * phone... so he says, I want offline only"): the lecturer can switch live comments off for
+ * a lesson; then students write only after the lesson has ended.
+ * @param {?{endedAt:?number, commentsLive?:boolean}} session - the lesson
+ * @returns {boolean} true when the comment box is open
+ */
+export function canCommentNow(session)
+{
+    if (!session)
+    {
+        return false;
+    }
+    return session.commentsLive !== false || session.endedAt !== null;
+}
+
+/**
  * Orders sessions by start time.
  * @param {{startedAt:number}} a - first
  * @param {{startedAt:number}} b - second

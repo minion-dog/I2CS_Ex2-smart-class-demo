@@ -4,10 +4,13 @@
 // WHY pieces of 60 s: sending one 2-hour file at the end is slow and one
 // failure loses everything. Each minute the recorder is stopped and
 // restarted (so every piece is a complete, playable file), the piece is
-// sent to Whisper, and its text is stored as transcript/<n>. Students see
-// the transcript grow during the lecture.
+// sent to the AI, and its text is stored as transcript/<n>. Students see
+// the transcript grow during the lecture. Each piece starts with its time
+// from the start of the recording ("[12:00] ..."), like an uploaded Zoom
+// transcript, so the summary can name where each topic starts.
 
 import { transcribe } from '../ai/ai.js';
+import { clock } from '../core/transcript.js';
 
 const PIECE_MS = 60000;
 const LANGUAGE = 'he';     // the lecturer teaches in Hebrew (SRS section 9)
@@ -31,6 +34,7 @@ export class LectureRecorder
         this.timer = null;
         this.index = Date.now();   // piece numbers stay in order even across restarts
         this.active = false;
+        this.startedAt = 0;        // when this recording started (for the time marks)
     }
 
     /**
@@ -41,6 +45,7 @@ export class LectureRecorder
     {
         this.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         this.active = true;
+        this.startedAt = Date.now();
         this.recordPiece();
     }
 
@@ -69,6 +74,7 @@ export class LectureRecorder
         const rec = new MediaRecorder(this.stream);
         this.recorder = rec;
         const myIndex = this.index++;
+        const startSec = (Date.now() - this.startedAt) / 1000;
         rec.ondataavailable = (ev) =>
         {
             if (ev.data.size > 0)
@@ -79,7 +85,7 @@ export class LectureRecorder
         rec.onstop = () =>
         {
             const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
-            this.sendPiece(myIndex, blob);
+            this.sendPiece(myIndex, blob, startSec);
             if (this.active)
             {
                 this.recordPiece();
@@ -99,8 +105,9 @@ export class LectureRecorder
      * Transcribes one piece and stores it.
      * @param {number} index - piece number
      * @param {Blob} blob - audio
+     * @param {number} startSec - where this piece starts in the recording
      */
-    async sendPiece(index, blob)
+    async sendPiece(index, blob, startSec)
     {
         if (blob.size < 2000)
         {
@@ -114,7 +121,7 @@ export class LectureRecorder
             const text = await transcribe(file, LANGUAGE);
             if (text !== '')
             {
-                await this.store.addTranscript(this.sid, index, text);
+                await this.store.addTranscript(this.sid, index, '[' + clock(startSec) + '] ' + text);
             }
             this.onStatus('✓');
         }

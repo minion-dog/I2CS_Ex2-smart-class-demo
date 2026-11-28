@@ -7,7 +7,12 @@
 //   - correct answer: optional. None = a POLL (only the answer bars).
 //   - time: none (open until the lecturer closes it), a deadline
 //     (2 / 5 / 10 minutes) or Kahoot speed (10-60 s per question).
-// One question, no correct answer, no time = the KISS poll of the sheet.
+// One question, no correct answer = the KISS poll of the sheet. It closes by
+// itself after two minutes unless the lecturer picks another time (lecture of
+// 11 Nov 2026: the lecturer starts it and "closes it after about two minutes").
+// PRESETS are polls a lecturer asks in every lesson, started with one tap
+// ("it must be very quick to put up"); the idea of ready-made polls was seen
+// in a classmate's project (Aaronxx2) and liked by us.
 // With correct answers: 500-1000 points (faster = more when timed, 1000
 // when not), top 5 after each question, a podium at the end.
 //
@@ -19,7 +24,8 @@ export const QUIZ = Object.freeze({
     MAX_POINTS: 1000,
     MIN_POINTS: 500,            // a correct answer at the last moment still gets half
     SECONDS: [0, 10, 20, 30, 60, 120, 300, 600],   // 0 = no time limit; 120-600 = a deadline
-    DEFAULT_SECONDS: 0,                           // a poll by default: open until closed
+    DEFAULT_SECONDS: 120,                         // a new question closes by itself after two minutes
+    POLL_SECONDS: 120,                            // the same for the one-tap polls
     AI_SECONDS: 20,                               // AI-written questions are a speed quiz
     NO_ANSWER: -1,                                // no correct answer (a poll question)
     MIN_OPTIONS: 2,
@@ -32,6 +38,27 @@ export const QUIZ = Object.freeze({
     SHAPES: ['▲', '◆', '●', '■', '★', '⬟'],
     PHASES: ['draft', 'lobby', 'question', 'reveal', 'board', 'end']      // students see it from 'lobby' on
 });
+
+/**
+ * The one-tap polls: each has a question and answers, written in the page's language by
+ * the keys below (see ui/i18n.js: preset_<id>_q, preset_<id>_1, ...).
+ */
+export const PRESETS = Object.freeze([
+    Object.freeze({ id: 'understood', options: 3 }),      // "Did you understand?"  yes / more or less / no
+    Object.freeze({ id: 'pace', options: 3 }),            // "How is the pace?"     too fast / good / too slow
+    Object.freeze({ id: 'next', options: 2 })             // "Shall we move on?"    yes / one more example
+]);
+
+/**
+ * Builds a one-question poll (no correct answer) that closes by itself.
+ * @param {string} question - the question
+ * @param {string[]} options - the answers
+ * @returns {{title:string, questions:{q:string, options:string[], correct:number, seconds:number}[]}} a quiz draft for validateQuiz
+ */
+export function presetPoll(question, options)
+{
+    return { title: question, questions: [{ q: question, options: options.slice(), correct: QUIZ.NO_ANSWER, seconds: QUIZ.POLL_SECONDS }] };
+}
 
 /**
  * The state of a new quiz: waiting in the lobby.

@@ -99,10 +99,15 @@ test('TC-FACE-7: claims, the student\'s next step, and the lecturer\'s numbers',
     assert.equal(claimId(2, 7), '2_7');
 });
 
-test('TC-FACE-8: more scans than faces is suspicious; stored photo stays small', () =>
+test('TC-FACE-8: registered against counted in the photo: mismatch, match within 3%, people who did not scan; stored photo stays small', () =>
 {
-    assert.deepEqual(compareWithScans(30, 33), { suspicious: true, extra: 3 });
-    assert.deepEqual(compareWithScans(30, 28), { suspicious: false, extra: 0 });
+    assert.deepEqual(compareWithScans(32, 38), { state: 'moreScans', diff: 6, suspicious: true, extra: 6 }, 'the lecturer\'s example: 38 registered, 32 in the photo');
+    assert.deepEqual(compareWithScans(30, 33), { state: 'moreScans', diff: 3, suspicious: true, extra: 3 });
+    assert.deepEqual(compareWithScans(51, 50), { state: 'match', diff: 1, suspicious: false, extra: 0 }, '50 registered, 51 counted: fine');
+    assert.deepEqual(compareWithScans(50, 51), { state: 'match', diff: 1, suspicious: false, extra: 1 }, 'one off in a class of 50 is inside 3%');
+    assert.equal(compareWithScans(10, 11).state, 'moreScans', 'a small class has no slack');
+    assert.deepEqual(compareWithScans(30, 28), { state: 'morePeople', diff: 2, suspicious: false, extra: 0 });
+    assert.equal(compareWithScans(0, 0).state, 'match');
     assert.deepEqual(storedSize(4000, 3000), { w: 1600, h: 1200 });
     assert.deepEqual(storedSize(800, 600), { w: 800, h: 600 });
 });

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseCsv, rosterFromRows, normaliseEmail } from '../js/core/classlist.js';
 import { encodePayload, decodePayload, newToken, newSessionId, isCurrentCode, CODE } from '../js/core/payload.js';
-import { buildAttendanceSheet, STATUS } from '../js/core/sheet.js';
+import { buildAttendanceSheet, commentsSheet, canCommentNow, STATUS } from '../js/core/sheet.js';
 import { writeXlsx, readXlsx } from '../js/core/xlsx.js';
 
 // ---------------------------------------------------------- class list
@@ -84,6 +84,32 @@ test('TC-PL-4: current and previous code are accepted, older are not', () =>
 });
 
 // --------------------------------------------------------------- sheet
+test('TC-SH-3: the lesson\'s comments as a sheet: oldest first, anonymous has no name, the lecturer is marked', () =>
+{
+    const words = { time: 'time', from: 'from', visibility: 'who sees', text: 'comment', anonymous: 'anonymous', lecturer: 'lecturer' };
+    const sheet = commentsSheet([
+        { createdAt: 300, visibility: 'public', fromLecturer: true, authorName: 'Dr X', text: 'good question' },
+        { createdAt: 100, visibility: 'private', authorName: 'Dana', text: 'I understood nothing' },
+        { createdAt: 200, visibility: 'public', text: 'slower please' }
+    ], words, (ms) => 't' + ms);
+    assert.deepEqual(sheet.header, ['time', 'from', 'who sees', 'comment']);
+    assert.deepEqual(sheet.rows, [
+        ['t100', 'Dana', 'private', 'I understood nothing'],
+        ['t200', 'anonymous', 'public', 'slower please'],
+        ['t300', 'lecturer', 'public', 'good question']
+    ]);
+    assert.deepEqual(commentsSheet([], words, String).rows, []);
+});
+
+test('TC-SH-4: live comments can be switched off for a lesson; after the lesson everyone can write', () =>
+{
+    assert.equal(canCommentNow({ endedAt: null }), true, 'default: live');
+    assert.equal(canCommentNow({ endedAt: null, commentsLive: true }), true);
+    assert.equal(canCommentNow({ endedAt: null, commentsLive: false }), false, 'the lecturer asked for "after class only"');
+    assert.equal(canCommentNow({ endedAt: 5, commentsLive: false }), true, 'the lesson ended');
+    assert.equal(canCommentNow(null), false);
+});
+
 test('TC-SH-1: attendance sheet has one row per student and one column per session', () =>
 {
     const roster = [

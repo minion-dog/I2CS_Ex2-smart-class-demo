@@ -668,6 +668,40 @@ export class FakeStore
         return this.watch(() => Object.values(this.state.sub[sid].transcript).sort(byIndex), cb);
     }
 
+    /**
+     * Removes the lesson's transcript (lecturer): a transcript file replaces what was there.
+     * @param {string} sid - session
+     */
+    async clearTranscript(sid)
+    {
+        this.state.sub[sid].transcript = {};
+        this.commit();
+    }
+
+    // ------------------------------------- the lecturer's own lesson report
+    /**
+     * Stores the lecturer's report on a recorded lesson (numbers + AI tips). Lecturer only:
+     * it is feedback for the lecturer, so students never get it.
+     * @param {string} sid - session
+     * @param {{stats:object, report:?object, at:number}} coach - the report
+     */
+    async saveCoach(sid, coach)
+    {
+        this.state.sub[sid].coach = JSON.parse(JSON.stringify(coach));
+        this.commit();
+    }
+
+    /**
+     * Reads the lecturer's report of a lesson (lecturer).
+     * @param {string} sid - session
+     * @returns {Promise<?{stats:object, report:?object, at:number}>} the report, or null
+     */
+    async loadCoach(sid)
+    {
+        const sub = this.state.sub[sid];
+        return sub && sub.coach && this.user && this.user.role === 'lecturer' ? JSON.parse(JSON.stringify(sub.coach)) : null;
+    }
+
     // ----------------------------------------------------- assignments
     /**
      * Creates an assignment (lecturer): the PDF, its text for the AI, and the deadline.

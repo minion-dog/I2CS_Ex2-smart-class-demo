@@ -19,6 +19,7 @@ import { FaceView } from './faceview.js';
 import { setupQuizPlay } from './quiz-play.js';
 import { newlyOpened } from '../core/schedule.js';
 import { setupHomework } from './homework.js';
+import { canCommentNow } from '../core/sheet.js';
 
 // ---------------------------------------------------------------------
 //  CONSTANTS & FIELDS
@@ -656,6 +657,7 @@ function fillSessionPicker()
     {
         showSummary(s.summary);
     }
+    lockComments();                     // the lecturer may have switched live comments on or off
     const live = sessions.find((x) => x.endedAt === null);
     setHero(live ? live.title : null, live ? when(live.startedAt) + ' · ' + t('heroLive') : '');
 }
@@ -684,10 +686,26 @@ function openLecture(sid)
     }));
     lectureWatchers.push(store.watchTranscript(sid, (pieces) =>
     {
-        $('transcript-box').textContent = pieces.map((p) => p.text).join('\n\n');
+        $('transcript-box').textContent = pieces.map((p) => p.text).join('\n');
     }));
     const s = sessions.find((x) => x.id === sid);
     showSummary(s ? s.summary : null);
+    lockComments();
+}
+
+/**
+ * Closes the comment box while the lecturer asked for "comments only after the lesson"
+ * (the comments already written stay visible), and opens it when the lesson ends.
+ */
+function lockComments()
+{
+    const s = sessions.find((x) => x.id === $('session-pick').value);
+    const open = !s || canCommentNow(s);
+    $('comments-later').hidden = open;
+    for (const id of ['comment-text', 'comment-send', 'comment-visibility', 'comment-anon'])
+    {
+        $(id).disabled = !open;
+    }
 }
 
 /**
