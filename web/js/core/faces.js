@@ -12,8 +12,9 @@
 // The photo has a version: a new photo = new version, and students choose
 // again. A student's record keeps {face: box id, photoV: version};
 // face = NOT_FOUND means "I am not in the photo".
-// The photo lives only while the lesson is open: when the lecturer ends the
-// lesson it is deleted and only numbers stay (keptCount).
+// The photo is not kept for the semester. It stays PHOTO_KEEP_DAYS after the
+// lesson, so a student can still mark himself and the lecturer can check an
+// appeal ("I was here"); then it is deleted and only numbers stay (keptCount).
 
 /** Tuning constants. */
 export const FACES = Object.freeze({
@@ -30,6 +31,7 @@ export const FACES = Object.freeze({
     DEFAULT_SIDE: 0.06,       // size of a box added by hand when there are no others
     HIT_SLACK: 0.6,           // a tap this far outside a small box (in box sizes) still hits it
     MISMATCH_SLACK: 0.03,     // a count that is off by up to 3% is not a mismatch (0 in a class under 17)
+    PHOTO_KEEP_DAYS: 7,       // the photo stays this long after the lesson, for appeals; then it is deleted
     NOT_FOUND: -2,            // "I am not in the photo"
     PHOTO_MAX_SIDE: 1600,     // the stored photo is scaled down to this (Firestore doc < 1 MB)
     PHOTO_QUALITY: 0.72,
@@ -418,10 +420,48 @@ export function registered(attendance)
 }
 
 /**
- * What is kept of the class photo when the lesson ends: numbers only.
+ * Until when a lesson's class photo is kept: the appeal time after the lesson.
+ * @param {number} endedAt - when the lesson ended (ms)
+ * @returns {number} the time after which the photo must be deleted (ms)
+ */
+export function keepPhotoUntil(endedAt)
+{
+    return endedAt + FACES.PHOTO_KEEP_DAYS * 24 * 3600 * 1000;
+}
+
+/**
+ * May students still mark themselves in this lesson's photo? Yes while the lesson is open,
+ * and during the appeal time after it.
+ * @param {?{endedAt:?number, photoUntil?:?number}} session - the lesson
+ * @param {number} now - the time (ms)
+ * @returns {boolean} true while the photo is kept
+ */
+export function photoOpen(session, now)
+{
+    if (!session)
+    {
+        return false;
+    }
+    return session.endedAt === null || (typeof session.photoUntil === 'number' && now < session.photoUntil);
+}
+
+/**
+ * The lessons whose photo must be deleted now: they ended and their appeal time has passed.
+ * @param {{id:string, endedAt:?number, photoUntil?:?number}[]} sessions - all lessons
+ * @param {number} now - the time (ms)
+ * @returns {string[]} lesson ids
+ */
+export function photosToForget(sessions, now)
+{
+    return sessions.filter((s) => s.endedAt !== null && typeof s.photoUntil === 'number' && s.photoUntil > 0 && now >= s.photoUntil)
+        .map((s) => s.id);
+}
+
+/**
+ * What is kept of the class photo after it is deleted: numbers only.
  * Decision (ours, 28 Nov 2026, after the lectures of 8 and 15 Nov: "I do not want to keep
- * a database of people's pictures"): the photo and "who marked which box" are deleted when
- * the lecturer ends the lesson. Each student's record still says whether he marked himself.
+ * a database of people's pictures"): the photo and "who marked which box" are deleted
+ * PHOTO_KEEP_DAYS after the lesson. Each student's record still says whether he marked himself.
  * @param {{v:number, boxes:object[]}} photo - the lesson's last photo
  * @param {{status:string, face?:number, photoV?:number}[]} attendance - the lesson's records
  * @param {number} now - the time (ms)

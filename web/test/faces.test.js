@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     FACES, iou, mergeBoxes, trustLocal, requestedBox, checkCrop, parseCheck, parseGeminiBoxes, tiles, hitTest, boxAt, withIds,
-    claimsOf, myStep, photoStats, claimId, compareWithScans, storedSize, keptCount, markedInPhoto
+    claimsOf, myStep, photoStats, claimId, compareWithScans, storedSize, keptCount, markedInPhoto, keepPhotoUntil, photoOpen, photosToForget
 } from '../js/core/faces.js';
 
 const box = (x, y, w, h, score) => ({ x: x, y: y, w: w, h: h, score: score });
@@ -141,7 +141,26 @@ test('TC-FACE-10: a student places his own box (also at the edge); Gemini gets a
     assert.equal(parseCheck('no json'), null);
 });
 
-test('TC-FACE-11: when the lesson ends only numbers are kept of the photo, and each record still says "marked himself"', () =>
+test('TC-FACE-12: the photo is kept for the appeal week after the lesson, then it must be deleted', () =>
+{
+    const DAY = 24 * 3600 * 1000;
+    const ended = Date.UTC(2026, 10, 28, 10, 0);
+    const until = keepPhotoUntil(ended);
+    assert.equal(until - ended, FACES.PHOTO_KEEP_DAYS * DAY);
+    assert.equal(FACES.PHOTO_KEEP_DAYS, 7, 'one week: until the next lesson');
+    const open = { id: 'open', endedAt: null };
+    const fresh = { id: 'fresh', endedAt: ended, photoUntil: until };            // ended, inside the appeal week
+    const old = { id: 'old', endedAt: ended - 30 * DAY, photoUntil: ended - 23 * DAY };
+    const noPhoto = { id: 'none', endedAt: ended, photoUntil: null };            // ended with no photo, or already deleted
+    const now = ended + 2 * DAY;
+    assert.deepEqual([open, fresh, old, noPhoto, null].map((s) => photoOpen(s, now)), [true, true, false, false, false],
+        'students may mark themselves while the lesson is open and during the appeal week');
+    assert.deepEqual(photosToForget([open, fresh, old, noPhoto], now), ['old'], 'only a photo whose week has passed');
+    assert.deepEqual(photosToForget([fresh], until), ['fresh'], 'from the moment the week ends');
+    assert.deepEqual(photosToForget([fresh], until - 1), []);
+});
+
+test('TC-FACE-11: after the photo is deleted only numbers are kept, and each record still says "marked himself"', () =>
 {
     const photo = { v: 2, image: 'data:image/jpeg;base64,AAAA', boxes: withIds([box(0.1, 0.1, 0.04, 0.05), box(0.2, 0.1, 0.04, 0.05), box(0.3, 0.1, 0.04, 0.05)]) };
     const attendance = [

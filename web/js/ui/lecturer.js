@@ -26,7 +26,7 @@ import { setupQuizHost } from './quiz-host.js';
 import { setupLessonReport } from './lesson-report.js';
 import { cleanSlots, dueSlot } from '../core/schedule.js';
 import { exportEverything, exportComments } from './export.js';
-import { FACES, claimsOf, photoStats, compareWithScans, storedSize, keptCount, registered } from '../core/faces.js';
+import { FACES, claimsOf, photoStats, compareWithScans, storedSize, keptCount, registered, keepPhotoUntil, photosToForget } from '../core/faces.js';
 import { HW, dueMs, dueFromInputs, dueInputs, lateBy, span, timeLeft, titleFromFile, bytesToBase64, notSubmitted } from '../core/assignments.js';
 import { openPdf } from './pdf-open.js';
 
@@ -56,6 +56,7 @@ let photo = null;            // the saved class photo of the current session {v,
 let draft = null;            // the photo being checked {image, aspect, newVersion}
 let requests = [];           // students' "no box on me" requests
 const aiChecks = new Map();  // request key -> 'checking' | Gemini's answer
+const forgetting = new Set(); // lessons whose old photo is being deleted right now
 const editView = new FaceView($('face-edit-view'), { mode: 'edit', onChange: (b) => { $('face-count').textContent = b.length; } });
 const watchView = new FaceView($('face-watch-view'), { mode: 'watch', onBox: showBoxInfo });
 const watchQuizzes = setupQuizHost(store, () => current,
@@ -169,6 +170,7 @@ store.watchSessions((list) =>
 {
     sessions = list;
     renderPastSessions();
+    forgetOldPhotos(list);
     const open = list.find((s) => s.endedAt === null);
     if (current === null && open && open.id !== dismissedId)
     {
@@ -210,11 +212,14 @@ $('end-session').onclick = async () =>
         recorder.stop();
         recorder = null;
     }
-    // Decision (ours, 28 Nov 2026): the class photo is not kept after the lesson. Ending the
-    // lesson deletes it with "who marked which box"; only the numbers stay (core/faces.js).
-    const kept = photo !== null ? keptCount(photo, attendanceNow, Date.now()) : null;
-    await store.endSession(current.id, kept);
-    current = Object.assign({}, current, { endedAt: Date.now() }, kept ? { headcount: kept } : {});
+    // Decision (ours, 28 Nov 2026): ending the lesson closes the scanning. The class photo
+    // stays for the appeal time (a student who could not mark himself, "I was here") and is
+    // then deleted with "who marked which box"; only the numbers stay (core/faces.js).
+    const now = Date.now();
+    const kept = photo !== null ? keptCount(photo, attendanceNow, now) : null;
+    const until = photo !== null ? keepPhotoUntil(now) : null;
+    await store.endSession(current.id, kept, until);
+    current = Object.assign({}, current, { endedAt: now, photoUntil: until }, kept ? { headcount: kept } : {});
     stopQr();
     $('end-session').hidden = true;
     $('fullscreen').hidden = true;
@@ -222,6 +227,7 @@ $('end-session').onclick = async () =>
     setHero(current.title, when(current.startedAt));
     draft = null;
     $('face-edit').hidden = true;
+    $('face-live').hidden = photo === null;
     $('face-status').textContent = '';
     showKept();
 };
@@ -659,19 +665,28 @@ $('face-save').onclick = async () =>
 };
 
 /**
- * After the lesson ended the photo is gone: no new photo can be taken, and the card shows
- * the numbers that were kept ("registered 38 · in the photo 32").
+ * The photo card of a lesson that ended. While the photo is still kept (the appeal time):
+ * no new photo and no box editing, a line that says until when it is kept, and a button
+ * to delete it now. After it was deleted: the numbers that were kept.
  */
 function showKept()
 {
     const ended = current !== null && current.endedAt !== null;
     $('photo-take').hidden = ended;
-    const kept = ended && current.headcount && typeof current.headcount.count === 'number' ? current.headcount : null;
+    $('face-reedit').hidden = ended;
     $('photo-kept').hidden = !ended;
+    $('photo-forget').hidden = !(ended && photo !== null);
     if (!ended)
     {
         return;
     }
+    if (photo !== null)
+    {
+        $('photo-kept').textContent = t('photoUntil').replace('{date}', current.photoUntil ? when(current.photoUntil) : '');
+        $('photo-kept').className = 'head-compare hint';
+        return;
+    }
+    const kept = current.headcount && typeof current.headcount.count === 'number' ? current.headcount : null;
     if (kept === null)
     {
         $('photo-kept').textContent = t('photoNone');
@@ -685,6 +700,66 @@ function showKept()
     $('photo-kept').className = 'head-compare ' + (cmp.suspicious ? 'banner error' : (cmp.state === 'match' ? 'ok-text' : 'hint'));
 }
 
+$('photo-forget').onclick = async () =>
+{
+    if (current === null || photo === null || !confirm(t('photoForgetAsk')))
+    {
+        return;
+    }
+    await store.forgetPhoto(current.id, keptCount(photo, attendanceNow, Date.now()));
+    current = Object.assign({}, current, { photoUntil: null });
+};
+
+/**
+ * Deletes the class photos whose appeal time has passed. There is no server code on the
+ * free plan, so the lecturer's page does it whenever the list of lessons arrives.
+ * @param {object[]} list - all lessons
+ */
+async function forgetOldPhotos(list)
+{
+    for (const id of photosToForget(list, Date.now()))
+    {
+        if (forgetting.has(id))
+        {
+            continue;
+        }
+        forgetting.add(id);
+        try
+        {
+            const [old, attendance] = await Promise.all([photoOnce(id), store.loadAttendance([id])]);
+            await store.forgetPhoto(id, old ? keptCount(old, Object.values(attendance[id] || {}), Date.now()) : null);
+        }
+        catch (e)
+        {
+            console.warn('old photo not deleted yet:', e.message);
+        }
+        forgetting.delete(id);
+    }
+}
+
+/**
+ * Reads a lesson's class photo once.
+ * @param {string} sid - the lesson
+ * @returns {Promise<?object>} the photo, or null when there is none
+ */
+function photoOnce(sid)
+{
+    return new Promise((resolve) =>
+    {
+        let stop = null;
+        let done = false;
+        stop = store.watchPhoto(sid, (p) =>
+        {
+            if (!done)
+            {
+                done = true;
+                resolve(p);
+                setTimeout(() => stop && stop(), 0);
+            }
+        });
+    });
+}
+
 /**
  * Shows the saved photo with who chose which face.
  * @param {object|null} p - photo or null
@@ -692,6 +767,7 @@ function showKept()
 function showPhoto(p)
 {
     photo = p;
+    showKept();
     if (p === null)
     {
         $('face-live').hidden = true;

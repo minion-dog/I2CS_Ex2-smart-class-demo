@@ -5,15 +5,17 @@
 // on the real pages (demo mode). Every step is checked:
 //   1. attendance: a student films the code and is registered; a PHOTO of
 //      the code registers nobody; with no internet the student is told he is
-//      not registered; registered against people in the photo;
-//      each student marks himself; ending the lesson deletes the photo;
-//      the sheet's check rows; the Excel file
+//      not registered; registered against people in the photo; each student
+//      marks himself, also after the lesson, inside the appeal week; when
+//      the week has passed the photo is deleted and numbers stay; the
+//      sheet's check rows; the Excel file
 //   2. a comment from a shy student, "comments after the lesson only",
 //      the comments' Excel file, a one-tap poll
 //   3. the recorded lesson: transcript file -> numbers -> the lecturer's
 //      report; students get the transcript with no names and no report
 //   4. homework: PDF + deadline, the student's check before submitting
 //      (the AI's answer is faked here), the class comparison, submit
+//   5. "Delete the photo now" on a lesson that ended
 // The phone's camera is replaced by a moving picture of a room with the
 // lesson's code in it, drawn by the site's own display code (the one the
 // lecturer's screen uses), so the real scanner reads real flicker.
@@ -284,13 +286,36 @@ async function main()
     await S2.waitForSelector('#face-step:not([hidden])');
     check('a classmate sees that box as taken', await S2.locator('#face-pick-view .fv-box.taken').count() === 1);
     const stored = () => L.evaluate(() => JSON.stringify(localStorage).includes('data:image'));
-    check('the photo exists while the lesson is open', await stored());
     await L.click('#end-session');
     await L.waitForSelector('#photo-kept:not([hidden])');
-    check('ending the lesson deletes the photo from the data', !(await stored()));
-    check('the numbers are kept and shown', /4/.test(await L.textContent('#photo-kept')) && await L.isHidden('#face-live'));
+    check('after the lesson the photo is kept for appeals, and the screen says until when', await stored()
+        && await L.isVisible('#face-live') && await L.isHidden('#photo-take') && await L.isVisible('#photo-forget'));
+    // the appeal week: a student who did not mark himself in class can still do it
+    await S2.waitForSelector('#face-after:not([hidden])');
+    await S2.evaluate(() => document.querySelector('#face-pick-view').scrollIntoView());
+    const lateBox = await (await S2.$('#face-pick-view img')).boundingBox();
+    await S2.mouse.click(lateBox.x + 0.22 * lateBox.width + 4, lateBox.y + 0.76 * lateBox.height + 4);
+    await S2.waitForSelector('#face-confirm:not([hidden])');
+    await S2.click('#face-yes');
+    await L.waitForFunction(() => document.querySelector('#f-confirmed').textContent === '2');
+    check('a student marks himself after the lesson, inside the appeal week', true);
+    // a week passes: the lecturer's page deletes the photo by itself and keeps the numbers
+    await L.evaluate(() =>
+    {
+        const data = JSON.parse(localStorage.getItem('smartclass-demo-v1'));
+        for (const lesson of Object.values(data.sessions))
+        {
+            lesson.photoUntil = Date.now() - 1000;
+        }
+        localStorage.setItem('smartclass-demo-v1', JSON.stringify(data));
+    });
+    await L.reload();
+    await L.waitForFunction(() => !JSON.stringify(localStorage).includes('data:image'));
+    const numbers = await L.evaluate(() => Object.values(JSON.parse(localStorage.getItem('smartclass-demo-v1')).sessions)[0].headcount);
+    check('when the week has passed the photo is deleted and only numbers stay',
+        numbers.count === 2 && numbers.inPerson === 4 && numbers.confirmed === 2);
     await S.waitForFunction(() => document.querySelector('#face-step').hidden);
-    check('the student no longer sees the photo', true);
+    check('the students no longer see the photo', await S2.isHidden('#face-step'));
     await L.click('[data-tab="sheet"]');
     await L.waitForSelector('#sheet-table tfoot tr');
     const foot = await L.$$eval('#sheet-table tfoot tr', (trs) => trs.map((tr) => [...tr.children].map((td) => td.textContent).join('|')));
@@ -302,7 +327,6 @@ async function main()
     // ------------------------------------------------------- 2. comments, poll
     scene = 'comments and poll';
     await L.click('[data-tab="live"]');
-    await L.click('#close-view');
     await L.fill('#session-title', 'Lesson 2');
     await L.click('#start-session');
     await L.waitForSelector('#live:not([hidden])');
@@ -388,6 +412,26 @@ async function main()
     // in demo mode the shared "database" is one entry of the browser's storage; the check is kept apart, per student
     const shared = await L.evaluate(() => localStorage.getItem('smartclass-demo-v1'));
     check('the student\'s check is not in the shared data, so the lecturer never gets it', !shared.includes('results are not saved'));
+
+    scene = 'delete the photo now';
+    await L.click('[data-tab="live"]');
+    await L.setInputFiles('#photo', PHOTO);
+    await L.waitForSelector('#face-edit:not([hidden])');
+    await L.waitForTimeout(1200);
+    await L.evaluate(() => document.querySelector('#face-edit-view').scrollIntoView());
+    const again = await (await L.$('#face-edit-view img')).boundingBox();
+    await L.mouse.click(again.x + 0.07 * again.width, again.y + 0.76 * again.height);
+    await L.click('#face-save');
+    await L.waitForSelector('#face-live:not([hidden])');
+    await L.evaluate(() => window.scrollTo(0, 0));
+    await L.click('#end-session');
+    await L.waitForSelector('#photo-forget:not([hidden])');
+    check('the photo is still there after "End lesson"', await stored());
+    await L.click('#photo-forget');                   // the page asks "delete now?"; the test answers yes
+    await L.waitForFunction(() => !JSON.stringify(localStorage).includes('data:image'));
+    await L.waitForFunction(() => document.querySelector('#photo-forget').hidden);
+    check('"Delete the photo now" removes it at once; the numbers stay on the screen',
+        /1/.test(await L.textContent('#photo-kept')) && await L.isHidden('#face-live'));
 
     scene = 'all pages';
     check('no page raised an error', errors.length === 0);

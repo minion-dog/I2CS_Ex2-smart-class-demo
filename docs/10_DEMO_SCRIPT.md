@@ -1,47 +1,66 @@
-# Demo script (10 minutes, in class)
+# Demo in class: 5 minutes
 
-**Roles:** Maor = lecturer (laptop on the projector). Noam = student phone + talks the class through it.
-Volunteers: 3–5 classmates with phones.
+Rule of the demo: **show first, talk while it runs.** One of us operates the computer, the other explains
+what the class is seeing. Four slides only; the rest is the live system.
 
-## Before class (15 minutes before)
-- [ ] Laptop: open the site → sign in as lecturer → class list is loaded.
-- [ ] AI key: in Firestore `config/ai` (Firebase), or the local file `web/js/ai-key.local.js` on the laptop (never on GitHub).
-- [ ] A test lecture was run once on the classroom projector: scan from the last row works (zoom +).
-- [ ] Phones of the team: signed in as students, camera permission allowed.
-- [ ] A photo of the class from the course folder is on the laptop (for the face boxes).
-- [ ] Backup: the local server (`Start LAN Server.bat`) and the demo mode (`?demo=1`) both work offline.
+## 1. Before the lesson
 
-## The 10 minutes
+| When | Do |
+|---|---|
+| The day before | Run the whole script once on the real system with two phones. Time it. |
+| The day before | Record the screen of that run: this is the backup video. |
+| The day before | Prepare: a lesson called "backup" that already has a summary and a report; the assignment (PDF + date) already published; a 3-minute Zoom recording of us talking, with its transcript file on the desktop. |
+| 10 minutes before | Open the site on the classroom computer, signed in as the lecturer. Open the lecturer page on a phone too (for the photo). |
+| 10 minutes before | Five classmates open the site on their phones and sign in (slide 1 has the QR). |
+| 10 minutes before | Check the board: brightness full, the code readable from the last row with +. |
 
-| Time | What we show | What we say (one line) |
+## 2. The five minutes
+
+| Time | On the screen | What we say while it runs |
 |---|---|---|
-| 0:00 | The problem slide: a normal QR photographed and sent on WhatsApp | "Attendance by QR is easy to fake. We fixed that." |
-| 0:45 | Lecturer: **Start lecture** → **Full screen** | "This code changes 30 times a second. Every frame is random." |
-| 1:30 | A volunteer takes a **photo** with the normal camera app and tries to scan it with our app | "The photo is just dots; our app reads nothing." |
-| 2:30 | Volunteers **scan live** from the front and the back row (zoom +) | "Our scanner measures *how fast* each square changes. That is the QR." |
-| 3:30 | The lecturer's live list and counter; a second scan → "already marked" | "One mark per student, only from the room. No location needed." |
-| 4:00 | **Sheet** → **Download XLSX** | "The main feature: the attendance spreadsheet, online or offline." |
-| 5:30 | **Quiz mode** (same feature): ✨ AI writes 3 questions from today's transcript, with correct answers and 20 s → Run | "Mark a correct answer and a time and the poll becomes a Kahoot-style quiz: faster right answers get more points." |
-| 4:45 | **Class photo**: take it, remove one wrong box, add one missing face, save; on the phone tap your face → *Is this you?* → Yes | "Every face gets a box; each student confirms himself, one student per face; who is not in the photo tells me at once. Came, scanned and left? The photo can be taken at any moment of the lesson — whoever left is not in it. No GPS, no tracking." |
-| 5:30 | **Comments**: a private anonymous question, a public one; airplane mode → send → back online | "Real time, and offline it waits on the phone." |
-| 6:30 | **Quick poll**: question + 3 answers → *Ask now*, the class answers, *Close* | "KISS: one tap, it opens on every phone, live results." |
-| 7:30 | **Summary**: upload a short recording → transcript → summary | "Whisper in Hebrew, then a summary for the students." |
-| 8:30 | **Homework**: a sample repository from the course list → AI review → grade | "The review also compares with the rest of the class, anonymously." |
-| 9:30 | Wrap up: repository, documents, tests (31 + 18 + 9) | "All design documents are in the repository." |
+| 0:00 | **Slide 1:** the name, one line, a QR to the site | "SmartClass is one site for the lesson. We start with attendance, with you, now." |
+| 0:15 | "Start lesson" → "QR to projector". The volunteers scan. Names appear in "Who is here". | "The code flickers thirty times a second. Every single picture of it is random dots, so a photo sent to a friend at home shows nothing. The phone films it for a second and reads what changes. The code itself is replaced every five seconds." |
+| 0:45 | On the phone: "Take a class photo" → the boxes → "Save and show to students". The line "Registered 5 · in the photo 5. They match." (or the mismatch in red). | "We count people; we do not recognise faces. The lecturer sees two numbers: who registered, and how many are really in the room." |
+| 1:15 | The volunteers tap themselves. "Marked themselves" climbs. | "Each student marks himself, one tap. One student per box. When the lesson ends the photo is deleted; only the numbers stay." |
+| 1:45 | A volunteer writes "I did not understand anything", anonymous. It appears on the board. | "For the student who will not raise a hand. The lecturer can also ask for comments only after the lesson, and gets them as Excel." |
+| 2:10 | One tap on "Did you understand?". Buttons on the phones, bars on the board. | "One tap. It closes by itself after two minutes." |
+| 2:40 | "Upload a transcript": the file of our 3-minute recording. Four numbers appear at once. Then "Summary for students", then "Report for the lecturer". | "This is the text file Zoom saves next to a recording. Pace and filler words are counted here, with no AI, so they are the same every time. The summary is for the students. The report is for the lecturer only: what was not clear, what he promised and did not do." |
+| 3:30 | A student's phone (or a second window): the assignment, our repository link, "AI check before submitting". The list: met, partly, missing. | "The lecturer only uploads a PDF and a date, as today. The check belongs to the student, before submitting: what is missing, compared with the class with no names. Five a day, and never a grade." |
+| 4:20 | "Attendance sheet": the rows, and under them registered / in the photo / mismatch. "Download XLSX". Then "End lesson". | "This is what the lecturer keeps: an Excel sheet, and the lessons where the numbers did not match." |
+| 4:40 | **Slide 2:** the block diagram. **Slide 3:** the numbers of the tests. **Slide 4:** QR to GitHub. | "One website, logic apart from the pages, three places for the data. 91 and 22 tests, forty automatic students, eight planted bugs caught. Everything is in the repository." |
 
-## Questions we expect
-| Question | Answer |
+Waiting for the AI (about 10 s for the summary, 25 s for the check) is talking time. If it takes longer, open the lesson "backup".
+
+## 3. The four slides
+
+1. **SmartClass**: one line ("one site for the lesson: attendance, comments, polls, lesson report, homework check"), our names, a QR to the site.
+2. **How it is built**: the block diagram of [05_COMPONENTS.md](05_COMPONENTS.md).
+3. **How we know it works**: 91 + 22 tests · 40 automatic students · a lesson in a real browser · 8 planted bugs caught · a photo never registers.
+4. **Questions**: a QR to the repository.
+
+## 4. If something fails
+
+| Problem | Do |
 |---|---|
-| "What if a student scans and leaves?" | The scan proves the start; the class photo proves he was still there. The lecturer takes it whenever he wants (middle, end, random), and whoever left has no face to confirm: "scanned, not in the photo". Scanning 3 times or GPS all lesson would be annoying, invasive and still not accurate indoors. |
+| No internet in the room | Double-click "Start LAN Server" on the laptop, phones on the laptop's hotspot (plan B). |
+| A phone does not read from the back | Press +, or come two rows closer. |
+| The AI is slow or down | The numbers and the tips still show. Open the lesson "backup" for the summary and the report. |
+| Nothing works | Play the backup video and explain over it. |
 
-| "A friend in class streams the code by video call to a student at home?" | Video calls (Zoom, WhatsApp) compress and drop frames, so the 30-per-second flicker is mostly lost (our Zoom test: not readable). Even if it works, it must be live within ~10 s, and the student at home has no face in the class photo: the friend's own face is already his. Someone out of frame is added by the lecturer by hand, and the lecturer sees the photo and the room; a box asked for an empty seat is checked by Gemini and still decided by the lecturer. If the lecturer is fooled face to face, that is outside what software can secure. |
-| "What about students on Zoom?" | At first the plan was that Zoom students scan the code from their screen too. When we tested it, Zoom's video compression erased the flicker, so the code could not be read through Zoom. We dropped it: attendance is physical only, and a student on Zoom counts as absent (the lecturer can still mark someone by hand). The same compression is what protects the code from being streamed to someone at home. |
-| "Can't someone just film the code and send the video?" | We tried it ourselves: filmed the projector with a phone and tried to send the clip to a friend. The code had already changed before the video was sent, so the clip was useless. A recording is always behind; only a live relay could work, and the answer above covers that. |
-| "GPS?" | Not needed and not used: indoors it can't tell the room from the hallway, a VPN or fake location app defeats it, and it is personal data. |
+## 5. Questions we expect
 
-## If something fails
-| Problem | Do this |
+| Question | Short answer |
 |---|---|
-| No internet in the room | Switch to the local server (`Start LAN Server.bat`) on the laptop's hotspot. |
-| A phone can't read from the back | Use **+** zoom, or walk two rows forward; explain the 10% size limit. |
-| Gemini is slow | Show the summary made before class. |
+| Why not a normal QR, as you said in class? | We tried it: a photo sent on at once still registered a friend. The flicker costs the student one more tap and closes that door. |
+| A student scans and leaves? | He has no box to mark in the photo, and the count is one short: "registered 38 · in the photo 37". The lecturer chooses when to take the photo. |
+| A friend shows the code on a video call? | Video calls lose most of the flicker (our Zoom test: not readable). If it works, the friend at home still has no box in the photo. |
+| Why does every student mark himself in every lesson? You said only on a mismatch. | A count says how many, not who. One tap while the lecturer teaches, and the lecturer starts nothing. It is our decision; the cost is that tap. |
+| Do you keep our pictures? | No. The photo is deleted when the lesson ends. Only four numbers stay. It is never exported. |
+| Is that face recognition? | No. The finder draws boxes on people so they can be counted. It does not know who anybody is; each student says which box is his. |
+| The flicker hurts the eyes. | It is on the board for the attendance minute only. A student who should not look tells the lecturer and is added by hand. |
+| No internet on my phone? | The phone says at once that the scan was not registered. The student tells the lecturer, who adds him by hand. |
+| Why can the lecturer not run the homework check? | An assignment is given as a PDF and a date. The check is for the student, before submitting, so the grade is not a surprise. Running it over a whole list for the checker is a next step; it is not built. |
+| How does the comparison with the class work without showing my work? | Each check leaves one sentence about the work, with no name, under a random number. The next student's check reads those sentences only. |
+| Where is the AI key? | Not in the site and not on GitHub. In a small service of ours that checks who is asking. |
+| Does it cost money? | No. Every service is on a free plan. |
+| What did the AI write and what did you do? | The AI wrote code and drafts. We decided, tested on phones, and changed the design when a test failed. The log is in the repository. |

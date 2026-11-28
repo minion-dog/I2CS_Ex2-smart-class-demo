@@ -104,10 +104,21 @@ export class LanStore extends FakeStore
         await this.act({ type: 'updateSession', sid: id, fields: fields });
     }
 
-    /** @override */
-    async endSession(id, headcount)
+    /** @override The data comes from the server, not from this browser's storage. */
+    latest()
     {
-        await this.act({ type: 'endSession', sid: id, headcount: headcount || null });
+    }
+
+    /** @override */
+    async endSession(id, headcount, photoUntil)
+    {
+        await this.act({ type: 'endSession', sid: id, headcount: headcount || null, photoUntil: photoUntil || null });
+    }
+
+    /** @override */
+    async forgetPhoto(id, headcount)
+    {
+        await this.act({ type: 'forgetPhoto', sid: id, headcount: headcount || null });
     }
 
     /** @override */

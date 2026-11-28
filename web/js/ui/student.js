@@ -14,7 +14,7 @@ import { t } from './i18n.js';
 import { AveragingScanner } from './scanner.js';
 import { bindComments } from './comments.js';
 import { decodePayload } from '../core/payload.js';
-import { FACES, myStep, requestedBox } from '../core/faces.js';
+import { FACES, myStep, requestedBox, photoOpen } from '../core/faces.js';
 import { FaceView } from './faceview.js';
 import { setupQuizPlay } from './quiz-play.js';
 import { newlyOpened } from '../core/schedule.js';
@@ -35,7 +35,8 @@ let sessions = [];
 let scanner = null;
 let lectureWatchers = [];
 const myRecords = new Map();     // session id -> unsubscribe
-const face = { sid: null, photo: null, record: null, taken: new Set(), stops: [], stopTaken: null, chosen: 0, told: false, request: null, placed: null };
+const face = { sid: null, photo: null, record: null, taken: new Set(), stops: [], stopTaken: null, chosen: 0, told: false, request: null, placed: null,
+    acted: false };
 const seenOpen = new Set();
 let firstSessions = true;
 const followQuiz = setupQuizPlay(store, user, $('quiz-play'), $('quiz-reopen'));
@@ -75,11 +76,19 @@ store.watchSessions((list) =>
     firstSessions = false;
     const open = list.find((x) => x.endedAt === null);
     followQuiz(open ? open.id : null);       // a quiz of the open lecture pops up by itself
-    if (open && face.sid === null)
+    // The photo step follows the open lesson, or the last lesson whose photo is still kept
+    // for appeals: a student who registered and could not mark himself can still do it.
+    const followed = list.find((x) => x.id === face.sid);
+    if (face.sid !== null && (!followed || !photoOpen(followed, Date.now())))
     {
-        followFaces(open.id);           // already scanned earlier? the face step comes back
+        stopFaces();                    // that lesson's photo is gone
     }
-    else if (face.sid !== null)
+    const target = open || list.find((x) => photoOpen(x, Date.now())) || null;
+    if (target && face.sid === null)
+    {
+        followFaces(target.id);         // already scanned earlier? the photo step comes back
+    }
+    else
     {
         drawFaceStep(false);            // the lesson may have just ended
     }
@@ -390,7 +399,8 @@ function stopFaces()
     {
         face.stopTaken();
     }
-    Object.assign(face, { old: null, sid: null, photo: null, record: null, taken: new Set(), stops: [], stopTaken: null, chosen: 0, request: null, placed: null });
+    Object.assign(face, { old: null, sid: null, photo: null, record: null, taken: new Set(), stops: [], stopTaken: null, chosen: 0, request: null, placed: null,
+        acted: false });
 }
 
 /**
@@ -401,14 +411,22 @@ function drawFaceStep(newPhoto)
 {
     const step = myStep(face.record, face.photo);
     const mine = face.record && face.photo && face.record.photoV === face.photo.v ? face.record.face : 0;
+    const lesson = sessions.find((x) => x.id === face.sid);
+    const after = Boolean(lesson) && lesson.endedAt !== null;      // the appeal time after the lesson
     // after choosing, the photo stays: my face says "me", others' faces are green, and a
-    // wrong choice can be changed (the old one is removed)
-    $('face-step').hidden = step !== 'pick' && step !== 'done';
+    // wrong choice can be changed (the old one is removed). After the lesson only a student
+    // who still has to mark himself is asked (or one who just did, so he sees it worked).
+    $('face-step').hidden = !(step === 'pick' || (step === 'done' && (!after || face.acted)));
+    $('face-after').hidden = !(after && (step === 'pick' || step === 'told'));
+    if (!$('face-after').hidden)
+    {
+        $('face-after').textContent = t('photoAfter').replace('{title}', lesson.title).replace('{date}', when(lesson.photoUntil));
+    }
     pickView.meLabel = t('meLabel');
     if (step === 'pick' || step === 'done')
     {
         pickView.setTaken(face.taken, mine > 0 ? mine : 0);
-        if (newPhoto)
+        if (newPhoto && step === 'pick')
         {
             notify(t('newPhoto'));
         }
@@ -416,7 +434,7 @@ function drawFaceStep(newPhoto)
     const msg = $('face-msg');
     if (step === 'done')
     {
-        msg.textContent = t('pickDone') + ' ' + t('pickChange');
+        msg.textContent = $('face-step').hidden ? '' : t('pickDone') + ' ' + t('pickChange');
         msg.className = 'scan-result ok';
     }
     else if (step === 'told')
@@ -428,9 +446,8 @@ function drawFaceStep(newPhoto)
     }
     else if (step === 'nophoto')
     {
-        // after the lesson ended the photo is deleted: there is nothing more to wait for
-        const s = sessions.find((x) => x.id === face.sid);
-        msg.textContent = s && s.endedAt !== null ? '' : t('waitPhoto');
+        // a lesson that ended with no photo: there is nothing more to wait for
+        msg.textContent = after ? '' : t('waitPhoto');
         msg.className = 'scan-result';
     }
     else
@@ -568,6 +585,7 @@ async function choose(id)
     try
     {
         await store.chooseFace(face.sid, face.photo.v, id);
+        face.acted = true;
         $('face-confirm').hidden = true;
         pickView.select(0);
         const oldBox = before > 0 && before !== id ? pickView.boxes.find((b) => b.id === before) : null;

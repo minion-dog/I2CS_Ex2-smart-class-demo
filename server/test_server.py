@@ -196,8 +196,8 @@ class RulesTest(unittest.TestCase):
         with self.assertRaises(srv.Denied):                               # a report is small: a huge one is refused
             srv.apply_action(self.s, LECTURER, {"type": "saveCoach", "sid": self.sid, "coach": {"x": "y" * 30000}})
 
-    def test_tc_srv_22_ending_a_lesson_deletes_the_photo(self):
-        """TC-SRV-22: ending a lesson deletes the class photo and who marked which box; the numbers stay."""
+    def test_tc_srv_22_photo_kept_for_appeals_then_deleted(self):
+        """TC-SRV-22: after the lesson the photo stays for appeals (marking still works); deleting it leaves numbers only."""
         self.photo()
         self.scan(self.dana)
         self.scan(self.yossi)
@@ -205,19 +205,32 @@ class RulesTest(unittest.TestCase):
         srv.apply_action(self.s, self.yossi, {"type": "requestBox", "sid": self.sid, "v": 1,
                                               "box": {"x": 0.5, "y": 0.5, "w": 0.05, "h": 0.06}})
         kept = {"v": 1, "count": 3, "inPerson": 2, "confirmed": 1, "notFound": 0, "at": 7}
+        until = srv.now_ms() + 7 * 24 * 3600 * 1000
+        end = {"type": "endSession", "sid": self.sid, "headcount": kept, "photoUntil": until}
         with self.assertRaises(srv.Denied):                               # only the lecturer ends a lesson
-            srv.apply_action(self.s, self.dana, {"type": "endSession", "sid": self.sid, "headcount": kept})
-        srv.apply_action(self.s, LECTURER, {"type": "endSession", "sid": self.sid, "headcount": kept})
+            srv.apply_action(self.s, self.dana, end)
+        srv.apply_action(self.s, LECTURER, end)
         session = self.s["sessions"][self.sid]
         self.assertIsNotNone(session["endedAt"])
-        self.assertEqual(session["headcount"], kept)
+        self.assertEqual((session["headcount"], session["photoUntil"]), (kept, until))
         sub = self.s["sub"][self.sid]
+        self.assertIn("photo", sub)                                       # still there: the appeal week
+        self.choose(self.yossi, 2)                                        # a student who could not mark himself in class
+        self.assertEqual(sorted(sub["claims"]), ["1_1", "1_2"])
+        final = {**kept, "confirmed": 2}
+        forget = {"type": "forgetPhoto", "sid": self.sid, "headcount": final}
+        with self.assertRaises(srv.Denied):                               # only the lecturer deletes the photo
+            srv.apply_action(self.s, self.dana, forget)
+        srv.apply_action(self.s, LECTURER, forget)
+        self.assertEqual((session["headcount"], session["photoUntil"]), (final, None))
         for gone in ("photo", "claims", "requests"):
             self.assertNotIn(gone, sub)
         self.assertNotIn("data:image", json.dumps(self.s))                # no picture is left anywhere in the data
-        self.assertEqual(sub["attendance"]["dana@demo"]["face"], 1)       # her record still says she marked herself
+        self.assertEqual(sub["attendance"]["yossi@demo"]["face"], 2)      # his record still says he marked himself
         for who in (LECTURER, self.dana):
             self.assertIsNone(srv.view_for(self.s, who)["sub"][self.sid].get("photo"))
+        with self.assertRaises(srv.Denied):                               # nothing left to mark
+            self.choose(self.dana, 3)
 
     def test_tc_srv_16_quiz(self):
         """TC-SRV-16: quiz key hidden from students; answers only while the question is open, once, in time."""

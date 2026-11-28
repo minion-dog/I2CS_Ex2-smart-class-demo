@@ -31,6 +31,7 @@ export class FakeStore
     {
         this.kind = 'demo';
         this.state = load();
+        this.saved = localStorage.getItem(KEY);      // the text this copy was read from (see latest)
         this.listeners = new Set();
         this.user = null;
         this.authListeners = new Set();
@@ -111,6 +112,7 @@ export class FakeStore
      */
     async saveRoster(entries)
     {
+        this.latest();
         this.state.roster = {};
         for (const e of entries)
         {
@@ -135,6 +137,7 @@ export class FakeStore
      */
     async saveSchedule(slots)
     {
+        this.latest();
         this.state.schedule = slots;
         this.commit();
     }
@@ -155,6 +158,7 @@ export class FakeStore
      */
     async createSession(title)
     {
+        this.latest();
         const id = newSessionId();
         this.state.sessions[id] = {
             id: id, title: title, startedAt: Date.now(), endedAt: null,
@@ -172,20 +176,42 @@ export class FakeStore
      */
     async updateSession(id, fields)
     {
+        this.latest();
         Object.assign(this.state.sessions[id], fields);
         this.commit();
     }
 
     /**
-     * Ends a lesson (lecturer): attendance closes and the class photo is deleted with
-     * "who marked which box"; only the numbers stay.
+     * Ends a lesson (lecturer): scanning closes. The class photo stays until photoUntil,
+     * so students can still mark themselves and the lecturer can check an appeal.
      * @param {string} id - session
-     * @param {?object} headcount - from keptCount, or null when no photo was taken
+     * @param {?object} headcount - the numbers so far (keptCount), or null when no photo was taken
+     * @param {?number} photoUntil - when the photo must be deleted (ms), or null when there is none
      */
-    async endSession(id, headcount)
+    async endSession(id, headcount, photoUntil)
     {
+        this.latest();
         const s = this.state.sessions[id];
         s.endedAt = Date.now();
+        s.photoUntil = photoUntil || null;
+        if (headcount)
+        {
+            s.headcount = headcount;
+        }
+        this.commit();
+    }
+
+    /**
+     * Deletes a lesson's class photo (lecturer) with "who marked which box" and the box
+     * requests; only the numbers stay.
+     * @param {string} id - session
+     * @param {?object} headcount - the final numbers (keptCount), or null to keep the saved ones
+     */
+    async forgetPhoto(id, headcount)
+    {
+        this.latest();
+        const s = this.state.sessions[id];
+        s.photoUntil = null;
         if (headcount)
         {
             s.headcount = headcount;
@@ -215,6 +241,7 @@ export class FakeStore
      */
     async publishCode(sid, token)
     {
+        this.latest();
         this.state.sub[sid].codes[token] = { createdAt: Date.now() };
         this.commit();
     }
@@ -228,6 +255,7 @@ export class FakeStore
      */
     async markMe(sid, rec)
     {
+        this.latest();
         const sub = this.state.sub[sid];
         const code = sub ? sub.codes[rec.token] : null;
         if (!code || !isCurrentCode(code.createdAt, Date.now()))
@@ -265,6 +293,7 @@ export class FakeStore
      */
     async savePhoto(sid, photo)
     {
+        this.latest();
         const sub = this.state.sub[sid];
         sub.photo = { v: photo.v, image: photo.image, boxes: photo.boxes, aspect: photo.aspect, at: Date.now() };
         sub.claims = sub.claims || {};
@@ -283,6 +312,7 @@ export class FakeStore
     async demoPractice(title, photo, classmates)
     {
         const sid = await this.createSession(title);
+        this.latest();
         const sub = this.state.sub[sid];
         const boxes = withIds(photo.boxes);
         sub.photo = { v: 1, image: photo.image, boxes: boxes, aspect: photo.aspect, at: Date.now() };
@@ -320,6 +350,7 @@ export class FakeStore
      */
     async chooseFace(sid, v, face)
     {
+        this.latest();
         const sub = this.state.sub[sid];
         const me = sub.attendance[this.user.email];
         if (!me || !sub.photo || sub.photo.v !== v)
@@ -371,6 +402,7 @@ export class FakeStore
      */
     async requestBox(sid, v, box)
     {
+        this.latest();
         const sub = this.state.sub[sid];
         if (!sub.attendance[this.user.email] || !sub.photo || sub.photo.v !== v)
         {
@@ -414,6 +446,7 @@ export class FakeStore
      */
     async resolveBoxRequest(sid, req, ok, reason, photo)
     {
+        this.latest();
         const sub = this.state.sub[sid];
         const r = sub.requests[req.email];
         if (!ok || req.v !== sub.photo.v)
@@ -440,6 +473,7 @@ export class FakeStore
      */
     async freeFace(sid, v, face, email)
     {
+        this.latest();
         const sub = this.state.sub[sid];
         delete (sub.claims || {})[claimId(v, face)];
         const r = sub.attendance[email];
@@ -459,6 +493,7 @@ export class FakeStore
      */
     async setAttendance(sid, email, status)
     {
+        this.latest();
         const att = this.state.sub[sid].attendance;
         if (status === null)
         {
@@ -506,6 +541,7 @@ export class FakeStore
      */
     async addComment(sid, c)
     {
+        this.latest();
         this.state.sub[sid].comments.push({
             id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
             text: c.text, visibility: c.visibility, authorUid: this.user.uid,
@@ -534,6 +570,7 @@ export class FakeStore
      */
     async react(sid, cid, emojis)
     {
+        this.latest();
         const sub = this.state.sub[sid];
         const c = sub.comments.find((x) => x.id === cid);
         if (!c || c.visibility !== 'public')
@@ -574,6 +611,7 @@ export class FakeStore
      */
     async createQuiz(sid, quiz)
     {
+        this.latest();
         const sub = this.state.sub[sid];
         sub.quizzes = sub.quizzes || {};
         const qid = 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -617,6 +655,7 @@ export class FakeStore
      */
     async setQuizState(sid, qid, state)
     {
+        this.latest();
         const st = Object.assign({}, state);
         if (st.startedAt === 'now')
         {
@@ -635,6 +674,7 @@ export class FakeStore
      */
     async answerQuiz(sid, qid, index, option)
     {
+        this.latest();
         const q = this.state.sub[sid].quizzes[qid];
         const st = q.state;
         const id = this.user.uid + '_' + index;
@@ -674,6 +714,7 @@ export class FakeStore
      */
     async addTranscript(sid, index, text)
     {
+        this.latest();
         this.state.sub[sid].transcript[index] = { index: index, text: text };
         this.commit();
     }
@@ -695,6 +736,7 @@ export class FakeStore
      */
     async clearTranscript(sid)
     {
+        this.latest();
         this.state.sub[sid].transcript = {};
         this.commit();
     }
@@ -708,6 +750,7 @@ export class FakeStore
      */
     async saveCoach(sid, coach)
     {
+        this.latest();
         this.state.sub[sid].coach = JSON.parse(JSON.stringify(coach));
         this.commit();
     }
@@ -739,6 +782,7 @@ export class FakeStore
             await putText(pdfKey(id), a.pdf.data);
             pdf = { name: a.pdf.name, size: a.pdf.size, parts: 1 };
         }
+        this.latest();
         this.state.assignments[id] = {
             id: id, createdAt: Date.now(), title: a.title, requirements: a.requirements || '',
             due: a.due || '', dueAt: a.dueAt || 0, pdf: pdf, submissions: {}, checks: {}, digest: {}
@@ -754,6 +798,7 @@ export class FakeStore
      */
     async updateAssignment(aid, fields)
     {
+        this.latest();
         const a = this.state.assignments[aid];
         for (const k of ['title', 'due', 'dueAt'])
         {
@@ -792,6 +837,7 @@ export class FakeStore
      */
     async submit(aid, s)
     {
+        this.latest();
         const subs = this.state.assignments[aid].submissions;
         const old = subs[this.user.email] || {};
         const now = Date.now();
@@ -820,6 +866,7 @@ export class FakeStore
      */
     async updateSubmission(aid, email, fields)
     {
+        this.latest();
         Object.assign(this.state.assignments[aid].submissions[email], fields);
         this.commit();
     }
@@ -832,6 +879,7 @@ export class FakeStore
      */
     async takeCheck(aid)
     {
+        this.latest();
         const a = this.state.assignments[aid];
         a.checks = a.checks || {};
         const next = nextCounter(a.checks[this.user.email] || null, Date.now(), HW.CHECKS_PER_DAY);
@@ -874,6 +922,7 @@ export class FakeStore
      */
     async saveDigest(aid, line)
     {
+        this.latest();
         const a = this.state.assignments[aid];
         a.digest = a.digest || {};
         a.digest[this.user.email] = String(line).slice(0, HW.DIGEST_CHARS);
@@ -914,10 +963,27 @@ export class FakeStore
         return () => this.listeners.delete(run);
     }
 
+    /**
+     * Before a change: start from what is saved now. Every tab keeps its own copy of the
+     * data, and another tab may have saved a moment ago; changing an old copy and saving
+     * it would wipe that tab's change. Reading, changing and saving happen with no wait
+     * in between, so two tabs never overwrite each other.
+     */
+    latest()
+    {
+        const raw = localStorage.getItem(KEY);
+        if (raw !== this.saved)
+        {
+            this.state = load();
+            this.saved = raw;
+        }
+    }
+
     /** Saves the state, tells the other tabs and the local listeners. */
     commit()
     {
-        localStorage.setItem(KEY, JSON.stringify(this.state));
+        this.saved = JSON.stringify(this.state);
+        localStorage.setItem(KEY, this.saved);
         if (this.channel)
         {
             this.channel.postMessage('changed');
@@ -928,7 +994,7 @@ export class FakeStore
     /** Reloads after another tab changed something. */
     reloadAndNotify()
     {
-        this.state = load();
+        this.latest();
         this.notify();
     }
 

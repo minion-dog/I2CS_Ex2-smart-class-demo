@@ -192,6 +192,12 @@ def require(cond: bool, why: str) -> None:
         raise Denied(why)
 
 
+def set_headcount(session: dict[str, Any], head: Any) -> None:
+    """Keeps the numbers of a class photo with its lesson (numbers only, nothing else)."""
+    if isinstance(head, dict):
+        session["headcount"] = {k: int(head.get(k, 0)) for k in ("v", "count", "inPerson", "confirmed", "notFound", "at")}
+
+
 def apply_action(state: dict[str, Any], user: dict[str, Any], a: dict[str, Any]) -> Any:
     """Applies one action for one user, after checking the rules.
 
@@ -236,14 +242,21 @@ def apply_action(state: dict[str, Any], user: dict[str, Any], a: dict[str, Any])
                 s[k] = a["fields"][k]
         return None
     if kind == "endSession":
-        # Ending a lesson deletes the class photo, who marked which box and the box
-        # requests: only the numbers stay (no stored pictures of people).
+        # Scanning closes. The class photo stays until photoUntil (the appeal time).
         require(lecturer, "lecturer only")
         s = state["sessions"][a["sid"]]
         s["endedAt"] = now_ms()
-        head = a.get("headcount")
-        if isinstance(head, dict):
-            s["headcount"] = {k: int(head.get(k, 0)) for k in ("v", "count", "inPerson", "confirmed", "notFound", "at")}
+        until = a.get("photoUntil")
+        s["photoUntil"] = int(until) if until else None
+        set_headcount(s, a.get("headcount"))
+        return None
+    if kind == "forgetPhoto":
+        # Deletes the class photo, who marked which box and the box requests: only the
+        # numbers stay (no stored pictures of people).
+        require(lecturer, "lecturer only")
+        s = state["sessions"][a["sid"]]
+        s["photoUntil"] = None
+        set_headcount(s, a.get("headcount"))
         sub = state["sub"][a["sid"]]
         for k in ("photo", "claims", "requests"):
             sub.pop(k, None)
