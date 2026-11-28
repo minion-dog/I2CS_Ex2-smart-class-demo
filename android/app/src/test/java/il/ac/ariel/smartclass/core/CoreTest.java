@@ -428,24 +428,43 @@ public class CoreTest
     }
 
     // ==========================================
-    //                PROMPTS
+    //                HOMEWORK
     // ==========================================
 
-    /** Checks GitHub URL parsing (TC-AI-2). */
+    /** Checks the deadline and on time / late (TC-HW-J1, same rules as web TC-HW-1). */
     @Test
-    public void githubUrlsAreParsed()
+    public void homeworkDeadlineAndLate()
     {
-        assertArrayEquals(new String[] {"NoamTheGolem", "Intro2SE_Ex1"}, Prompts.githubParts("https://github.com/NoamTheGolem/Intro2SE_Ex1"));
-        assertArrayEquals(new String[] {"a", "b"}, Prompts.githubParts("https://github.com/a/b.git"));
-        assertNull(Prompts.githubParts("https://gitlab.com/a/b"));
+        java.util.TimeZone utc = java.util.TimeZone.getTimeZone("UTC");
+        long day = 24L * 3600 * 1000;
+        long endOf30Nov = 20422 * day + (23 * 60 + 59) * 60000L;      // 2025-11-30 is day 20422 since 1970
+        assertEquals("a date counts until 23:59 of that day", endOf30Nov, Homework.dueMs(0, "2025-11-30", utc));
+        assertEquals("the exact time wins over the date", 5000L, Homework.dueMs(5000L, "2025-11-30", utc));
+        assertEquals("no deadline", 0L, Homework.dueMs(0, "", utc));
+        assertEquals(0L, Homework.dueMs(0, null, utc));
+        assertEquals("free text is not a deadline", 0L, Homework.dueMs(0, "next week", utc));
+
+        assertEquals("on time", 0L, Homework.lateBy(1000L, 1000L));
+        assertEquals("one second late", 1000L, Homework.lateBy(1000L, 2000L));
+        assertEquals("no deadline: never late", 0L, Homework.lateBy(0L, 2000L));
+        assertEquals("not sent yet", 0L, Homework.lateBy(1000L, 0L));
     }
 
-    /** Checks that the review summary line is extracted (TC-AI-6). */
+    /** Checks the short time labels and the sheet preview (TC-HW-J2, same rules as web TC-HW-2). */
     @Test
-    public void reviewSummaryLine()
+    public void homeworkSpansAndPreview()
     {
-        assertEquals("A stack with tests.", Prompts.reviewSummaryLine("...\nSUMMARY: A stack with tests."));
-        assertEquals("no line", Prompts.reviewSummaryLine("no line"));
+        long minute = 60000L;
+        assertArrayEquals(new long[] {1, Homework.MINUTES}, Homework.span(10));
+        assertArrayEquals(new long[] {59, Homework.MINUTES}, Homework.span(59 * minute));
+        assertArrayEquals(new long[] {1, Homework.HOURS}, Homework.span(60 * minute));
+        assertArrayEquals(new long[] {35, Homework.HOURS}, Homework.span(35 * 60 * minute));
+        assertArrayEquals(new long[] {2, Homework.DAYS}, Homework.span(48 * 60 * minute));
+        assertArrayEquals(new long[] {3, Homework.DAYS}, Homework.span(3 * 24 * 60 * minute));
+
+        assertEquals("", Homework.preview(null, 10));
+        assertEquals("short text", Homework.preview("  short\n text ", 10));
+        assertEquals("0123456789…", Homework.preview("0123456789 and more", 10));
     }
 
     /** Checks the face step: tapping, the next step, claim ids (TC-FACE-J1, same as web TC-FACE-5/7). */

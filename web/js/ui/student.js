@@ -5,8 +5,8 @@
 // attendance -> last step: tap your own face in the class photo and confirm.
 // Lecture: comments (public/private, anonymous or not), polls & quizzes, summary
 // and transcript, also for past lectures.
-// Assignments: submit a GitHub link and/or text files, see the review,
-// the grade and the feedback.
+// Assignments (homework.js): open the PDF, let the AI check the work before
+// submitting, submit a GitHub link and/or text files, see the grade and feedback.
 
 import { startPage, setHero } from './page.js';
 import { el, fill, toast, when, setupTabs, notify } from './dom.js';
@@ -18,12 +18,12 @@ import { FACES, myStep, requestedBox } from '../core/faces.js';
 import { FaceView } from './faceview.js';
 import { setupQuizPlay } from './quiz-play.js';
 import { newlyOpened } from '../core/schedule.js';
+import { setupHomework } from './homework.js';
 
 // ---------------------------------------------------------------------
 //  CONSTANTS & FIELDS
 // ---------------------------------------------------------------------
 
-const MAX_UPLOAD_BYTES = 500 * 1024;
 const OLD_CHOICE_MS = 5000;
 const DEMO_CLASSMATES = 8;      // demo practice photo: faces already chosen by classmates (green)     // how long the previous (removed) choice stays shown, dashed
 
@@ -700,108 +700,10 @@ function showSummary(summary)
 }
 
 // ---------------------------------------------------------------------
-//  ASSIGNMENTS
+//  ASSIGNMENTS (see homework.js: open the PDF, AI check before submitting, submit)
 // ---------------------------------------------------------------------
 
-const subWatchers = new Map();
-
-store.watchAssignments((list) =>
-{
-    for (const stop of subWatchers.values())
-    {
-        stop();
-    }
-    subWatchers.clear();
-    fill($('assignment-list'), ...list.map(assignmentCard));
-});
-
-/**
- * Builds the card of one assignment: requirements, submit form, my result.
- * @param {object} a - assignment
- * @returns {Element} card
- */
-function assignmentCard(a)
-{
-    const repo = el('input', { type: 'url', placeholder: 'https://github.com/…' });
-    const files = el('input', { type: 'file', multiple: true });
-    const mine = el('div');
-    const card = el('div', { class: 'card', style: 'margin-bottom:16px' }, [
-        el('h2', { text: a.title }),
-        a.due ? el('p', { class: 'muted', text: t('due') + ': ' + a.due }) : null,
-        a.requirements ? el('details', {}, [el('summary', { text: t('requirements') }), el('p', { style: 'white-space:pre-wrap', text: a.requirements })]) : null,
-        el('label', { text: t('repoUrl') }), repo,
-        el('label', { text: t('files') }), files,
-        el('p', {}, [el('button', { text: t('submit'), onclick: () => submit(a, repo, files) })]),
-        mine
-    ]);
-    let lastGrade;                        // undefined until the first answer: the grade at page load is not "new"
-    subWatchers.set(a.id, store.watchSubmissions(a.id, (list) =>
-    {
-        const s = list[0];
-        const grade = s && s.grade !== undefined && s.grade !== null ? String(s.grade) : null;
-        if (lastGrade !== undefined && grade !== null && grade !== lastGrade)
-        {
-            notify(t('newGrade') + ': ' + a.title);           // the lecturer graded while the page is open
-        }
-        lastGrade = grade;
-        if (!s)
-        {
-            fill(mine);
-            return;
-        }
-        if (!repo.value && s.repoUrl)
-        {
-            repo.value = s.repoUrl;
-        }
-        fill(mine,
-            el('p', {}, [el('span', { class: 'badge ' + (s.pending ? 'pending' : 'present'), text: t('submitted') }), ' ' + when(s.submittedAt)]),
-            s.grade !== undefined && s.grade !== null ? el('p', {}, [el('b', { text: t('grade') + ': ' + s.grade })]) : null,
-            s.feedback ? el('p', { text: t('feedback') + ': ' + s.feedback }) : null,
-            s.review ? el('details', {}, [el('summary', { text: t('aiReview') }), el('p', { style: 'white-space:pre-wrap', text: s.review })]) : null);
-    }));
-    return card;
-}
-
-/**
- * Reads the form and submits.
- * @param {object} a - assignment
- * @param {HTMLInputElement} repo - URL field
- * @param {HTMLInputElement} filesInput - file picker
- */
-async function submit(a, repo, filesInput)
-{
-    const files = [];
-    let total = 0;
-    for (const f of filesInput.files)
-    {
-        total += f.size;
-        if (total > MAX_UPLOAD_BYTES)
-        {
-            toast(t('files'), 'warn');
-            return;
-        }
-        files.push({ name: f.name, text: await f.text() });
-    }
-    const url = repo.value.trim();
-    if (url === '' && files.length === 0)
-    {
-        return;
-    }
-    if (url !== '' && !/^https?:\/\/.+/i.test(url))
-    {
-        toast(t('repoUrl') + ': https://…', 'warn');
-        return;
-    }
-    try
-    {
-        await store.submit(a.id, { repoUrl: url, files: files });
-        toast('✓ ' + t('submitted'));
-    }
-    catch (e)
-    {
-        toast(t('error') + ': ' + e.message, 'error');
-    }
-}
+setupHomework(store, user, $('assignment-list'));
 
 /**
  * The card under the course band: today's status and a ring of how many of
@@ -836,18 +738,18 @@ function drawTicket(recent, rows)
 
 // the three small boxes on the lecture tab: questions, quiz, assignments
 {
-    const countKids = (id, out) =>
+    const countKids = (id, out, selector) =>
     {
         const box = $(id);
         const update = () =>
         {
-            $(out).textContent = box.children.length;
+            $(out).textContent = box.querySelectorAll(selector).length;
         };
         new MutationObserver(update).observe(box, { childList: true });
         update();
     };
-    countKids('comment-feed', 'tile-q-n');
-    countKids('assignment-list', 'tile-tasks-n');
+    countKids('comment-feed', 'tile-q-n', ':scope > *');
+    countKids('assignment-list', 'tile-tasks-n', ':scope > .hw-card');
     const quizBtn = $('quiz-reopen');
     const quizState = () =>
     {

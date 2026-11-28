@@ -45,7 +45,11 @@ export async function exportEverything(store, sessions, roster)
     const assignments = [];
     for (const a of (await once((cb) => store.watchAssignments(cb))) || [])
     {
-        assignments.push({ assignment: a, submissions: (await once((cb) => store.watchSubmissions(a.id, cb))) || [] });
+        assignments.push({
+            assignment: a,
+            submissions: (await once((cb) => store.watchSubmissions(a.id, cb))) || [],
+            pdf: a.pdf ? await store.assignmentPdf(a.id).catch(() => null) : null       // the lecturer's PDF, as base64
+        });
     }
     const date = new Date().toISOString().slice(0, 10);
     const files = buildArchive({ date: date, roster: roster, lectures: lectures, assignments: assignments });

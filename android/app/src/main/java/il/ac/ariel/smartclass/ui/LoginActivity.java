@@ -2,9 +2,7 @@ package il.ac.ariel.smartclass.ui;
 
 import android.os.Bundle;
 import android.os.CancellationSignal;
-import android.text.InputType;
 import android.view.View;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 
 import androidx.annotation.NonNull;
@@ -32,8 +30,11 @@ import il.ac.ariel.smartclass.R;
 import il.ac.ariel.smartclass.data.Repo;
 
 /**
- * Sign-in. Students: Google, with the email that is on the Moodle class list (decision Q8).
- * Lecturer: email + password (an account made by hand in the Firebase console).
+ * Sign-in with the Google account of the phone (decision 28 Nov 2026): nobody types a
+ * password into the app, so a student cannot enter "as a friend" without holding the
+ * friend's unlocked phone. Students: the email must be on the Moodle class list (decision
+ * Q8). The lecturer uses the same button; an account is the lecturer when it has a staff
+ * document in Firebase (made once by hand, see docs/SETUP_HE.md).
  */
 public class LoginActivity extends AppCompatActivity
 {
@@ -56,21 +57,7 @@ public class LoginActivity extends AppCompatActivity
                 signInWithGoogle();
             }
         });
-        Ui.title(col, getString(R.string.login_lecturer));
-        final EditText email = Ui.field(col, getString(R.string.email));
-        email.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
-        final EditText pass = Ui.field(col, getString(R.string.password));
-        pass.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        Ui.button(col, getString(R.string.enter), new View.OnClickListener()
-        {
-            @Override
-            public void onClick(View v)
-            {
-                FirebaseAuth.getInstance()
-                    .signInWithEmailAndPassword(email.getText().toString().trim(), pass.getText().toString())
-                    .addOnCompleteListener(afterSignIn());
-            }
-        });
+        Ui.text(col, getString(R.string.login_no_password));
     }
 
     /** Asks Android for the user's Google account and signs in to Firebase with it. */

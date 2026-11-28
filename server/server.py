@@ -33,6 +33,7 @@ import webbrowser
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 from typing import Any
 
 # ---------------------------------------------------------------------------
@@ -45,6 +46,7 @@ DATA_FILE = HERE / "data.json"
 CERT = HERE / "demo-cert.pem"
 KEY = HERE / "demo-key.pem"
 TOKENS_FILE = HERE / "tokens.json"             # sign-ins survive a restart of the server
+PDF_FILE = HERE / "pdfs.json"                  # assignment PDFs (kept out of data.json: it is sent on every poll)
 PASSWORD_FILE = HERE / "lecturer-password.txt"
 PORT = 8443
 PORT_TRIES = 20                                 # 8443, 8444, ... if the port is taken
@@ -57,9 +59,18 @@ ROTATE_MS = 5000                # a new QR code every 5 s (the same as CODE.ROTA
 CODE_TTL_MS = 2 * ROTATE_MS + 2000   # the current code and the one before it, plus network time
 NOT_FOUND = -2                  # "I am not in the photo" (FACES.NOT_FOUND in faces.js)
 MAX_PHOTO = 1_400_000           # characters of the photo data URL
+# assignments: the same numbers as HW in web/js/core/assignments.js
+PDF_PART_CHARS = 700_000        # base64 characters per piece of an assignment PDF
+MAX_PDF_PARTS = 12              # a 5 MB PDF is 10 pieces
+MAX_REQUIREMENTS = 60_000       # text of the assignment sheet kept for the AI
+CHECKS_PER_DAY = 5              # AI checks per student, per assignment, per day
+MAX_DIGEST = 400                # one anonymous sentence about a submission
+MAX_DIGEST_PEERS = 20
+DAY_MS = 24 * 3600 * 1000
 
 LOCK = threading.Lock()
 STATE: dict[str, Any] = {}
+PDFS: dict[str, dict[str, str]] = {}           # assignment id -> piece index -> base64 text
 TOKENS: dict[str, dict[str, Any]] = {}      # login token -> user
 
 
@@ -119,6 +130,32 @@ def save() -> None:
     tmp = DATA_FILE.with_suffix(".tmp")
     tmp.write_text(json.dumps(STATE, ensure_ascii=False), encoding="utf-8")
     tmp.replace(DATA_FILE)
+
+
+def load_pdfs() -> None:
+    """Loads the assignment PDFs saved by an earlier run."""
+    try:
+        PDFS.update(json.loads(PDF_FILE.read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        pass
+
+
+def save_pdfs() -> None:
+    """Writes the assignment PDFs to server/pdfs.json."""
+    try:
+        PDF_FILE.write_text(json.dumps(PDFS), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def pdf_parts(state: dict[str, Any], aid: str) -> list[str] | None:
+    """Returns the pieces of an assignment's PDF in order, or None when it is missing or incomplete."""
+    asg = state["assignments"].get(aid)
+    if asg is None or not asg.get("pdf"):
+        return None
+    have = PDFS.get(aid, {})
+    parts = [have.get(str(i)) for i in range(asg["pdf"]["parts"])]
+    return None if any(p is None for p in parts) else parts
 
 
 # ---------------------------------------------------------------------------
@@ -376,16 +413,57 @@ def apply_action(state: dict[str, Any], user: dict[str, Any], a: dict[str, Any])
         state["sub"][a["sid"]]["transcript"][str(idx)] = {"index": idx, "text": str(a["text"])}
         return None
 
-    # ----- assignments
+    # ----- assignments (decision 28 Nov 2026: the lecturer uploads a PDF and sets the deadline;
+    #       the AI check is the student's, before submitting; see web/js/core/assignments.js)
     if kind == "createAssignment":
         require(lecturer, "lecturer only")
         aid = new_id("a")
         x = a["assignment"]
+        pdf = x.get("pdf")
+        if pdf is not None:
+            require(isinstance(pdf, dict) and 0 < int(pdf.get("parts", 0)) <= MAX_PDF_PARTS, "bad pdf")
+            pdf = {"name": str(pdf.get("name", "assignment.pdf"))[:200], "size": int(pdf.get("size", 0)),
+                   "parts": int(pdf["parts"])}
         state["assignments"][aid] = {
-            "id": aid, "title": str(x["title"])[:200], "requirements": str(x.get("requirements", "")),
-            "due": str(x.get("due", "")), "createdAt": now_ms(), "submissions": {},
+            "id": aid, "title": str(x["title"])[:200],
+            "requirements": str(x.get("requirements", ""))[:MAX_REQUIREMENTS],
+            "due": str(x.get("due", ""))[:10], "dueAt": int(x.get("dueAt", 0) or 0), "pdf": pdf,
+            "createdAt": now_ms(), "submissions": {}, "checks": {}, "digest": {},
         }
         return aid
+    if kind == "pdfPart":
+        require(lecturer, "lecturer only")
+        asg = state["assignments"][a["aid"]]
+        index, data = int(a["index"]), str(a["data"])
+        require(asg.get("pdf") is not None and 0 <= index < asg["pdf"]["parts"], "bad part")
+        require(0 < len(data) <= PDF_PART_CHARS, "part too large")
+        PDFS.setdefault(a["aid"], {})[str(index)] = data
+        return None
+    if kind == "updateAssignment":
+        require(lecturer, "lecturer only")
+        asg = state["assignments"][a["aid"]]
+        f = a["fields"]
+        if "title" in f:
+            asg["title"] = str(f["title"])[:200]
+        if "due" in f:
+            asg["due"] = str(f["due"])[:10]
+        if "dueAt" in f:
+            asg["dueAt"] = int(f["dueAt"] or 0)
+        return None
+    if kind == "takeCheck":
+        require(student, "students only")
+        asg = state["assignments"][a["aid"]]
+        day = now_ms() // DAY_MS
+        old = asg.setdefault("checks", {}).get(user["email"])
+        used = old["n"] if old and old["day"] == day else 0
+        require(used < CHECKS_PER_DAY, "check-limit")
+        asg["checks"][user["email"]] = {"day": day, "n": used + 1}
+        return asg["checks"][user["email"]]
+    if kind == "saveDigest":
+        require(student, "students only")
+        asg = state["assignments"][a["aid"]]
+        asg.setdefault("digest", {})[user["email"]] = " ".join(str(a["line"]).split())[:MAX_DIGEST]
+        return None
     if kind == "submit":
         require(student, "students only")
         url = str(a.get("repoUrl", "")).strip()
@@ -394,22 +472,24 @@ def apply_action(state: dict[str, Any], user: dict[str, Any], a: dict[str, Any])
         require(isinstance(files, list) and len(files) <= MAX_FILES, "too many files")
         subs = state["assignments"][a["aid"]]["submissions"]
         old = subs.get(user["email"], {})
+        now = now_ms()                                   # the server's clock decides "on time" or "late"
         subs[user["email"]] = {
             **old, "email": user["email"], "name": user["name"], "repoUrl": url,
             "files": [{"name": str(f["name"]), "text": str(f["text"])} for f in files],
-            "submittedAt": now_ms(),
+            "submittedAt": now, "receivedAt": now,
         }
         return None
     if kind == "updateSubmission":
         require(lecturer, "lecturer only")
         sub = state["assignments"][a["aid"]]["submissions"][a["email"]]
-        for k in ("review", "grade", "feedback"):
+        for k in ("grade", "feedback"):
             if k in a["fields"]:
                 sub[k] = a["fields"][k]
         return None
 
     if kind == "resetDemo":
         require(lecturer, "lecturer only")
+        PDFS.clear()
         fresh = empty_state()
         fresh["version"] = state["version"]
         state.clear()
@@ -449,7 +529,14 @@ def view_for(state: dict[str, Any], user: dict[str, Any]) -> dict[str, Any]:
                         for qid, q in sub.get("quizzes", {}).items()},
         }
     for aid, a in state["assignments"].items():
-        out["assignments"][aid] = {**a, "submissions": {k: s for k, s in a["submissions"].items() if k == me}}
+        others = [line for k, line in a.get("digest", {}).items() if k != me]
+        out["assignments"][aid] = {
+            **a,
+            "submissions": {k: s for k, s in a["submissions"].items() if k == me},
+            "checks": {k: c for k, c in a.get("checks", {}).items() if k == me},
+            # the other students' sentences, with no key that tells whose they are
+            "digest": {f"s{i}": line for i, line in enumerate(others[:MAX_DIGEST_PEERS])},
+        }
     return out
 
 
@@ -497,6 +584,16 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.reply(HTTPStatus.UNAUTHORIZED, {"error": "sign in"})
             with LOCK:
                 return self.reply(HTTPStatus.OK, {"user": user, "state": view_for(STATE, user)})
+        if self.path.startswith("/api/pdf"):
+            # the assignment sheet: any signed-in user (lecturer or a student on the class list)
+            if self.user() is None:
+                return self.reply(HTTPStatus.UNAUTHORIZED, {"error": "sign in"})
+            aid = parse_qs(urlparse(self.path).query).get("aid", [""])[0]
+            with LOCK:
+                parts = pdf_parts(STATE, aid)
+            if parts is None:
+                return self.reply(HTTPStatus.NOT_FOUND, {"error": "no pdf"})
+            return self.reply(HTTPStatus.OK, {"parts": parts})
         if self.path.startswith("/api/info"):
             return self.reply(HTTPStatus.OK, {"server": "smartclass", "urls": urls()})
         if "ai-key.local" in self.path and self.client_address[0] not in ("127.0.0.1", "::1"):
@@ -536,6 +633,8 @@ class Handler(SimpleHTTPRequestHandler):
                     return self.reply(HTTPStatus.BAD_REQUEST, {"error": f"bad request: {e}"})
                 STATE["version"] += 1
                 save()
+                if body.get("type") in ("pdfPart", "resetDemo"):
+                    save_pdfs()
                 return self.reply(HTTPStatus.OK, {"result": result, "state": view_for(STATE, user)})
         return self.reply(HTTPStatus.NOT_FOUND, {"error": "no such api"})
 
@@ -590,6 +689,7 @@ def main() -> None:
     if numbers:
         PORT = int(numbers[0])
     load()
+    load_pdfs()
     load_tokens()
     httpd = None
     last_error: OSError | None = None

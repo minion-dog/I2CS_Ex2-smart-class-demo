@@ -1,9 +1,14 @@
 // =====================================================================
 //  login.js - the entry page: who are you?
 // =====================================================================
-// Students: Google with the email that is on the Moodle class list.
-// Lecturer: email + password (an account made by hand in Firebase).
+// Decision (ours, 28 Nov 2026): nobody types a password into this site.
+// Everybody signs in with the Google account of their own phone or PC: the
+// email must be the one on the Moodle class list, so a student cannot enter
+// "as a friend" without holding the friend's unlocked phone. The lecturer
+// uses the same button; an account is the lecturer when it has a staff
+// document in Firebase (made once by hand, see docs/SETUP_HE.md).
 // After sign-in the role decides the page: lecturer.html or student.html.
+// (The local test server has its own simple sign-in; see startLanLogin.)
 
 import { getStore, demoMode, lanMode, modeSuffix } from '../data/store.js';
 import { SAMPLE_CLASS } from '../data/sample-class.js';
@@ -122,19 +127,6 @@ else
         try
         {
             await store.signInGoogle();
-        }
-        catch (e)
-        {
-            showError(t('error') + ': ' + (e.code || e.message));
-        }
-    });
-    document.getElementById('lecturer-form').addEventListener('submit', async (ev) =>
-    {
-        ev.preventDefault();
-        try
-        {
-            await store.signInLecturer(document.getElementById('lec-email').value,
-                document.getElementById('lec-pass').value);
         }
         catch (e)
         {

@@ -4,19 +4,16 @@
     <string name="sign_out">יציאה</string>
     <string name="language">English</string>
     <string name="login_title">כניסה לשיעור</string>
-    <string name="login_student">סטודנטים: כניסה עם חשבון Google שרשום במודל</string>
+    <string name="login_student">נכנסים עם חשבון Google של הטלפון, זה שרשום במודל.</string>
     <string name="login_google">כניסה עם Google</string>
-    <string name="login_lecturer">כניסת מרצה</string>
     <string name="email">דוא\"ל</string>
-    <string name="password">סיסמה</string>
-    <string name="enter">כניסה</string>
     <string name="not_on_list">החשבון הזה לא נמצא ברשימת הכיתה. היכנסו עם הדוא\"ל שרשום במודל.</string>
     <string name="error">שגיאה</string>
     <string name="working">עובד…</string>
     <string name="saved">נשמר</string>
     <string name="scan">סריקת נוכחות</string>
     <string name="lectures">שיעורים</string>
-    <string name="assignments">עבודות</string>
+    <string name="assignments">מטלות</string>
     <string name="my_attendance">הנוכחות שלי</string>
     <string name="scan_hint">כוונו את המצלמה לקוד שעל המסך והחזיקו יציב כשנייה.</string>
     <string name="scan_ok_in_class">נרשמת! · בכיתה</string>
@@ -54,27 +51,34 @@
     <string name="record_start">התחל הקלטה</string>
     <string name="record_stop">עצור הקלטה</string>
     <string name="make_summary">צור סיכום</string>
-    <string name="new_assignment">עבודה חדשה</string>
-    <string name="assignment_title">שם העבודה</string>
-    <string name="requirements">דרישות</string>
-    <string name="due">תאריך הגשה</string>
-    <string name="create">צור</string>
-    <string name="submit">הגש</string>
+    <string name="due">מועד הגשה</string>
+    <string name="submit">הגשה</string>
+    <string name="login_no_password">בלי להקליד סיסמה. גם המרצה נכנס מאותו כפתור.</string>
+    <string name="assignment_from_site">מטלה חדשה מפרסמים מהאתר: מעלים את ה-PDF וקובעים מועד הגשה. כאן רואים את ההגשות, מי הגיש בזמן, ונותנים ציון ומשוב.</string>
+    <string name="sheet_and_check">המטלה המלאה ובדיקת AI לפני הגשה (באתר)</string>
+    <string name="no_due">בלי מועד הגשה</string>
+    <string name="due_over">המועד עבר</string>
+    <string name="time_left">נשארו %1$d %2$s</string>
+    <string name="on_time">בזמן</string>
+    <string name="late_by">באיחור של %1$d %2$s</string>
+    <string name="unit_minutes">דקות</string>
+    <string name="unit_hours">שעות</string>
+    <string name="unit_days">ימים</string>
     <string name="submitted">הוגש</string>
     <string name="repo_url">קישור ל-GitHub</string>
     <string name="pick_files">בחר קבצים</string>
-    <string name="ai_review">ביקורת AI</string>
     <string name="grade">ציון</string>
     <string name="feedback">משוב</string>
     <string name="submissions">הגשות</string>
-    <string name="review_all">ביקורת AI לכולם</string>
     <string name="ai_missing">ה-AI עוד לא הוגדר לקורס (המפתח המובנה חסר). פנו למנהל המערכת.</string>
     <string name="no_open_session">אין שיעור פתוח כרגע.</string>
     <string name="files_too_big">הקבצים גדולים מ-500KB.</string>
     <string name="cancel">ביטול</string>
     <string name="ok">אישור</string>
-    <!-- Address of the website (Firebase Hosting); used for the head count. -->
-    <string name="web_url" translatable="false">https://PASTE_PROJECT.web.app/lecturer.html</string>
+    <!-- Addresses of the website (GitHub Pages): the lecturer's page (class photo, new assignment)
+         and the student's page (the assignment's PDF and the AI check before submitting). -->
+    <string name="web_url" translatable="false">https://minion-dog.github.io/I2CS_Ex2-smart-class-demo/lecturer.html</string>
+    <string name="web_student_url" translatable="false">https://minion-dog.github.io/I2CS_Ex2-smart-class-demo/student.html</string>
     <string name="not_set_up_title">Firebase עוד לא הוגדר</string>
     <string name="not_set_up_text">האפליקציה תעבוד מלאה אחרי שנוסיף את Firebase. בינתיים בודקים באתר דרך השרת המקומי: הפעילו במחשב את Start LAN Server.bat, וכתבו כאן את הכתובת שמופיעה בחלון השחור (או סרקו במצלמה הרגילה את הקוד שעל מסך המחשב).</string>
     <string name="server_address_hint">למשל 192.168.1.20:8443</string>

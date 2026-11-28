@@ -1,10 +1,10 @@
 package il.ac.ariel.smartclass.ui;
 
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.provider.OpenableColumns;
 import android.text.InputType;
 import android.view.View;
@@ -26,20 +26,20 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.TimeZone;
 
 import il.ac.ariel.smartclass.R;
-import il.ac.ariel.smartclass.ai.GitHub;
-import il.ac.ariel.smartclass.ai.Ai;
-import il.ac.ariel.smartclass.core.Prompts;
+import il.ac.ariel.smartclass.core.Homework;
 import il.ac.ariel.smartclass.data.Repo;
 
 /**
- * Assignments for both roles.
- * Student: requirements, submit a GitHub link and/or text files, see review, grade, feedback.
- * Lecturer: create assignments, see submissions, run the AI review (compared with the other
- * submissions), give a grade and feedback.
+ * Assignments for both roles (decision 28 Nov 2026, the same flow as the website).
+ * Student: the deadline and the time left, the beginning of the assignment sheet, submit a
+ * GitHub link and/or text files, then on time / late, the grade and the feedback. The full
+ * sheet (PDF) and the AI check before submitting are on the website, one tap away.
+ * Lecturer: the submissions with on time / late, a grade and feedback. A new assignment is
+ * published from the website (upload the PDF, set the deadline). The lecturer has no AI for
+ * homework: the check is the student's tool.
  */
 public class AssignmentsActivity extends BaseActivity
 {
@@ -50,6 +50,9 @@ public class AssignmentsActivity extends BaseActivity
 
     /** Max total size of uploaded files (Firestore documents are limited to 1 MB). */
     private static final long MAX_UPLOAD_BYTES = 500 * 1024;
+
+    /** Characters of the assignment sheet shown in the card (the full sheet is the PDF on the website). */
+    private static final int SHEET_PREVIEW_CHARS = 300;
 
     /** Refilled by the live assignments list. */
     private LinearLayout listBox;
@@ -62,12 +65,6 @@ public class AssignmentsActivity extends BaseActivity
 
     /** Student: files chosen for the assignment being submitted. */
     private final List<Map<String, Object>> chosenFiles = new ArrayList<Map<String, Object>>();
-
-    /** Background thread for the AI. */
-    private final ExecutorService worker = Executors.newSingleThreadExecutor();
-
-    /** Main-thread handler. */
-    private final Handler main = new Handler(Looper.getMainLooper());
 
     // ==========================================
     //                   ENTRY
@@ -85,7 +82,15 @@ public class AssignmentsActivity extends BaseActivity
         Ui.hero(col, getString(R.string.assignments), "");
         if (Repo.get().isLecturer())
         {
-            buildCreateForm(col);
+            Ui.text(col, getString(R.string.assignment_from_site));
+            Ui.button(col, getString(R.string.open_website), new View.OnClickListener()
+            {
+                @Override
+                public void onClick(View v)
+                {
+                    openSite(R.string.web_url);
+                }
+            });
         }
         else
         {
@@ -115,41 +120,12 @@ public class AssignmentsActivity extends BaseActivity
     protected void onDestroy()
     {
         clearSubListeners();
-        worker.shutdown();
         super.onDestroy();
     }
 
     // ==========================================
     //              BUILD PIPELINE
     // ==========================================
-
-    /**
-     * Lecturer: the "new assignment" form.
-     * @param (LinearLayout) col Screen column.
-     */
-    private void buildCreateForm(LinearLayout col)
-    {
-        Ui.title(col, getString(R.string.new_assignment));
-        final EditText title = Ui.field(col, getString(R.string.assignment_title));
-        final EditText req = Ui.area(col, getString(R.string.requirements), 4);
-        final EditText due = Ui.field(col, getString(R.string.due));
-        Ui.button(col, getString(R.string.create), new View.OnClickListener()
-        {
-            @Override
-            public void onClick(View v)
-            {
-                String t = title.getText().toString().trim();
-                if (t.isEmpty())
-                {
-                    return;
-                }
-                Repo.get().createAssignment(t, req.getText().toString().trim(), due.getText().toString().trim());
-                title.setText("");
-                req.setText("");
-                due.setText("");
-            }
-        });
-    }
 
     /**
      * Shows every assignment with its role-specific part.
@@ -163,29 +139,40 @@ public class AssignmentsActivity extends BaseActivity
         {
             LinearLayout card = Ui.box(listBox);
             Ui.title(card, Repo.str(a, "title"));
-            if (!Repo.str(a, "due").isEmpty())
+            long due = Homework.dueMs(Repo.num(a, "dueAt"), Repo.str(a, "due"), TimeZone.getDefault());
+            Ui.text(card, dueLine(due));
+            String sheet = Homework.preview(Repo.str(a, "requirements"), SHEET_PREVIEW_CHARS);
+            if (!sheet.isEmpty())
             {
-                Ui.text(card, getString(R.string.due) + ": " + Repo.str(a, "due"));
+                Ui.text(card, sheet);
             }
-            Ui.text(card, Repo.str(a, "requirements"));
             if (Repo.get().isLecturer())
             {
-                lecturerPart(card, a);
+                lecturerPart(card, a, due);
             }
             else
             {
-                studentPart(card, a);
+                studentPart(card, a, due);
             }
         }
     }
 
     /**
-     * Student: submit form and own result.
+     * Student: the way to the full sheet and the AI check, the submit form and the own result.
      * @param (LinearLayout) card Container.
      * @param (DocumentSnapshot) a Assignment.
+     * @param (long) due Deadline in epoch milliseconds, 0 = none.
      */
-    private void studentPart(LinearLayout card, final DocumentSnapshot a)
+    private void studentPart(LinearLayout card, final DocumentSnapshot a, final long due)
     {
+        Ui.button(card, getString(R.string.sheet_and_check), new View.OnClickListener()
+        {
+            @Override
+            public void onClick(View v)
+            {
+                openSite(R.string.web_student_url);
+            }
+        });
         final EditText repo = Ui.field(card, getString(R.string.repo_url));
         repo.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         Ui.button(card, getString(R.string.pick_files), new View.OnClickListener()
@@ -241,7 +228,8 @@ public class AssignmentsActivity extends BaseActivity
                 {
                     repo.setText(Repo.str(s, "repoUrl"));
                 }
-                String head = "✓ " + getString(R.string.submitted) + " · " + Ui.when(Repo.num(s, "submittedAt"));
+                long sent = sentAt(s);
+                String head = "✓ " + getString(R.string.submitted) + " · " + Ui.when(sent) + timing(due, sent);
                 if (s.getMetadata().hasPendingWrites())
                 {
                     head = "⏳ " + head;
@@ -255,20 +243,17 @@ public class AssignmentsActivity extends BaseActivity
                 {
                     Ui.text(mine, getString(R.string.feedback) + ": " + Repo.str(s, "feedback"));
                 }
-                if (!Repo.str(s, "review").isEmpty())
-                {
-                    Ui.text(mine, getString(R.string.ai_review) + ":\n" + Repo.str(s, "review"));
-                }
             }
         }));
     }
 
     /**
-     * Lecturer: the submissions with review, grade and feedback.
+     * Lecturer: the submissions with on time / late, the grade and the feedback.
      * @param (LinearLayout) card Container.
      * @param (DocumentSnapshot) a Assignment.
+     * @param (long) due Deadline in epoch milliseconds, 0 = none.
      */
-    private void lecturerPart(LinearLayout card, final DocumentSnapshot a)
+    private void lecturerPart(LinearLayout card, final DocumentSnapshot a, final long due)
     {
         Ui.title(card, getString(R.string.submissions));
         final LinearLayout subs = Ui.box(card);
@@ -280,23 +265,12 @@ public class AssignmentsActivity extends BaseActivity
                 subs.removeAllViews();
                 for (final DocumentSnapshot s : list)
                 {
-                    Ui.text(subs, Repo.str(s, "name") + " · " + Repo.str(s, "email") + " · " + Ui.when(Repo.num(s, "submittedAt")));
+                    long sent = sentAt(s);
+                    Ui.text(subs, Repo.str(s, "name") + " · " + Repo.str(s, "email") + " · " + Ui.when(sent) + timing(due, sent));
                     if (!Repo.str(s, "repoUrl").isEmpty())
                     {
                         Ui.text(subs, Repo.str(s, "repoUrl"));
                     }
-                    if (!Repo.str(s, "review").isEmpty())
-                    {
-                        Ui.text(subs, Repo.str(s, "review"));
-                    }
-                    Ui.button(subs, getString(R.string.ai_review), new View.OnClickListener()
-                    {
-                        @Override
-                        public void onClick(View v)
-                        {
-                            review(a, s, list);
-                        }
-                    });
                     LinearLayout row = Ui.row(AssignmentsActivity.this);
                     subs.addView(row);
                     final EditText grade = Ui.field(row, getString(R.string.grade));
@@ -337,90 +311,95 @@ public class AssignmentsActivity extends BaseActivity
     // ==========================================
 
     /**
-     * Runs the AI review of one submission in the background, comparing it with the others.
-     * @param (DocumentSnapshot) a Assignment.
-     * @param (DocumentSnapshot) s Submission.
-     * @param (List&lt;DocumentSnapshot&gt;) all All submissions (for the comparison).
+     * Returns the line under an assignment's title: the deadline and how much time is left.
+     * @param (long) due Deadline in epoch milliseconds, 0 = none.
+     * @return (String) The line.
      */
-    private void review(final DocumentSnapshot a, final DocumentSnapshot s, List<DocumentSnapshot> all)
+    private String dueLine(long due)
     {
-        if (!Ai.ready(this))
+        if (due == 0)
         {
-            Ui.toast(this, getString(R.string.ai_missing));
-            return;
+            return getString(R.string.no_due);
         }
-        final List<String> peers = new ArrayList<String>();
-        for (DocumentSnapshot o : all)
+        String line = getString(R.string.due) + ": " + Ui.when(due);
+        long now = System.currentTimeMillis();
+        if (now > due)
         {
-            if (!o.getId().equals(s.getId()) && !Repo.str(o, "review").isEmpty())
-            {
-                peers.add(Prompts.reviewSummaryLine(Repo.str(o, "review")));
-            }
+            return line + " · " + getString(R.string.due_over);
         }
-        final String requirements = Repo.str(a, "requirements") + "\n" + Repo.str(a, "title");
-        final String filesText = filesText(s);
-        final String repoUrl = Repo.str(s, "repoUrl");
-        final boolean english = "en".equals(getResources().getConfiguration().getLocales().get(0).getLanguage());
-        Ui.toast(this, getString(R.string.working));
-        worker.execute(new Runnable()
-        {
-            @Override
-            public void run()
-            {
-                String msg;
-                try
-                {
-                    String text = filesText;
-                    if (!repoUrl.isEmpty())
-                    {
-                        text = text + GitHub.repoText(repoUrl);
-                    }
-                    String[] m = Prompts.review(requirements, text, peers, english);
-                    String review = Ai.chat(AssignmentsActivity.this, m[0], m[1]);
-                    Map<String, Object> f = new HashMap<String, Object>();
-                    f.put("review", review);
-                    Repo.get().updateSubmission(a.getId(), s.getId(), f);
-                    msg = getString(R.string.saved);
-                }
-                catch (IOException e)
-                {
-                    msg = getString(R.string.error) + ": " + e.getMessage();
-                }
-                final String done = msg;
-                main.post(new Runnable()
-                {
-                    @Override
-                    public void run()
-                    {
-                        Ui.toast(AssignmentsActivity.this, done);
-                    }
-                });
-            }
-        });
+        long[] left = Homework.span(due - now);
+        return line + " · " + getString(R.string.time_left, left[0], unitName(left[1]));
     }
 
     /**
-     * Joins the uploaded files of a submission.
-     * @param (DocumentSnapshot) s Submission.
-     * @return (String) "===== name =====" blocks.
+     * Returns " · on time" or " · late by ..." for a submission ("" with no deadline).
+     * @param (long) due Deadline in epoch milliseconds, 0 = none.
+     * @param (long) sent When the submission arrived.
+     * @return (String) The text to add after the time.
      */
-    @SuppressWarnings("unchecked")
-    private static String filesText(DocumentSnapshot s)
+    private String timing(long due, long sent)
     {
-        StringBuilder out = new StringBuilder();
-        Object o = s.get("files");
-        if (o instanceof List)
+        if (due == 0 || sent == 0)
         {
-            for (Object item : (List<Object>) o)
-            {
-                if (item instanceof Map)
-                {
-                    Map<String, Object> f = (Map<String, Object>) item;
-                    out.append("\n===== ").append(f.get("name")).append(" =====\n").append(f.get("text")).append('\n');
-                }
-            }
+            return "";
         }
-        return out.toString();
+        long late = Homework.lateBy(due, sent);
+        if (late == 0)
+        {
+            return " · " + getString(R.string.on_time);
+        }
+        long[] by = Homework.span(late);
+        return " · " + getString(R.string.late_by, by[0], unitName(by[1]));
+    }
+
+    /**
+     * Returns the name of a unit of Homework.span.
+     * @param (long) unit Homework.MINUTES, HOURS or DAYS.
+     * @return (String) The unit in the screen's language.
+     */
+    private String unitName(long unit)
+    {
+        if (unit == Homework.MINUTES)
+        {
+            return getString(R.string.unit_minutes);
+        }
+        if (unit == Homework.HOURS)
+        {
+            return getString(R.string.unit_hours);
+        }
+        return getString(R.string.unit_days);
+    }
+
+    /**
+     * Returns when a submission arrived: the server's time, or the phone's time while the
+     * submission is still waiting to be sent.
+     * @param (DocumentSnapshot) s Submission.
+     * @return (long) Epoch milliseconds.
+     */
+    private static long sentAt(DocumentSnapshot s)
+    {
+        long server = Repo.time(s, "receivedAt");
+        if (server > 0)
+        {
+            return server;
+        }
+        return Repo.num(s, "submittedAt");
+    }
+
+    /**
+     * Opens a page of the website in the phone's browser.
+     * @param (int) urlRes String resource with the address.
+     */
+    private void openSite(int urlRes)
+    {
+        try
+        {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(getString(urlRes))));
+        }
+        catch (ActivityNotFoundException e)
+        {
+            Ui.toast(this, getString(R.string.error) + ": " + e.getMessage());
+        }
     }
 
     /**

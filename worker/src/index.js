@@ -7,22 +7,42 @@
 //
 // Every request:
 //   1. comes from our site (Origin in ALLOWED_ORIGINS),
-//   2. carries the lecturer's Firebase sign-in token,
-//   3. the Worker asks Firestore, WITH THAT TOKEN, to read staff/{uid}.
-//      Firestore checks the token's signature and our security rules, so
-//      the Worker needs no crypto of its own: only the real lecturer gets 200.
+//   2. carries the user's Firebase sign-in token,
+//   3. the Worker asks Firestore, WITH THAT TOKEN, who this is. Firestore
+//      checks the token's signature and our security rules, so the Worker
+//      needs no crypto of its own.
 //   4. Only then the Worker adds the key and forwards to Gemini.
-// Students, visitors and other sites get 401/403 and never touch the key.
+//
+// Two kinds of users (decision 28 Nov 2026):
+//   - The lecturer (Firestore lets them read staff/{uid}) may ask anything:
+//     transcript, summary, quiz, class photo.
+//   - A student may only run the homework check, and only 5 times a day per
+//     assignment. The request names its assignment in the X-SmartClass-Check
+//     header; before calling Gemini the Worker adds 1 to
+//     assignments/{a}/checks/{uid} with the student's own token. The rules
+//     accept that step only from a student of the class, only "+1", only up to
+//     5 a day. So the limit holds even if somebody changes the page's code.
+//     A check is text only, has a size limit, and always answers in JSON.
+// Visitors and other sites get 401/403 and never touch the key.
 
 /** Limits. */
 export const LIMITS = Object.freeze({
-    MAX_BODY_BYTES: 26 * 1024 * 1024,   // an 18 MB recording in base64 fits
-    PER_MINUTE: 30,                     // requests per lecturer per minute
+    MAX_BODY_BYTES: 26 * 1024 * 1024,   // the lecturer: an 18 MB recording in base64 fits
+    MAX_CHECK_BYTES: 500 * 1024,        // a student's check: the sheet + the work + the class sentences, text only
+    CHECK_OUTPUT_TOKENS: 16000,         // the longest answer of a check
+    CHECKS_PER_DAY: 5,                  // the same number as in firestore.rules and web/js/core/assignments.js
+    DAY_MS: 24 * 3600 * 1000,
+    PER_MINUTE: 30,                     // requests per user per minute
     CHECK_TTL_MS: 5 * 60 * 1000,        // a lecturer check is reused for 5 minutes
     BODY_KEYS: ['contents', 'systemInstruction', 'generationConfig']
 });
 
+/** The header that names the assignment of a student's check. */
+export const CHECK_HEADER = 'X-SmartClass-Check';
+
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models/';
+const FIRESTORE_BASE = 'https://firestore.googleapis.com/v1/';
+const ID = /^[A-Za-z0-9_-]{1,64}$/;      // an assignment id
 const checked = new Map();              // token -> {uid, until}
 const counts = new Map();               // uid -> {minute, n}
 
@@ -70,29 +90,58 @@ export async function handle(request, env, send)
     const claims = token ? tokenClaims(token) : null;
     if (claims === null || claims.aud !== env.FIREBASE_PROJECT || claims.exp * 1000 < Date.now())
     {
-        return json({ error: { message: 'sign in as the lecturer' } }, 401, cors);
+        return json({ error: { message: 'sign in first' } }, 401, cors);
     }
-    if (!await isLecturer(token, claims.user_id || claims.sub, env.FIREBASE_PROJECT, send))
+    const uid = claims.user_id || claims.sub;
+    const assignment = request.headers.get(CHECK_HEADER) || '';
+    const isCheck = assignment !== '';
+    if (isCheck && !ID.test(assignment))
+    {
+        return json({ error: { message: 'bad request' } }, 400, cors);
+    }
+    if (!isCheck && !await isLecturer(token, uid, env.FIREBASE_PROJECT, send))
     {
         return json({ error: { message: 'lecturer only' } }, 403, cors);
     }
-    if (!underLimit(claims.user_id || claims.sub, Date.now()))
+    if (!underLimit(uid, Date.now()))
     {
         return json({ error: { message: 'too many requests, wait a minute' } }, 429, cors);
     }
-    const length = Number(request.headers.get('Content-Length') || 0);
-    if (length > LIMITS.MAX_BODY_BYTES)
+    const max = isCheck ? LIMITS.MAX_CHECK_BYTES : LIMITS.MAX_BODY_BYTES;
+    if (Number(request.headers.get('Content-Length') || 0) > max)
     {
         return json({ error: { message: 'request too large' } }, 413, cors);
     }
     let body;
     try
     {
-        body = cleanBody(await request.json());
+        const raw = await request.text();
+        if (raw.length > max)                      // characters never outnumber bytes
+        {
+            return json({ error: { message: 'request too large' } }, 413, cors);
+        }
+        body = cleanBody(JSON.parse(raw));
+        if (isCheck)
+        {
+            body = checkBody(body);
+        }
     }
     catch (e)
     {
         return json({ error: { message: 'bad request' } }, 400, cors);
+    }
+    if (isCheck)
+    {
+        // Count the check BEFORE the AI is called, so a refused or repeated request costs nothing.
+        const counted = await countCheck(token, uid, assignment, env.FIREBASE_PROJECT, send, Date.now());
+        if (counted === 'limit')
+        {
+            return json({ error: { message: 'check-limit' } }, 429, cors);
+        }
+        if (counted !== 'ok')
+        {
+            return json({ error: { message: 'students of the class only' } }, 403, cors);
+        }
     }
     const res = await send(GEMINI_BASE + (env.MODEL || 'gemini-3.5-flash') + ':generateContent', {
         method: 'POST',
@@ -119,7 +168,7 @@ export function corsHeaders(origin, allowed)
     return {
         'Access-Control-Allow-Origin': origin,
         'Access-Control-Allow-Methods': 'POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+        'Access-Control-Allow-Headers': 'Authorization, Content-Type, ' + CHECK_HEADER,
         'Access-Control-Max-Age': '600',
         'Vary': 'Origin'
     };
@@ -172,8 +221,97 @@ export function cleanBody(body)
 }
 
 /**
- * Counts requests per lecturer per minute.
- * @param {string} uid - lecturer
+ * Narrows a student's check: text parts only (no pictures or recordings through
+ * this route), a JSON answer, a limited answer length.
+ * @param {object} body - a clean body (from cleanBody)
+ * @returns {object} the body that is sent to Gemini
+ * @throws {Error} when a part is not plain text
+ */
+export function checkBody(body)
+{
+    const textOnly = (parts) => Array.isArray(parts) && parts.length > 0
+        && parts.every((p) => p && typeof p.text === 'string' && Object.keys(p).length === 1);
+    if (!body.contents.every((c) => c && textOnly(c.parts)))
+    {
+        throw new Error('text only');
+    }
+    if (body.systemInstruction !== undefined && !textOnly(body.systemInstruction && body.systemInstruction.parts))
+    {
+        throw new Error('text only');
+    }
+    const asked = body.generationConfig ? body.generationConfig.temperature : undefined;
+    return {
+        ...body,
+        generationConfig: {
+            temperature: typeof asked === 'number' ? Math.min(Math.max(asked, 0), 1) : 0.3,
+            responseMimeType: 'application/json',
+            maxOutputTokens: LIMITS.CHECK_OUTPUT_TOKENS
+        }
+    };
+}
+
+/**
+ * Adds 1 to the student's counter of AI checks for this assignment, today.
+ * Both steps use the student's own token, so Firestore's rules decide: the
+ * counter moves only for a student of the class, on an assignment that exists.
+ * @param {string} token - the student's Firebase ID token
+ * @param {string} uid - user id from the token
+ * @param {string} assignment - assignment id
+ * @param {string} project - Firebase project id
+ * @param {function} send - fetch
+ * @param {number} now - ms
+ * @returns {Promise<string>} 'ok' | 'limit' (5 used today) | 'refused'
+ */
+export async function countCheck(token, uid, assignment, project, send, now)
+{
+    if (!uid || !/^[A-Za-z0-9]+$/.test(uid))
+    {
+        return 'refused';
+    }
+    const url = FIRESTORE_BASE + 'projects/' + project + '/databases/(default)/documents/assignments/'
+        + assignment + '/checks/' + uid;
+    const auth = { 'Authorization': 'Bearer ' + token };
+    const read = await send(url, { headers: auth });
+    let used = 0;
+    const day = Math.floor(now / LIMITS.DAY_MS);
+    if (read.status === 200)
+    {
+        const fields = (await read.json().catch(() => ({}))).fields || {};
+        used = numberOf(fields.day) === day ? numberOf(fields.n) : 0;
+    }
+    else if (read.status !== 404)                 // 404 = no check yet; anything else = not allowed
+    {
+        return 'refused';
+    }
+    if (used >= LIMITS.CHECKS_PER_DAY)
+    {
+        return 'limit';
+    }
+    const write = await send(url, {
+        method: 'PATCH',
+        headers: { ...auth, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fields: { day: { integerValue: String(day) }, n: { integerValue: String(used + 1) } } })
+    });
+    return write.status === 200 ? 'ok' : 'refused';
+}
+
+/**
+ * A number out of a Firestore REST value.
+ * @param {{integerValue?:string, doubleValue?:number}|undefined} v - value
+ * @returns {number} the number, 0 when missing
+ */
+function numberOf(v)
+{
+    if (!v)
+    {
+        return 0;
+    }
+    return Number(v.integerValue !== undefined ? v.integerValue : v.doubleValue) || 0;
+}
+
+/**
+ * Counts requests per user per minute.
+ * @param {string} uid - user
  * @param {number} now - ms
  * @returns {boolean} allowed
  */
@@ -211,8 +349,7 @@ async function isLecturer(token, uid, project, send)
     {
         return false;
     }
-    const url = 'https://firestore.googleapis.com/v1/projects/' + project
-        + '/databases/(default)/documents/staff/' + uid;
+    const url = FIRESTORE_BASE + 'projects/' + project + '/databases/(default)/documents/staff/' + uid;
     const res = await send(url, { headers: { 'Authorization': 'Bearer ' + token } });
     if (res.status !== 200)
     {

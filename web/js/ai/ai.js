@@ -6,9 +6,14 @@
 // The key is built in but private. Where it comes from, best first:
 //   1. Cloudflare Worker (worker/): the key is a secret of the Worker and
 //      NEVER reaches any browser. The page sends the request with the
-//      lecturer's Firebase sign-in token; the Worker checks with Firestore
-//      that this is the lecturer, then calls Gemini. Address in ai-config.js.
+//      user's Firebase sign-in token; the Worker asks Firestore who this
+//      is, then calls Gemini. Address in ai-config.js.
+//        - the lecturer may ask anything (transcript, summary, quiz, photo);
+//        - a student may only run the homework check (decision 28 Nov 2026:
+//          the check is the student's tool), 5 a day per assignment, counted
+//          by the Worker itself.
 //   2. Firebase: config/ai { geminiKey }, readable only by the lecturer.
+//      Students get no key this way, so their check needs the Worker.
 //   3. Running from our own PC (demo / local server): an untracked file
 //      js/ai-key.local.js (in .gitignore, never on GitHub).
 // A key written into public code would be readable by anyone, so there
@@ -24,6 +29,9 @@ export const AI = Object.freeze({
     SOURCE_FIREBASE: 'firebase',
     SOURCE_LOCAL: 'local'
 });
+
+/** The header that tells the Worker which assignment a student's check belongs to. */
+export const CHECK_HEADER = 'X-SmartClass-Check';
 
 let key = '';                  // a key string, or a sender function (Worker)
 let source = null;
@@ -84,8 +92,8 @@ export function aiReady()
 }
 
 /**
- * Where the key came from (for the about line), or null.
- * @returns {string|null} 'firebase' | 'local' | null
+ * Where the key came from, or null.
+ * @returns {string|null} 'worker' | 'firebase' | 'local' | null
  */
 export function aiSource()
 {
@@ -95,12 +103,13 @@ export function aiSource()
 /**
  * Asks the model.
  * @param {{role:string, content:string}[]} messages - the conversation
+ * @param {{json?:boolean, check?:string}} [opts] - json answer; the assignment of a student's check
  * @returns {Promise<string>} the answer
  * @throws {Error} 'no-key' when AI is not set up
  */
-export async function chat(messages)
+export async function chat(messages, opts)
 {
-    return geminiChat(requireKey(), messages);
+    return geminiChat(requireKey(), messages, opts);
 }
 
 /**
@@ -128,21 +137,24 @@ export async function see(prompt, base64, json)
 }
 
 /**
- * Builds the Worker route: every request goes to the Worker with the
- * lecturer's sign-in token; the Worker adds the key.
+ * Builds the Worker route: every request goes to the Worker with the user's
+ * sign-in token; the Worker adds the key. The lecturer may ask anything; a
+ * student may only run homework checks, so a check names its assignment and
+ * the Worker counts it against the student's daily limit.
  * @param {string} url - Worker address
  * @param {function():Promise<string>} token - gets a fresh Firebase ID token
- * @returns {function(object):Promise<object>} sender
+ * @returns {function(object, ?{check:string}):Promise<object>} sender
  */
 export function proxySender(url, token)
 {
-    return async (body) =>
+    return async (body, extra) =>
     {
-        const res = await fetch(url, {
-            method: 'POST',
-            headers: { 'Authorization': 'Bearer ' + await token(), 'Content-Type': 'application/json' },
-            body: JSON.stringify(body)
-        });
+        const headers = { 'Authorization': 'Bearer ' + await token(), 'Content-Type': 'application/json' };
+        if (extra && extra.check)
+        {
+            headers[CHECK_HEADER] = extra.check;
+        }
+        const res = await fetch(url, { method: 'POST', headers: headers, body: JSON.stringify(body) });
         return answerOf(res);
     };
 }

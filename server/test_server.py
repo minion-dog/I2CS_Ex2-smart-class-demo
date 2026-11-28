@@ -220,6 +220,72 @@ class RulesTest(unittest.TestCase):
         srv.apply_action(self.s, self.dana, {"type": "submit", "aid": aid, "repoUrl": "https://github.com/a/b", "files": []})
         self.assertEqual(srv.view_for(self.s, self.yossi)["assignments"][aid]["submissions"], {})
 
+    def test_tc_srv_18_assignment_pdf_deadline_and_late(self):
+        """TC-SRV-18: the lecturer gives an assignment as a PDF with a deadline and can move it;
+        students cannot; the server's clock decides on time / late; the PDF is not in the polled state."""
+        make = {"type": "createAssignment", "assignment": {
+            "title": "Ex2", "requirements": "1. attendance 2. polls", "due": "2026-11-30", "dueAt": 2_000,
+            "pdf": {"name": "Ex2.pdf", "size": 9, "parts": 2}}}
+        with self.assertRaises(srv.Denied):
+            srv.apply_action(self.s, self.dana, make)
+        aid = srv.apply_action(self.s, LECTURER, make)
+        self.assertIsNone(srv.pdf_parts(self.s, aid))                         # not complete yet
+        with self.assertRaises(srv.Denied):
+            srv.apply_action(self.s, self.dana, {"type": "pdfPart", "aid": aid, "index": 0, "data": "AAAA"})
+        with self.assertRaises(srv.Denied):
+            srv.apply_action(self.s, LECTURER, {"type": "pdfPart", "aid": aid, "index": 2, "data": "AAAA"})
+        srv.apply_action(self.s, LECTURER, {"type": "pdfPart", "aid": aid, "index": 1, "data": "BBBB"})
+        srv.apply_action(self.s, LECTURER, {"type": "pdfPart", "aid": aid, "index": 0, "data": "AAAA"})
+        self.assertEqual(srv.pdf_parts(self.s, aid), ["AAAA", "BBBB"])
+        view = srv.view_for(self.s, self.dana)["assignments"][aid]
+        self.assertEqual((view["pdf"]["name"], view["dueAt"]), ("Ex2.pdf", 2_000))
+        self.assertNotIn("AAAA", json.dumps(srv.view_for(self.s, self.dana)))  # the file itself is fetched on demand
+        with self.assertRaises(srv.Denied):
+            srv.apply_action(self.s, self.dana, {"type": "updateAssignment", "aid": aid, "fields": {"dueAt": 1}})
+        clock = srv.now_ms
+        try:
+            srv.now_ms = lambda: 3_000                                        # after the deadline
+            srv.apply_action(self.s, self.dana, {"type": "submit", "aid": aid, "repoUrl": "https://github.com/a/b", "files": []})
+            sub = self.s["assignments"][aid]["submissions"]["dana@demo"]
+            self.assertGreater(sub["receivedAt"], self.s["assignments"][aid]["dueAt"])       # late
+            srv.apply_action(self.s, LECTURER, {"type": "updateAssignment", "aid": aid, "fields": {"dueAt": 5_000, "due": "2026-12-01"}})
+            self.assertLessEqual(sub["receivedAt"], self.s["assignments"][aid]["dueAt"])     # the deadline moved: on time
+        finally:
+            srv.now_ms = clock
+            srv.PDFS.clear()
+
+    def test_tc_srv_19_the_ai_check_is_the_students(self):
+        """TC-SRV-19: a student gets CHECKS_PER_DAY checks a day per assignment; the class digest is
+        anonymous (no keys, not my own sentence); the lecturer cannot write an AI review any more."""
+        aid = srv.apply_action(self.s, LECTURER, {"type": "createAssignment", "assignment": {"title": "Ex2"}})
+        with self.assertRaises(srv.Denied):
+            srv.apply_action(self.s, LECTURER, {"type": "takeCheck", "aid": aid})
+        for n in range(1, srv.CHECKS_PER_DAY + 1):
+            self.assertEqual(srv.apply_action(self.s, self.dana, {"type": "takeCheck", "aid": aid})["n"], n)
+        with self.assertRaises(srv.Denied):
+            srv.apply_action(self.s, self.dana, {"type": "takeCheck", "aid": aid})
+        self.assertEqual(srv.apply_action(self.s, self.yossi, {"type": "takeCheck", "aid": aid})["n"], 1)   # per student
+        clock = srv.now_ms
+        try:
+            srv.now_ms = lambda: clock() + srv.DAY_MS                         # tomorrow: a new allowance
+            self.assertEqual(srv.apply_action(self.s, self.dana, {"type": "takeCheck", "aid": aid})["n"], 1)
+        finally:
+            srv.now_ms = clock
+        srv.apply_action(self.s, self.dana, {"type": "saveDigest", "aid": aid, "line": "A Java app with QR attendance.  " + "x" * 900})
+        srv.apply_action(self.s, self.yossi, {"type": "saveDigest", "aid": aid, "line": "A web app with polls."})
+        dana = srv.view_for(self.s, self.dana)["assignments"][aid]
+        self.assertEqual(list(dana["digest"].values()), ["A web app with polls."])
+        self.assertEqual(list(dana["checks"].keys()), ["dana@demo"])
+        self.assertNotIn("yossi", json.dumps(dana))
+        yossi = srv.view_for(self.s, self.yossi)["assignments"][aid]
+        self.assertEqual(len(list(yossi["digest"].values())[0]), srv.MAX_DIGEST)
+        srv.apply_action(self.s, self.dana, {"type": "submit", "aid": aid, "repoUrl": "", "files": [{"name": "a.txt", "text": "x"}]})
+        srv.apply_action(self.s, LECTURER, {"type": "updateSubmission", "aid": aid, "email": "dana@demo",
+                                            "fields": {"grade": 90, "feedback": "good", "review": "forged"}})
+        sub = self.s["assignments"][aid]["submissions"]["dana@demo"]
+        self.assertEqual((sub["grade"], sub["feedback"]), (90, "good"))
+        self.assertNotIn("review", sub)
+
     def test_tc_srv_7_sign_in(self):
         """TC-SRV-7: students only from the list (case-insensitive), staff rows and strangers refused."""
         self.assertEqual(srv.sign_in(self.s, {"email": "DANA@demo"})["role"], "student")
@@ -281,6 +347,24 @@ class HttpTest(unittest.TestCase):
         self.assertEqual((code, r["error"]), (403, "already"))
         _, r = self.call("/api/state", token=lt)
         self.assertEqual(r["state"]["sub"][sid]["attendance"]["dana@demo"]["status"], "present")
+
+    def test_tc_srv_20_assignment_pdf_over_http(self):
+        """TC-SRV-20: the assignment PDF is sent in pieces and read back whole, by signed-in users only."""
+        _, r = self.call("/api/signin", {"role": "lecturer", "password": srv.LECTURER_PASSWORD})
+        lt = r["token"]
+        _, r = self.call("/api/action", {"type": "createAssignment", "assignment": {
+            "title": "Ex2", "dueAt": 0, "pdf": {"name": "Ex2.pdf", "size": 6, "parts": 2}}}, lt)
+        aid = r["result"]
+        try:
+            self.assertEqual(self.call("/api/pdf?aid=" + aid, token=lt)[0], 404)          # no pieces yet
+            for i, piece in enumerate(["JVBE", "Ri0x"]):
+                self.assertEqual(self.call("/api/action", {"type": "pdfPart", "aid": aid, "index": i, "data": piece}, lt)[0], 200)
+            self.assertEqual(self.call("/api/pdf?aid=" + aid)[0], 401)                   # not signed in
+            code, r = self.call("/api/pdf?aid=" + aid, token=lt)
+            self.assertEqual((code, "".join(r["parts"])), (200, "JVBERi0x"))
+        finally:
+            srv.PDFS.clear()
+            srv.PDF_FILE.unlink(missing_ok=True)
 
     def test_tc_srv_11_ai_key_file_only_for_this_pc(self):
         """TC-SRV-11: the local AI key file is served to the lecturer's PC only (here: 127.0.0.1)."""

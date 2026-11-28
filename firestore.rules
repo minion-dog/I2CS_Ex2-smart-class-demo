@@ -49,6 +49,10 @@ service cloud.firestore {
     function onlyKeys(keys) {
       return request.resource.data.keys().hasOnly(keys);
     }
+    // The day number of the server's clock (UTC), for daily limits.
+    function today() {
+      return int(request.time.toMillis() / 86400000);
+    }
     // A link must be empty or http(s) (no "javascript:" links), at most 20 files.
     function validSubmission() {
       return request.resource.data.repoUrl is string
@@ -249,25 +253,83 @@ service cloud.firestore {
     }
 
     // ---------------------------------------------------------- assignments
+    // Decision (28 Nov 2026): the lecturer uploads the assignment as a PDF and sets the
+    // deadline; the AI check is the STUDENT's tool, before submitting; the lecturer sees
+    // the submissions (on time / late by the server's clock) and gives the grade.
     match /assignments/{a} {
       allow read: if isLecturer() || isStudent();
       allow write: if isLecturer();
 
+      // The PDF, cut into pieces (a document holds 1 MB at most).
+      match /pdf/{part} {
+        allow read: if isLecturer() || isStudent();
+        allow write: if isLecturer();
+      }
+
       match /submissions/{email} {
         allow read: if isLecturer() || (isStudent() && email == myEmail());
-        // A student writes only their own submission and cannot touch the
-        // review, grade or feedback fields.
+        // A student writes only their own submission and cannot touch the grade or the
+        // feedback. receivedAt must be the server's time, so the phone's clock cannot
+        // turn a late submission into one that was on time.
         allow create: if isStudent()
           && email == myEmail()
-          && onlyKeys(['email', 'name', 'repoUrl', 'files', 'submittedAt'])
+          && onlyKeys(['email', 'name', 'repoUrl', 'files', 'submittedAt', 'receivedAt'])
           && request.resource.data.email == myEmail()
+          && request.resource.data.receivedAt == request.time
           && validSubmission();
         allow update: if isStudent()
           && email == myEmail()
           && request.resource.data.diff(resource.data).affectedKeys()
-               .hasOnly(['name', 'repoUrl', 'files', 'submittedAt'])
+               .hasOnly(['name', 'repoUrl', 'files', 'submittedAt', 'receivedAt'])
+          && request.resource.data.receivedAt == request.time
           && validSubmission();
         allow update: if isLecturer();
+      }
+
+      // AI checks used today: { day, n }. Only "+1" steps, up to 5 a day, on an
+      // assignment that exists. The AI Worker makes this step with the student's own
+      // sign-in before it calls the AI, so the limit holds even for a changed page.
+      match /checks/{uid} {
+        allow read: if signedIn() && request.auth.uid == uid;
+        allow create: if isStudent()
+          && request.auth.uid == uid
+          && exists(/databases/$(db)/documents/assignments/$(a))
+          && onlyKeys(['day', 'n'])
+          && request.resource.data.day == today()
+          && request.resource.data.n == 1;
+        allow update: if isStudent()
+          && request.auth.uid == uid
+          && onlyKeys(['day', 'n'])
+          && request.resource.data.day == today()
+          && ((resource.data.day == today()
+                && request.resource.data.n == resource.data.n + 1
+                && request.resource.data.n <= 5)
+              || (resource.data.day != today() && request.resource.data.n == 1));
+      }
+
+      // The class digest: one anonymous sentence per student about their own work,
+      // written during their AI check; the next student's check compares with them.
+      // A sentence lives under a random id. mine/{uid} (private, written once) says
+      // which id is mine, so nobody can tell whose sentence is whose, and nobody can
+      // change another student's sentence: an id that already has a sentence cannot
+      // be claimed.
+      match /mine/{uid} {
+        allow read: if signedIn() && request.auth.uid == uid;
+        allow create: if isStudent()
+          && request.auth.uid == uid
+          && onlyKeys(['digestId'])
+          && request.resource.data.digestId is string
+          && request.resource.data.digestId.matches('^[0-9a-f]{32}$')
+          && !exists(/databases/$(db)/documents/assignments/$(a)/digest/$(request.resource.data.digestId));
+      }
+      match /digest/{id} {
+        allow read: if isLecturer() || isStudent();
+        allow create, update: if isStudent()
+          && get(/databases/$(db)/documents/assignments/$(a)/mine/$(request.auth.uid)).data.digestId == id
+          && onlyKeys(['line', 'at'])
+          && request.resource.data.line is string
+          && request.resource.data.line.size() <= 400
+          && request.resource.data.at == request.time;
       }
     }
   }

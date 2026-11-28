@@ -12,10 +12,10 @@ import { newSessionId } from '../core/payload.js';
 import { claimId, withIds } from '../core/faces.js';
 import { splitKey, toMs, newQuizState } from '../core/quiz.js';
 import { reactionId, cleanEmojis } from '../core/reactions.js';
+import { HW, splitParts, nextCounter, randomId } from '../core/assignments.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
 
-/** A Store backed by Firebase. */
 /**
  * The role this device chose for an account that is both lecturer and on the class list.
  * @returns {string} 'student', 'lecturer' or ''
@@ -32,6 +32,7 @@ export function enterAs()
     }
 }
 
+/** A Store backed by Firebase. */
 export class FirebaseStore
 {
     /**
@@ -100,24 +101,16 @@ export class FirebaseStore
         };
     }
 
-    /** Signs a student in with Google (popup). */
+    /**
+     * Signs in with Google (students and the lecturer alike). No password is typed
+     * into our site: Google shows the accounts of this phone or PC.
+     */
     async signInGoogle()
     {
         await this.ready;
         const provider = new this.fa.GoogleAuthProvider();
         provider.setCustomParameters({ prompt: 'select_account' });
         await this.fa.signInWithPopup(this.auth, provider);
-    }
-
-    /**
-     * Signs the lecturer in with email and password.
-     * @param {string} email - lecturer account
-     * @param {string} password - password
-     */
-    async signInLecturer(email, password)
-    {
-        await this.ready;
-        await this.fa.signInWithEmailAndPassword(this.auth, email, password);
     }
 
     /** Signs out. */
@@ -807,16 +800,60 @@ export class FirebaseStore
 
     // ----------------------------------------------------- assignments
     /**
-     * Creates an assignment (lecturer).
-     * @param {{title:string, requirements:string, due:string}} a - assignment
+     * Creates an assignment (lecturer): the PDF, its text for the AI, and the deadline.
+     * The PDF is saved first, in pieces (a Firestore document holds 1 MB at most), so
+     * students never see an assignment whose file is still missing.
+     * @param {{title:string, requirements:string, due:string, dueAt:number,
+     *          pdf:?{name:string, size:number, data:string}}} a - assignment; pdf.data is base64
      * @returns {Promise<string>} id
      */
     async createAssignment(a)
     {
         await this.ready;
         const f = this.fs;
-        const ref = await f.addDoc(f.collection(this.db, 'assignments'), Object.assign({ createdAt: Date.now() }, a));
+        const ref = f.doc(f.collection(this.db, 'assignments'));
+        let pdf = null;
+        if (a.pdf && a.pdf.data)
+        {
+            const parts = splitParts(a.pdf.data, HW.PART_CHARS);
+            for (let i = 0; i < parts.length; i++)
+            {
+                await f.setDoc(f.doc(this.db, 'assignments', ref.id, 'pdf', String(i)), { index: i, data: parts[i] });
+            }
+            pdf = { name: a.pdf.name, size: a.pdf.size, parts: parts.length };
+        }
+        await f.setDoc(ref, {
+            title: a.title, requirements: a.requirements || '', due: a.due || '', dueAt: a.dueAt || 0, pdf: pdf, createdAt: Date.now()
+        });
         return ref.id;
+    }
+
+    /**
+     * Changes an assignment's deadline or title (lecturer).
+     * @param {string} aid - assignment
+     * @param {{title?:string, due?:string, dueAt?:number}} fields - new values
+     */
+    async updateAssignment(aid, fields)
+    {
+        await this.ready;
+        await this.fs.updateDoc(this.fs.doc(this.db, 'assignments', aid), fields);
+    }
+
+    /**
+     * Reads the assignment's PDF (its pieces, in order).
+     * @param {string} aid - assignment
+     * @returns {Promise<string|null>} the PDF as base64, or null when there is none
+     */
+    async assignmentPdf(aid)
+    {
+        await this.ready;
+        const f = this.fs;
+        const snap = await f.getDocs(f.query(f.collection(this.db, 'assignments', aid, 'pdf'), f.orderBy('index')));
+        if (snap.empty)
+        {
+            return null;
+        }
+        return snap.docs.map((d) => d.data().data).join('');
     }
 
     /**
@@ -830,7 +867,8 @@ export class FirebaseStore
     }
 
     /**
-     * Submits or re-submits (student).
+     * Submits or re-submits (student). receivedAt is the SERVER's time (the rules insist),
+     * so "on time" or "late" does not depend on the phone's clock.
      * @param {string} aid - assignment
      * @param {{repoUrl:string, files:{name:string,text:string}[]}} s - submission
      */
@@ -839,7 +877,8 @@ export class FirebaseStore
         await this.ready;
         const f = this.fs;
         await f.setDoc(f.doc(this.db, 'assignments', aid, 'submissions', this.user.email), {
-            email: this.user.email, name: this.user.name, repoUrl: s.repoUrl, files: s.files, submittedAt: Date.now()
+            email: this.user.email, name: this.user.name, repoUrl: s.repoUrl, files: s.files,
+            submittedAt: Date.now(), receivedAt: f.serverTimestamp()
         }, { merge: true });
     }
 
@@ -851,23 +890,97 @@ export class FirebaseStore
      */
     watchSubmissions(aid, cb)
     {
+        const plain = (rows) => cb(rows.map((r) => Object.assign({}, r, { receivedAt: toMs(r.receivedAt, null) })));
         if (this.user.role === 'lecturer')
         {
-            return this.live((f) => f.collection(this.db, 'assignments', aid, 'submissions'), cb);
+            return this.live((f) => f.collection(this.db, 'assignments', aid, 'submissions'), plain);
         }
-        return this.liveDoc((f) => f.doc(this.db, 'assignments', aid, 'submissions', this.user.email), cb);
+        return this.liveDoc((f) => f.doc(this.db, 'assignments', aid, 'submissions', this.user.email), plain);
     }
 
     /**
-     * Sets review / grade / feedback (lecturer).
+     * Sets grade / feedback (lecturer).
      * @param {string} aid - assignment
      * @param {string} email - student
-     * @param {object} fields - fields to set
+     * @param {object} fields - {grade?, feedback?}
      */
     async updateSubmission(aid, email, fields)
     {
         await this.ready;
         await this.fs.updateDoc(this.fs.doc(this.db, 'assignments', aid, 'submissions', email), fields);
+    }
+
+    /**
+     * Counts one AI check of the signed-in student. With the AI Worker this is done BY the
+     * Worker (it will not call the AI otherwise); this method is for the other key sources.
+     * The rules allow only "+1" steps up to the daily limit, so the counter cannot be cheated.
+     * @param {string} aid - assignment
+     * @returns {Promise<{day:number, n:number}>} the counter after this check
+     * @throws {Error} 'check-limit' when today's checks are used up
+     */
+    async takeCheck(aid)
+    {
+        await this.ready;
+        const f = this.fs;
+        const ref = f.doc(this.db, 'assignments', aid, 'checks', this.user.uid);
+        const old = await f.getDoc(ref);
+        const next = nextCounter(old.exists() ? old.data() : null, Date.now(), HW.CHECKS_PER_DAY);
+        if (next === null)
+        {
+            throw new Error('check-limit');
+        }
+        await f.setDoc(ref, next);
+        return next;
+    }
+
+    /**
+     * Watches the signed-in student's check counter of one assignment.
+     * @param {string} aid - assignment
+     * @param {function(?{day:number, n:number}):void} cb - receives the counter or null
+     * @returns {function():void} unsubscribe
+     */
+    watchChecks(aid, cb)
+    {
+        return this.liveDoc((f) => f.doc(this.db, 'assignments', aid, 'checks', this.user.uid), (rows) => cb(rows[0] || null));
+    }
+
+    /**
+     * The anonymous sentences about the OTHER students' work (for the comparison in a check).
+     * A sentence is stored under a random id; only its owner knows which one is theirs.
+     * @param {string} aid - assignment
+     * @returns {Promise<string[]>} sentences, no names
+     */
+    async classDigest(aid)
+    {
+        await this.ready;
+        const f = this.fs;
+        const mine = await f.getDoc(f.doc(this.db, 'assignments', aid, 'mine', this.user.uid));
+        const myId = mine.exists() ? mine.data().digestId : '';
+        const snap = await f.getDocs(f.query(f.collection(this.db, 'assignments', aid, 'digest'), f.limit(HW.DIGEST_PEERS + 1)));
+        return snap.docs.filter((d) => d.id !== myId).map((d) => String(d.data().line || '')).slice(0, HW.DIGEST_PEERS);
+    }
+
+    /**
+     * Saves the anonymous sentence about the signed-in student's own work (replaces the old one).
+     * mine/{uid} (private) remembers the random id of my sentence in digest/.
+     * @param {string} aid - assignment
+     * @param {string} line - one or two neutral sentences, no names
+     */
+    async saveDigest(aid, line)
+    {
+        await this.ready;
+        const f = this.fs;
+        const mineRef = f.doc(this.db, 'assignments', aid, 'mine', this.user.uid);
+        const mine = await f.getDoc(mineRef);
+        let id = mine.exists() ? mine.data().digestId : '';
+        if (!id)
+        {
+            id = randomId();
+            await f.setDoc(mineRef, { digestId: id });
+        }
+        await f.setDoc(f.doc(this.db, 'assignments', aid, 'digest', id), {
+            line: String(line).slice(0, HW.DIGEST_CHARS), at: f.serverTimestamp()
+        });
     }
 
     // ------------------------------------------------- LOW-LEVEL HELPERS

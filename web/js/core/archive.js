@@ -11,11 +11,14 @@
 //                                    polls-and-quizzes.csv (answer counts), quiz-<name>.csv (players)
 //                                    transcript.txt summary.md
 //                                    class-photo.jpg faces.csv
-//     assignments/Ex2/  requirements.md grades.csv
-//                       <email>/ link.txt review.md feedback.md files/...
+//     assignments/Ex2/  the lecturer's PDF, requirements.md (its text and the deadline),
+//                       grades.csv (every student: on time / late / not submitted, grade)
+//                       <email>/ link.txt feedback.md files/...
+// The students' AI checks are private (kept on their own devices), so they are not here.
 
 import { scoreboard, answerCounts, isScored } from './quiz.js';
 import { claimsOf } from './faces.js';
+import { dueMs, lateBy, notSubmitted, base64ToBytes } from './assignments.js';
 
 /** Limits of names in the zip. */
 export const ARCHIVE = Object.freeze({
@@ -70,7 +73,8 @@ export function dataUrlBytes(dataUrl)
 /**
  * Builds every file of the archive.
  * @param {object} d - collected data: {date, roster[], lectures[{session, attendance{}, comments[],
- *        quizzes[{title, questions, state, answers, key}], transcript[], photo}], assignments[{assignment, submissions[]}]}
+ *        quizzes[{title, questions, state, answers, key}], transcript[], photo}],
+ *        assignments[{assignment, submissions[], pdf (base64 or null)}]}
  * @returns {{path:string, data:(string|Uint8Array)}[]} files (paths inside the zip)
  */
 export function buildArchive(d)
@@ -80,7 +84,7 @@ export function buildArchive(d)
     const add = (path, data) => files.push({ path: root + path, data: data });
     add('README.txt', 'SmartClass export ' + d.date + '\r\n'
         + 'lectures/: one folder per lecture (attendance, comments, polls & quizzes, transcript, summary, class photo)\r\n'
-        + 'assignments/: one folder per assignment (requirements, grades, each student\'s link, files, AI review, feedback)\r\n');
+        + 'assignments/: one folder per assignment (the PDF, grades with on time / late, each student\'s link, files, feedback)\r\n');
     add('class-list.csv', csv([['first', 'last', 'id', 'email', 'group', 'staff']].concat(
         d.roster.map((r) => [r.first, r.last, r.id, r.email, r.group, r.staff ? 'yes' : '']))));
     const sorted = d.lectures.slice().sort((a, b) => a.session.startedAt - b.session.startedAt);
@@ -124,19 +128,28 @@ export function buildArchive(d)
     {
         const a = A.assignment;
         const dir = 'assignments/' + safeName(a.title) + '/';
-        add(dir + 'requirements.md', '# ' + a.title + '\r\n\r\n' + (a.due ? 'Due: ' + a.due + '\r\n\r\n' : '') + (a.requirements || ''));
-        add(dir + 'grades.csv', csv([['email', 'submitted', 'grade', 'link']].concat(
-            A.submissions.map((x) => [x.email, isoTime(x.submittedAt), x.grade === undefined || x.grade === null ? '' : x.grade, x.repoUrl || '']))));
+        const due = dueMs(a);
+        add(dir + 'requirements.md', '# ' + a.title + '\r\n\r\n' + (due > 0 ? 'Due: ' + isoTime(due) + '\r\n\r\n' : '') + (a.requirements || ''));
+        if (A.pdf)
+        {
+            add(dir + pdfName(a), base64ToBytes(A.pdf));
+        }
+        const sentAt = (x) => x.receivedAt || x.submittedAt;         // the server's clock when there is one
+        add(dir + 'grades.csv', csv([['email', 'name', 'submitted', 'on time', 'minutes late', 'grade', 'link']].concat(
+            A.submissions.map((x) =>
+            {
+                const late = lateBy(a, sentAt(x));
+                return [x.email, x.name || '', isoTime(sentAt(x)), due === 0 ? '' : (late > 0 ? 'late' : 'on time'),
+                    late > 0 ? Math.ceil(late / 60000) : '', x.grade === undefined || x.grade === null ? '' : x.grade, x.repoUrl || ''];
+            }),
+            notSubmitted(d.roster, A.submissions).map((r) =>
+                [r.email, ((r.first || '') + ' ' + (r.last || '')).trim(), '', 'not submitted', '', '', '']))));
         for (const x of A.submissions)
         {
             const sd = dir + safeName(x.email) + '/';
             if (x.repoUrl)
             {
                 add(sd + 'link.txt', x.repoUrl);
-            }
-            if (x.review)
-            {
-                add(sd + 'review.md', x.review);
             }
             if (x.feedback)
             {
@@ -149,6 +162,17 @@ export function buildArchive(d)
         }
     }
     return files;
+}
+
+/**
+ * The file name of an assignment's PDF inside the zip.
+ * @param {{title:string, pdf?:{name:string}}} a - assignment
+ * @returns {string} a safe name that ends with .pdf
+ */
+function pdfName(a)
+{
+    const name = safeName((a.pdf && a.pdf.name) || a.title);
+    return /\.pdf$/i.test(name) ? name : name + '.pdf';
 }
 
 /**
