@@ -117,7 +117,7 @@ More: [components](docs/05_COMPONENTS.md), [decisions](docs/11_DECISIONS.md).
 |---|---|---|
 | Logic, with a simulated phone camera and photo attacks | `npm test` | 95 of 95 |
 | Rules of the local server, with 40 automatic students at once | `cd server && python -m unittest` | 22 of 22 |
-| Automatic lessons in a real browser (a lecturer and students; the camera is a moving picture of the board) | `npm run test:browser` | 59 of 59 checks |
+| Automatic lessons in a real browser (a lecturer and students; the camera is a moving picture of the board) | `npm run test:browser` | 60 of 60 checks |
 | One day with two lessons on separate devices and the real local server | `npm run test:devices` | 18 of 18 checks |
 | Planted bugs: a test must catch each | `python tools/planted_bugs.py` | 11 of 11 caught |
 

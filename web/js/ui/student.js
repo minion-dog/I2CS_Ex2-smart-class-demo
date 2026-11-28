@@ -18,7 +18,7 @@ import { decodePayload } from '../core/payload.js';
 import { FACES, nextStep, requestedBox, photoOpen } from '../core/faces.js';
 import { FaceView } from './faceview.js';
 import { setupQuizPlay } from './quiz-play.js';
-import { newlyOpened, openLesson } from '../core/schedule.js';
+import { newlyOpened, openLesson, forgotten } from '../core/schedule.js';
 import { setupHomework } from './homework.js';
 import { canCommentNow } from '../core/sheet.js';
 
@@ -910,12 +910,15 @@ store.watchSessions((list) =>
     followQuiz(open ? open.id : null);       // a quiz of the open lecture pops up by itself
     // The photo step follows the open lesson, or the last lesson whose photo is still kept
     // for appeals: a student who registered and could not mark himself can still do it.
+    // (a lesson that was forgotten open for hours is not followed: nobody can scan into it,
+    // and showing "you are registered" for it would hide that no lesson is open now)
+    const shown = (x) => !forgotten(x, Date.now()) && photoOpen(x, Date.now());
     const followed = list.find((x) => x.id === face.sid);
-    if (face.sid !== null && (!followed || !photoOpen(followed, Date.now())))
+    if (face.sid !== null && (!followed || !shown(followed)))
     {
         stopFaces();                    // that lesson's photo is gone
     }
-    const target = open || list.find((x) => photoOpen(x, Date.now())) || null;
+    const target = open || list.find(shown) || null;
     if (target && face.sid !== target.id && (face.sid === null || open))
     {
         followFaces(target.id);         // a new lesson (also on the same day) starts clean
