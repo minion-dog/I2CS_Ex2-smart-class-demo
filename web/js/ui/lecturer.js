@@ -26,7 +26,7 @@ import { setupQuizHost } from './quiz-host.js';
 import { setupLessonReport } from './lesson-report.js';
 import { cleanSlots, dueSlot } from '../core/schedule.js';
 import { exportEverything, exportComments } from './export.js';
-import { FACES, claimsOf, photoStats, compareWithScans, storedSize } from '../core/faces.js';
+import { FACES, claimsOf, photoStats, compareWithScans, storedSize, keptCount, registered } from '../core/faces.js';
 import { HW, dueMs, dueFromInputs, dueInputs, lateBy, span, timeLeft, titleFromFile, bytesToBase64, notSubmitted } from '../core/assignments.js';
 import { openPdf } from './pdf-open.js';
 
@@ -181,6 +181,7 @@ store.watchSessions((list) =>
         {
             current = fresh;
             showSummary(fresh.summary);
+            showKept();
         }
     }
 });
@@ -209,12 +210,20 @@ $('end-session').onclick = async () =>
         recorder.stop();
         recorder = null;
     }
-    await store.updateSession(current.id, { endedAt: Date.now() });
+    // Decision (ours, 28 Nov 2026): the class photo is not kept after the lesson. Ending the
+    // lesson deletes it with "who marked which box"; only the numbers stay (core/faces.js).
+    const kept = photo !== null ? keptCount(photo, attendanceNow, Date.now()) : null;
+    await store.endSession(current.id, kept);
+    current = Object.assign({}, current, { endedAt: Date.now() }, kept ? { headcount: kept } : {});
     stopQr();
     $('end-session').hidden = true;
     $('fullscreen').hidden = true;
     $('qr-wrap').closest('.qr-card').hidden = true;
     setHero(current.title, when(current.startedAt));
+    draft = null;
+    $('face-edit').hidden = true;
+    $('face-status').textContent = '';
+    showKept();
 };
 
 $('close-view').onclick = () =>
@@ -280,6 +289,7 @@ function openLive(s)
     stopWatchers.push(store.watchTranscript(s.id, renderTranscript));
     lessonReport.load(s.id);
     showSummary(s.summary);
+    showKept();
     stopWatchers.push(store.watchPhoto(s.id, showPhoto));
     stopWatchers.push(watchQuizzes(s.id));
     stopWatchers.push(store.watchBoxRequests(s.id, (list) =>
@@ -383,7 +393,7 @@ function drawAttendanceRows()
         const name = displayName(r.email);
         const onPhoto = photo !== null && r.photoV === photo.v && r.face && r.face !== FACES.NOT_FOUND;
         let kind = r.status;
-        let label = { present: t('inClass'), zoom: t('onZoom'), manual: t('manual') }[r.status];
+        let label = { present: t('inClass'), manual: t('manual') }[r.status];
         if (r.status === STATUS.PRESENT && photo !== null && !onPhoto)
         {
             kind = 'pending';
@@ -581,7 +591,7 @@ async function takePhoto(ev)
 {
     const file = ev.target.files[0];
     ev.target.value = '';
-    if (!file || current === null)
+    if (!file || current === null || current.endedAt !== null)
     {
         return;
     }
@@ -632,8 +642,7 @@ $('face-save').onclick = async () =>
     {
         const v = draft.newVersion ? (photo ? photo.v : 0) + 1 : photo.v;
         await store.savePhoto(current.id, { v: v, image: draft.image, boxes: editView.boxes, aspect: draft.aspect });
-        const inPerson = attendanceNow.filter((r) => r.status === STATUS.PRESENT).length;
-        await store.updateSession(current.id, { headcount: { count: editView.boxes.length, inPerson: inPerson, at: Date.now() } });
+        await store.updateSession(current.id, { headcount: keptCount({ v: v, boxes: editView.boxes }, attendanceNow, Date.now()) });
         draft = null;
         $('face-edit').hidden = true;
         $('face-status').textContent = '';
@@ -648,6 +657,33 @@ $('face-save').onclick = async () =>
         $('face-save').disabled = false;
     }
 };
+
+/**
+ * After the lesson ended the photo is gone: no new photo can be taken, and the card shows
+ * the numbers that were kept ("registered 38 · in the photo 32").
+ */
+function showKept()
+{
+    const ended = current !== null && current.endedAt !== null;
+    $('photo-take').hidden = ended;
+    const kept = ended && current.headcount && typeof current.headcount.count === 'number' ? current.headcount : null;
+    $('photo-kept').hidden = !ended;
+    if (!ended)
+    {
+        return;
+    }
+    if (kept === null)
+    {
+        $('photo-kept').textContent = t('photoNone');
+        $('photo-kept').className = 'head-compare hint';
+        return;
+    }
+    const cmp = compareWithScans(kept.count, kept.inPerson);
+    const line = { match: 'headMatch', moreScans: 'headMoreScans', morePeople: 'headMorePeople' }[cmp.state];
+    $('photo-kept').textContent = t(line).replace('{a}', kept.inPerson).replace('{b}', kept.count).replace('{d}', cmp.diff)
+        + ' ' + t('photoKept').replace('{n}', kept.confirmed || 0);
+    $('photo-kept').className = 'head-compare ' + (cmp.suspicious ? 'banner error' : (cmp.state === 'match' ? 'ok-text' : 'hint'));
+}
 
 /**
  * Shows the saved photo with who chose which face.
@@ -699,8 +735,8 @@ function updatePhotoStats()
         labels.set(id, displayName(email));
     }
     watchView.setLabels(labels);
-    // The lecturer's check: registered (scanned) against people counted in the photo.
-    const scans = attendanceNow.filter((r) => r.status === STATUS.PRESENT).length;
+    // The lecturer's check: students registered as in class against people counted in the photo.
+    const scans = registered(attendanceNow);
     const cmp = compareWithScans(st.faces, scans);
     const line = { match: 'headMatch', moreScans: 'headMoreScans', morePeople: 'headMorePeople' }[cmp.state];
     $('head-compare').textContent = t(line).replace('{a}', scans).replace('{b}', st.faces).replace('{d}', cmp.diff);

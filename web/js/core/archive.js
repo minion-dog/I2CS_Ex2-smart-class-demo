@@ -7,17 +7,18 @@
 //
 //   SmartClass-2026-11-25/
 //     README.txt, class-list.csv, attendance.xlsx (added by the page)
-//     lectures/01 2026-11-04 Intro/  attendance.csv comments.csv
+//     lectures/01 2026-11-04 Intro/  attendance.csv (with "marked in photo"), photo-count.csv (numbers only)
+//                                    comments.csv
 //                                    polls-and-quizzes.csv (answer counts), quiz-<name>.csv (players)
-//                                    transcript.txt summary.md
-//                                    class-photo.jpg faces.csv
+//                                    transcript.txt summary.md lecturer-report.md
+// The class photo is never exported (and is deleted when the lesson ends): no pictures of people are kept.
 //     assignments/Ex2/  the lecturer's PDF, requirements.md (its text and the deadline),
 //                       grades.csv (every student: on time / late / not submitted, grade)
 //                       <email>/ link.txt feedback.md files/...
 // The students' AI checks are private (kept on their own devices), so they are not here.
 
 import { scoreboard, answerCounts, isScored } from './quiz.js';
-import { claimsOf } from './faces.js';
+import { markedInPhoto, keptCount } from './faces.js';
 import { dueMs, lateBy, notSubmitted, base64ToBytes } from './assignments.js';
 
 /** Limits of names in the zip. */
@@ -54,23 +55,6 @@ export function csv(rows)
 }
 
 /**
- * Bytes of a "data:...;base64," URL.
- * @param {string} dataUrl - data URL
- * @returns {Uint8Array} bytes
- */
-export function dataUrlBytes(dataUrl)
-{
-    const b64 = String(dataUrl).split(',')[1] || '';
-    const bin = atob(b64);
-    const out = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++)
-    {
-        out[i] = bin.charCodeAt(i);
-    }
-    return out;
-}
-
-/**
  * Builds every file of the archive.
  * @param {object} d - collected data: {date, roster[], lectures[{session, attendance{}, comments[],
  *        quizzes[{title, questions, state, answers, key}], transcript[], photo}],
@@ -83,7 +67,7 @@ export function buildArchive(d)
     const files = [];
     const add = (path, data) => files.push({ path: root + path, data: data });
     add('README.txt', 'SmartClass export ' + d.date + '\r\n'
-        + 'lectures/: one folder per lecture (attendance, comments, polls & quizzes, transcript, summary, class photo)\r\n'
+        + 'lectures/: one folder per lecture (attendance, photo count, comments, polls & quizzes, transcript, summary, lecturer report)\r\n'
         + 'assignments/: one folder per assignment (the PDF, grades with on time / late, each student\'s link, files, feedback)\r\n');
     add('class-list.csv', csv([['first', 'last', 'id', 'email', 'group', 'staff']].concat(
         d.roster.map((r) => [r.first, r.last, r.id, r.email, r.group, r.staff ? 'yes' : '']))));
@@ -93,8 +77,16 @@ export function buildArchive(d)
         const s = L.session;
         const dir = 'lectures/' + String(i + 1).padStart(2, '0') + ' ' + isoDate(s.startedAt) + ' ' + safeName(s.title) + '/';
         const att = Object.values(L.attendance || {});
-        add(dir + 'attendance.csv', csv([['email', 'name', 'status', 'time', 'face in photo']].concat(
-            att.map((r) => [r.email, r.name || '', r.status, isoTime(r.scannedAt), faceText(r, L.photo)]))));
+        // while the lesson is open the photo exists; afterwards only its numbers do
+        const kept = L.photo ? keptCount(L.photo, att, 0) : (s.headcount && s.headcount.v ? s.headcount : null);
+        const version = kept ? kept.v : 0;
+        add(dir + 'attendance.csv', csv([['email', 'name', 'status', 'time', 'marked in photo']].concat(
+            att.map((r) => [r.email, r.name || '', r.status, isoTime(r.scannedAt), MARKED[markedInPhoto(r, version)]]))));
+        if (kept)
+        {
+            add(dir + 'photo-count.csv', csv([['registered (scanned)', 'people in photo', 'marked themselves', 'said not in photo'],
+                [kept.inPerson, kept.count, kept.confirmed, kept.notFound]]));
+        }
         add(dir + 'comments.csv', csv([['time', 'visibility', 'from', 'text']].concat(
             (L.comments || []).map((c) => [isoTime(c.createdAt), c.visibility, c.fromLecturer ? 'lecturer' : (c.authorName || 'anonymous'), c.text]))));
         add(dir + 'polls-and-quizzes.csv', csv([['poll / quiz', 'question', 'answer', 'count', 'correct']].concat(
@@ -116,12 +108,9 @@ export function buildArchive(d)
         {
             add(dir + 'summary.md', s.summary);
         }
-        if (L.photo && L.photo.image)
+        if (L.coach)
         {
-            add(dir + 'class-photo.jpg', dataUrlBytes(L.photo.image));
-            const who = claimsOf(att, L.photo.v);
-            add(dir + 'faces.csv', csv([['box', 'x', 'y', 'w', 'h', 'student']].concat(
-                L.photo.boxes.map((b) => [b.id, b.x, b.y, b.w, b.h, who.get(b.id) || '']))));
+            add(dir + 'lecturer-report.md', coachText(s.title, L.coach));
         }
     });
     for (const A of d.assignments)
@@ -195,19 +184,42 @@ function quizCsv(q)
     return csv([head].concat(rows));
 }
 
+/** The "marked in photo" column. */
+const MARKED = Object.freeze({ yes: 'yes', 'not-found': 'not in photo', '': '' });
+
 /**
- * The face column of a student.
- * @param {object} r - attendance record
- * @param {object|null} photo - the photo
- * @returns {string} '#id', 'not in photo' or ''
+ * The lecturer's report of a recorded lesson as text: the numbers, then the AI's part when there is one.
+ * @param {string} title - the lesson's title
+ * @param {{stats:?object, report:?object}} coach - as stored (ui/lesson-report.js)
+ * @returns {string} markdown
  */
-function faceText(r, photo)
+export function coachText(title, coach)
 {
-    if (!photo || r.photoV !== photo.v)
+    const st = coach.stats || {};
+    const show = (v) => (v === null || v === undefined ? '-' : String(v));
+    const lines = ['# ' + title, '', '## Numbers',
+        '- minutes: ' + show(st.minutes === null || st.minutes === undefined ? null : Math.round(st.minutes)),
+        '- words per minute: ' + show(st.wpm),
+        '- filler words per minute: ' + show(st.fillersPerMin),
+        '- repeated words per minute: ' + show(st.repeatsPerMin),
+        '- questions asked: ' + show(st.questions)];
+    const r = coach.report;
+    if (r)
     {
-        return '';
+        if (r.summary)
+        {
+            lines.push('', '## Summary', r.summary);
+        }
+        for (const [key, head] of [['good', 'What went well'], ['improve', 'What to improve'], ['unclear', 'Unclear moments'],
+            ['promises', 'Promised and not done'], ['language', 'Language']])
+        {
+            if (Array.isArray(r[key]) && r[key].length > 0)
+            {
+                lines.push('', '## ' + head, ...r[key].map((x) => '- ' + x));
+            }
+        }
     }
-    return r.face === -2 ? 'not in photo' : r.face > 0 ? '#' + r.face : '';
+    return lines.join('\r\n') + '\r\n';
 }
 
 /**

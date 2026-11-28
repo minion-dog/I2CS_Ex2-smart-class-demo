@@ -49,7 +49,7 @@
     --ok: #17784a; --ok-soft: #e3f6ea;
     --warn: #8a5a00; --warn-soft: #fff2d9;
     --error: #b42318; --error-soft: #fde8e7;
-    --present: #17784a; --zoom: #1f63b8;
+    --present: #17784a; --info: #1f63b8;
     --manual: #9b2c5a; --manual-soft: #fde8ee;
     --note: #fff2d9;
     --chalk: #2b2470;          /* projector stage: deep violet */
@@ -91,7 +91,7 @@
     --ok: #74e0a2; --ok-soft: rgba(116, 224, 162, .14);
     --warn: #f3c76a; --warn-soft: rgba(243, 199, 106, .14);
     --error: #ff8c84; --error-soft: rgba(255, 140, 132, .14);
-    --present: #74e0a2; --zoom: #84bfff;
+    --present: #74e0a2; --info: #84bfff;
     --manual: #f59ac0; --manual-soft: rgba(245, 154, 192, .14);
     --note: rgba(243, 199, 106, .14);
     --chalk: #1c1846;
@@ -146,7 +146,7 @@ input:focus, textarea:focus, select:focus { background: var(--card); border-colo
 .stat:nth-child(4) { background: var(--t-rose); }
 .stat.present { background: var(--t-green); }
 .stat.manual { background: var(--t-rose); }
-.stat.present b, .stat.manual b, .stat.zoom b { color: var(--text); }
+.stat.present b, .stat.manual b { color: var(--text); }
 
 /* each kind of content in its own soft tint (cards on a tint drop their frame) */
 .card:has(#comment-feed) { background: var(--t-blue); border-color: transparent; }
@@ -309,7 +309,7 @@ table.att button.icon { min-height: 30px; width: 30px; padding: 0; border-radius
 .a-actions { margin-block-start: 8px; flex-wrap: wrap; }
 .due-edit { margin-block-start: 10px; flex-wrap: wrap; }
 .due-edit input { width: auto; flex: 1 1 130px; background: var(--card); }
-.badge.open { background: var(--t-blue); color: var(--zoom); }
+.badge.open { background: var(--t-blue); color: var(--info); }
 .badge.soon { background: var(--warn-soft); color: var(--warn); }
 .badge.over { background: var(--error-soft); color: var(--error); }
 #a-subs-card { margin-block-start: 16px; }

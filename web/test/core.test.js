@@ -118,11 +118,11 @@ test('TC-SH-1: attendance sheet has one row per student and one column per sessi
         { email: 't@x.com', first: 'מ', last: 'מ', id: '3', staff: true }
     ];
     const sessions = [{ id: 's1', title: 'שיעור 1', startedAt: 1 }, { id: 's2', title: 'שיעור 2', startedAt: 2 }];
-    const attendance = { s1: { 'a@x.com': { status: STATUS.PRESENT } }, s2: { 'a@x.com': { status: STATUS.ZOOM }, 'b@x.com': { status: STATUS.MANUAL } } };
+    const attendance = { s1: { 'a@x.com': { status: STATUS.PRESENT } }, s2: { 'a@x.com': { status: STATUS.MANUAL }, 'b@x.com': { status: STATUS.MANUAL } } };
     const sheet = buildAttendanceSheet(roster, sessions, attendance);
     assert.deepEqual(sheet.header.slice(-3), ['שיעור 1', 'שיעור 2', 'סה"כ']);
     assert.equal(sheet.rows.length, 2);
-    assert.deepEqual(sheet.rows[0].slice(-3), ['V', 'Z', 2]);
+    assert.deepEqual(sheet.rows[0].slice(-3), ['V', 'M', 2]);
     assert.deepEqual(sheet.rows[1].slice(-3), ['', 'M', 1]);
 });
 

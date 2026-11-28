@@ -103,6 +103,12 @@ export class LanStore extends FakeStore
     }
 
     /** @override */
+    async endSession(id, headcount)
+    {
+        await this.act({ type: 'endSession', sid: id, headcount: headcount || null });
+    }
+
+    /** @override */
     async publishCode(sid, token)
     {
         await this.act({ type: 'publishCode', sid: sid, token: token });

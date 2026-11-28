@@ -194,6 +194,29 @@ class RulesTest(unittest.TestCase):
         with self.assertRaises(srv.Denied):                               # a report is small: a huge one is refused
             srv.apply_action(self.s, LECTURER, {"type": "saveCoach", "sid": self.sid, "coach": {"x": "y" * 30000}})
 
+    def test_tc_srv_22_ending_a_lesson_deletes_the_photo(self):
+        """TC-SRV-22: ending a lesson deletes the class photo and who marked which box; the numbers stay."""
+        self.photo()
+        self.scan(self.dana)
+        self.scan(self.yossi)
+        self.choose(self.dana, 1)
+        srv.apply_action(self.s, self.yossi, {"type": "requestBox", "sid": self.sid, "v": 1,
+                                              "box": {"x": 0.5, "y": 0.5, "w": 0.05, "h": 0.06}})
+        kept = {"v": 1, "count": 3, "inPerson": 2, "confirmed": 1, "notFound": 0, "at": 7}
+        with self.assertRaises(srv.Denied):                               # only the lecturer ends a lesson
+            srv.apply_action(self.s, self.dana, {"type": "endSession", "sid": self.sid, "headcount": kept})
+        srv.apply_action(self.s, LECTURER, {"type": "endSession", "sid": self.sid, "headcount": kept})
+        session = self.s["sessions"][self.sid]
+        self.assertIsNotNone(session["endedAt"])
+        self.assertEqual(session["headcount"], kept)
+        sub = self.s["sub"][self.sid]
+        for gone in ("photo", "claims", "requests"):
+            self.assertNotIn(gone, sub)
+        self.assertNotIn("data:image", json.dumps(self.s))                # no picture is left anywhere in the data
+        self.assertEqual(sub["attendance"]["dana@demo"]["face"], 1)       # her record still says she marked herself
+        for who in (LECTURER, self.dana):
+            self.assertIsNone(srv.view_for(self.s, who)["sub"][self.sid].get("photo"))
+
     def test_tc_srv_16_quiz(self):
         """TC-SRV-16: quiz key hidden from students; answers only while the question is open, once, in time."""
         qid = srv.apply_action(self.s, LECTURER, {"type": "createQuiz", "sid": self.sid, "quiz": {"title": "Q", "questions": [
