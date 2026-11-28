@@ -29,16 +29,22 @@ and the green course band of another. No brand's colours, fonts, logos or layout
 
 ## Screens (the fusion mockup, `mid-4`)
 
-- **Lecturer, open lecture:** the course band holds the lecture's buttons (end lecture, "QR to
-  projector", close). Under it four soft number boxes (present out of the class list, on the photo,
-  waiting for the photo, marked by hand), then a "who is here" table (avatar, name, scan time, on
-  the photo, status tag, remove) beside a small entry-code card (blue) and a "now in the lecture"
-  card (violet) with shortcuts to the quiz, the class photo and the sheet/export. Comments, quiz,
-  recording and the class photo follow below. The QR is small here and goes full screen only with
-  "QR to projector".
-- **Student:** the band (greeting, the open lecture), a ticket half on the band with today's status
-  and a ring of lectures attended, then on the lecture tab three small boxes (questions, quiz,
-  assignments) before the comments and the quiz.
+- **Lecturer, open lesson:** the course band holds the lesson's two buttons ("Big code for the
+  projector", "End the lesson"; an ended lesson has one: "Back to the lessons"). Under it four soft
+  number boxes (registered out of the class list, marked themselves in the photo, not marked yet,
+  added by hand), then the "Who registered" table (avatar, name, time, in the photo, status tag,
+  "Remove") with "+ Add by hand" (a list of names), beside the small attendance-code card (blue) and
+  a "Shortcuts" card (violet). Then, in the order of a lesson: the class photo, a question for the
+  class, comments from the students, the recorded lesson. The code is small here and fills the
+  screen with "Big code for the projector" or a click on it.
+- **Lecturer, no lesson:** one card, "A new lesson": a name (today's date is written), "Start
+  lesson", and the earlier lessons under it.
+- **Student:** the band (greeting, the open lesson), a ticket half on the band with a ring of
+  lessons attended, then one card with one status: "Scan the code", or "✓ You are registered" and
+  one line that says what is left. The class photo opens only while he has to mark himself. On the
+  lesson tab: three small boxes (questions, quiz, assignments) before the comments and the quiz.
+- **Rule of every screen (28 Nov 2026):** one clear next step, words on every button, a question
+  before an action that cannot be taken back.
 
 ## Files
 

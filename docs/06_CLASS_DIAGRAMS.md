@@ -84,7 +84,7 @@ classDiagram
     }
     Lesson "1" *-- "many" Code : hidden from students
     Lesson "1" *-- "many" Registration
-    Lesson "1" *-- "0..1" ClassPhoto : deleted when the lesson ends
+    Lesson "1" *-- "0..1" ClassPhoto : deleted a week after the lesson
     Lesson "1" *-- "many" Comment
     Lesson "1" *-- "many" Poll
     Poll "1" *-- "many" Answer
@@ -96,8 +96,8 @@ classDiagram
     Student "1" --> "many" Submission
 ```
 
-- `Registration.face` and `photoV` say which box the student marked on which photo. After the lesson the photo is gone, so they only say "he marked himself".
-- `Lesson.headcount` is what stays of the photo: numbers.
+- `Registration.face` and `photoV` say which box the student marked on which photo. A week after the lesson the photo is gone, so they only say "he marked himself".
+- `Lesson.headcount` is what stays of the photo: numbers. `Lesson.photoUntil` is the day the photo is deleted (the lesson's end + 7 days).
 - A student's homework check is not in the diagram: it is kept on his own device.
 
 ## 2. The data layer
@@ -113,7 +113,8 @@ classDiagram
         onAuth(cb)
         signInGoogle()
         createSession(title)
-        endSession(id, headcount)
+        endSession(id, headcount, photoUntil)
+        forgetPhoto(id, headcount)
         publishCode(sid, token)
         markMe(sid, rec)
         savePhoto(sid, photo)
@@ -232,7 +233,7 @@ Plain functions, no screen and no network. Each is tested with no browser.
 | `core/scan-engine.js` | `ScanEngine` | TC-QR-12 |
 | `core/payload.js` | `encodePayload`, `decodePayload`, `isCurrentCode` | TC-PL-1 … 4 |
 | `core/guide.js` | `boxOnScreen`, `hintFor`, `smooth` | TC-GD-1 … 3 |
-| `core/faces.js` | `mergeBoxes`, `hitTest`, `myStep`, `photoStats`, `compareWithScans`, `keptCount`, `markedInPhoto` | TC-FACE-1 … 11 |
+| `core/faces.js` | `mergeBoxes`, `hitTest`, `nextStep`, `photoStats`, `compareWithScans`, `keptCount`, `keepPhotoUntil`, `photosToForget`, `markedInPhoto` | TC-FACE-1 … 13 |
 | `core/sheet.js` | `buildAttendanceSheet`, `commentsSheet`, `canCommentNow` | TC-SH-1 … 5 |
 | `core/xlsx.js` | `writeXlsx`, `readXlsx`, `makeZip` | TC-XL-1, 2; TC-ZIP-3 |
 | `core/classlist.js` | `parseCsv`, `rosterFromRows` | TC-CL-1 … 3 |
@@ -240,7 +241,7 @@ Plain functions, no screen and no network. Each is tested with no browser.
 | `core/transcript.js` | `parseTranscript`, `talkStats`, `tipsFromStats`, `cuesToText`, `parseCoach` | TC-TRN-1 … 9 |
 | `core/assignments.js` | `dueMs`, `lateBy`, `timeLeft`, `checksUsed`, `parseCheck`, `notSubmitted` | TC-HW-1 … 7 |
 | `core/archive.js` | `buildArchive`, `csv`, `safeName` | TC-ZIP-1, 2 |
-| `core/schedule.js` | `cleanSlots`, `dueSlot`, `newlyOpened` | TC-SCH-1 … 4 |
+| `core/schedule.js` | `cleanSlots`, `dueSlot`, `newlyOpened`, `openLesson`, `lessonsToEnd`, `askIfSame` | TC-SCH-1 … 6 |
 | `core/reactions.js` | `cleanEmojis`, `tally` | TC-RX-1 … 3 |
 | `ai/prompts.js` | `summaryPrompt`, `coachPrompt`, `checkPrompt`, `pickRepoFiles` | TC-AI-1 … 8 |
 | `worker/src/index.js` | `handle` | TC-WRK-1 … 7 |

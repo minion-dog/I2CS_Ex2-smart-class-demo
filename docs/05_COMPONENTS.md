@@ -42,7 +42,8 @@ flowchart TB
 |---|---|---|---|---|
 | **Pages** | What the user sees and taps. No rules of their own. | taps, camera frames, files | calls to the logic and the data layer | `web/*.html`, `web/js/ui/` |
 | **The code** | What each square of the code shows in each moment, and how a film of it is read. A photo gives nothing. | text of the code; grey camera frames | squares to draw; the text read | `core/noisyqr.js`, `core/payload.js`, `core/scan-engine.js`, `core/guide.js` |
-| **Class photo** | Boxes on people, registered against counted, who may take which box, what is kept after the lesson (numbers only). | boxes, registrations | counts, mismatch, the student's next step | `core/faces.js` |
+| **Class photo** | Boxes on people, registered against counted, who may take which box, the one next step of a student, how long the photo is kept (a week) and what stays after it (numbers only). | boxes, registrations | counts, mismatch, the student's next step | `core/faces.js` |
+| **Lesson times** | A lesson opens by itself at its weekly time; one lesson is open at a time; a lesson that nobody ended is closed after 6 hours. | the timetable, the lessons, the clock | the lesson to open, the lessons to end | `core/schedule.js` |
 | **Sheet + Excel** | The attendance table, the check rows, the comments table; writing `.xlsx` and `.zip` with no library. | class list, lessons, registrations | rows; file bytes | `core/sheet.js`, `core/xlsx.js`, `core/archive.js`, `core/classlist.js` |
 | **Polls** | A question, 2 to 6 answers, optional correct answer and time, points, bars. | answers with times | counts, scores | `core/quiz.js` |
 | **Transcript numbers** | Reads a transcript file, counts pace and filler words, gives tips from fixed limits, removes names. | file text | cues, numbers, tips, text with "Speaker 1" | `core/transcript.js` |
@@ -63,7 +64,7 @@ flowchart TB
 |---|---|
 | Sign-in | `onAuth`, `signInGoogle`, `signOut` |
 | Class list, timetable | `saveRoster`, `listRoster`, `saveSchedule`, `loadSchedule` |
-| Lesson | `createSession`, `updateSession`, `endSession`, `watchSessions` |
+| Lesson | `createSession`, `updateSession`, `endSession`, `forgetPhoto`, `watchSessions` |
 | Attendance | `publishCode`, `markMe`, `setAttendance`, `watchAttendance`, `loadAttendance` |
 | Class photo | `savePhoto`, `watchPhoto`, `chooseFace`, `watchTakenFaces`, `requestBox`, `resolveBoxRequest`, `freeFace` |
 | Comments | `addComment`, `watchComments`, `react`, `watchReactions` |
@@ -83,13 +84,13 @@ flowchart TB
 |---|---|---|---|
 | Firebase | A real course | Google's database | `firestore.rules`, on Google's side |
 | Local server (`?lan=1`) | A room with no internet; tests with real phones | A file on the lecturer's computer | `server/server.py` |
-| Demo (`?demo=1`) | Trying the site alone; the automatic browser test | The browser of that one computer | `fake-store.js` (same checks, no security) |
+| Demo (`?demo=1`) | Trying the site alone, with a sample class that registers, marks itself and answers; the automatic browser test | The browser of that one computer | `fake-store.js` (same checks, no security) |
 
 The AI key is in one of three places, best first: the AI Worker (no browser ever holds it); the database, readable by the lecturer only; a file on our own computer that is never uploaded.
 
 ## 4. Why it is built this way
 
-- **Pages, logic and data are separate.** The logic is tested with no browser (91 tests). The pages were tested on real phones before the cloud database existed, by changing only the store.
+- **Pages, logic and data are separate.** The logic is tested with no browser (95 tests). The pages were tested on real phones before the cloud database existed, by changing only the store.
 - **No server of our own in the real course.** The free plan has no server code; the rules do every check that matters (who, once, with a real code, in time).
 - **A person decides.** The computer counts and compares; a mismatch, a taken box or a missing box goes to the lecturer.
 - More reasons, with dates: [decisions](11_DECISIONS.md).

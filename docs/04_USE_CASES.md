@@ -27,21 +27,24 @@ are explained in the [SRS](03_SRS.md), section 1. Names in "quotes" are the butt
 - **Before:** he is on the class list; he signed in once with the Google account of his phone; a lesson is open.
 
 **Steps**
-1. He opens the site on his phone (the same link every week).
-2. On the "Scan" page he presses "Start camera".
+1. He opens the site on his phone (the same link every week). The page "Attendance scan" has one button.
+2. He presses "Scan the code".
 3. He points the phone at the code on the board. A frame lights up around the code.
-4. After about 2 seconds the phone vibrates and says "You're in!".
+4. After about 2 seconds the phone vibrates. The page now says "✓ You are registered", with the lesson's name and the time. The scan button is gone.
 5. His name appears on the lecturer's screen.
+6. He is done and may close the site. One line under the status says what is left, if anything: "The lecturer has not taken the class photo yet. When it is up, mark yourself in it. [...] You may close the site for now."
 
 **Otherwise**
+- 1a. No lesson is open: the page says "No lesson is open right now" and has no scan button.
+- 1b. The site says his account is not on the class list → use case 6.
 - 3a. He sits far from the board: the phone says "move closer or zoom in"; he presses + or spreads two fingers.
 - 4a. He points at a **photo** of the code that a friend sent: nothing is read. He is not registered.
 - 4b. The code changed while the phone was sending (more than 10 seconds): "The code is no longer valid (it changes every 5 seconds). Scan again."
-- 4c. He already registered in this lesson: "You are already registered for this lesson." Nothing changes.
-- 4d. His phone has no internet: "No internet connection, so the scan was not registered. Connect and scan again, or ask the lecturer to add you." → use case 5.
-- 1a. The site says his account is not on the class list → use case 6.
+- 4c. His phone has no internet: "No internet connection, so the scan was not registered. Connect and scan again, or ask the lecturer to add you." → use case 5.
+- 4d. He is already registered (he scans from a second device): "You are already registered for this lesson." Nothing changes.
+- 6a. A second lesson on the same day (a lecture, then a tutorial): it is a new lesson. His phone shows "Scan the code" again and he registers again. The registration of the first lesson stays.
 
-**At the end:** the lesson has one registration for this student, with the time. He continues to use case 3 when the class photo is up.
+**At the end:** the lesson has one registration for this student, with the time. Nothing holds him on the page. He goes on to use case 3 when the class photo is up.
 
 ## 2. The lecturer takes attendance in the lesson
 
@@ -49,23 +52,26 @@ are explained in the [SRS](03_SRS.md), section 1. Names in "quotes" are the butt
 - **Before:** the class list is loaded (use case 12). **Target:** under one minute.
 
 **Steps**
-1. On the classroom computer he presses "Start lesson", then "QR to projector". The code fills the board.
-2. The students register (use case 1). The list "Who is here" fills.
-3. On his phone, in the same page, he presses "Take a class photo" and photographs the class.
-4. The system counts the people and draws a box on each. He looks, and presses "Save and show to students".
-5. The screen shows: "✓ Registered 38 · in the photo 38. They match."
-6. He taps the code to make it small again, and teaches. The students mark themselves in the photo (use case 3).
-7. When the lesson is over he presses "End lesson". Attendance closes and the photo is deleted.
+1. On the classroom computer he opens the site. The page "A new lesson" has the lesson's name (today's date is already written) and one button. He presses "Start lesson".
+2. The attendance code appears. He presses "Big code for the projector": the code fills the screen.
+3. The students register (use case 1). The list "Who registered" fills, and the number "Registered" climbs: "38/40".
+4. On his phone, in the same page, he presses "Take a class photo" and photographs the class.
+5. The system counts the people and draws a box on each. He looks, and presses "Save and show to students".
+6. The screen shows: "✓ Registered 38 · in the photo 38. They match."
+7. He clicks the big code to make it small again, and teaches. The students mark themselves in the photo (use case 3). A green box is a student who marked himself; a yellow box is not marked yet.
+8. When the lesson is over he presses "End the lesson" and answers "OK" to "End the lesson? After that nobody can register for it." The code disappears and registration closes.
 
 **Otherwise**
-- 5a. **Mismatch:** "Mismatch: 38 registered, but only 32 were counted in the photo. Difference: 6." in red. In the list "Who is here" he sees who registered and did not mark himself in the photo. He asks them, and removes a registration with ✕ if needed.
-- 5b. More people than registrations: "40 people in the photo, 38 registered. 2 did not scan yet." He reminds the class.
-- 4a. The count missed a person or boxed a bag: he taps the person to add a box, or taps the box to remove it ("Undo" takes a tap back).
-- 4b. The automatic count did not work (no internet): he taps each person to add a box, or goes on without a photo.
-- 3a. Students came in late: he takes another photo. Everyone marks himself again on the new photo.
-- 1a. The network drops for a moment: the code on the board stays and is replaced when the network is back.
+- 6a. **Mismatch:** "Mismatch: 38 registered, but only 32 were counted in the photo. Difference: 6." in red. In the list he sees who registered and has "Not marked in photo". He asks them, and presses "Remove" on a registration if needed (the page asks first).
+- 6b. More people than registrations: "40 people in the photo, 38 registered. 2 did not scan yet." He reminds the class.
+- 5a. The count missed a person or boxed a bag: he taps the person to add a box, or taps the box to remove it ("Undo" takes a tap back).
+- 5b. The automatic count did not work (no internet): he taps each person to add a box, or goes on without a photo.
+- 4a. Students came in late: he takes another photo. Everyone marks himself again on the new photo.
+- 2a. The network drops for a moment: the code on the board stays and is replaced when the network is back.
+- 8a. He forgot to end the lesson. When he opens the site later and the lesson is open for more than 20 minutes, the page asks: "The lesson ... is open since 10:00. Is this the same lesson?" with "Yes, go on" and "No. End it and start a new lesson". A lesson that is open for 6 hours is closed by itself.
+- 1a. A lesson is already open when he opens the site: he sees it, not the "A new lesson" page. Two lessons are never open together; starting a lesson ends the one before it.
 
-**At the end:** the lesson keeps who registered and four numbers (registered, in the photo, marked themselves, said "not in the photo"). No photo is kept.
+**At the end:** the lesson keeps who registered. The class photo is kept for one week for appeals (use case 5) and is then deleted by itself; four numbers stay (registered, in the photo, marked themselves, said "not in the photo"). The lecturer can press "Delete the photo now" earlier.
 
 ## 3. The challenge: a student marks himself in the class photo
 
@@ -73,19 +79,21 @@ are explained in the [SRS](03_SRS.md), section 1. Names in "quotes" are the butt
 - **Before:** he is registered in this lesson; the lecturer saved a class photo.
 
 **Steps**
-1. The class photo appears on his phone ("The class photo is up: mark yourself").
-2. He zooms in with two fingers and taps the box on himself.
+1. The class photo opens on his phone under "One thing left: mark yourself in the class photo".
+2. He zooms in with + or two fingers and taps the box on himself.
 3. The phone shows his box enlarged and asks "Is this you?". He presses "Yes, that's me".
-4. His box now says "Me". For his classmates the same box is green and cannot be chosen.
+4. The photo closes by itself. The page says "✓ You marked yourself in the photo. You are done; you may close the site."
+5. For his classmates the same box is now green and cannot be chosen.
 
 **Otherwise**
 - 2a. His box is green (somebody else chose it), so he cannot choose it: he tells the lecturer. The lecturer taps the box, sees who chose it, and frees it. (Two students who tap the same free box in the same second: the second one is told "Someone already marked this box.")
-- 2b. There is no box on him: he presses "No box on me – mark where I sit", taps his place and sends. The lecturer sees the request on the photo and presses "Approve" or "Reject". When the AI is connected it first says whether a person is seen there.
-- 2c. He is not in the photo at all: he presses "I can't find myself". The lecturer sees his name at once and decides (another photo, or a talk after class).
-- 3a. He chose a wrong box: he taps the right one. The phone warns that his first choice is removed, and removes it.
+- 2b. There is no box on him: he presses "No box on me – mark where I sit", taps his place and sends. The photo closes and the page says "Your request was sent to the lecturer. You are already registered; there is no need to wait for the answer." The lecturer sees the request on the photo and presses "Approve" or "Reject". When the AI is connected it first says whether a person is seen there.
+- 2c. He is not in the photo at all: he presses "I can't find myself". The photo closes and the page says "The lecturer was told you could not find yourself in the photo. You are registered; the lecturer decides."
+- 4a. He chose a wrong box: he presses "I chose wrongly, choose again", the photo opens, and he taps the right box. His first choice is removed.
 - 1a. The lecturer took a new photo: every student marks himself again.
+- 1b. He did not mark himself in the lesson: for one week after the lesson the photo still opens on his phone ("The lesson ... has ended. You can still mark yourself in the photo until ...").
 
-**At the end:** his registration says that he marked himself. One student per box, one box per student. When the lesson ends the photo and the boxes are deleted.
+**At the end:** his registration says that he marked himself. One student per box, one box per student. The photo never holds him: after every action it closes and one line says where he stands. One week after the lesson the photo and the boxes are deleted.
 
 ## 4. The lecturer makes the attendance report
 
@@ -112,12 +120,16 @@ are explained in the [SRS](03_SRS.md), section 1. Names in "quotes" are the butt
 
 **Steps**
 1. The student tells the lecturer, in the lesson or after it.
-2. The lecturer opens the lesson, starts typing the student's name in "Search a student", chooses him, and presses "Mark by hand".
-3. The student appears in the list with "Manual". In the sheet he gets M.
+2. The lecturer opens the lesson (an earlier lesson: "Earlier lessons", "Open") and presses "+ Add by hand".
+3. A list of the students who are not registered in this lesson opens. He types a part of the student's name; the list gets shorter.
+4. He presses "Add" next to the name. No e-mail is typed.
+5. The student appears in the list with "Manual", and on his own phone the lesson shows as registered. In the sheet he gets M.
 
 **Otherwise**
-- 2a. The lecturer does not agree: nothing is added.
-- 2b. A student was registered by mistake: the lecturer presses ✕ on his row.
+- 2a. The lecturer wants to check first: for one week after the lesson the class photo is still on the lesson's page, with the boxes and who marked which. After a week only the numbers are there.
+- 4a. The lecturer does not agree: nothing is added.
+- 4b. A student was registered by mistake: the lecturer presses "Remove" on his row and confirms.
+- 3a. Every student is already registered: the list says so.
 
 **At the end:** the sheet shows the truth as the lecturer decided it. A person decides, not the computer.
 
@@ -167,7 +179,7 @@ are explained in the [SRS](03_SRS.md), section 1. Names in "quotes" are the butt
 5. After 2 minutes the poll closes by itself. The phones show the result.
 
 **Otherwise**
-- 1a. He wants his own question: he types the question and 2 to 6 answers and presses "Ask now".
+- 1a. He wants his own question: he opens "My own question, or a quiz", types the question and 2 to 6 answers, and presses "Ask now".
 - 3a. A student taps again: nothing changes. One answer per student.
 - 5a. He does not want to wait: "Close and show results".
 - 1b. He wants a quiz: he marks the correct answer and a time. Students get points; the board shows the first five.

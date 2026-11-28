@@ -6,7 +6,7 @@ One website for a physical lesson, with the five features of the assignment:
 
 | Feature | What works |
 |---|---|
-| Attendance | A flickering code that a photo cannot copy; one class photo; "registered 38 · in the photo 32"; each student marks himself; an Excel sheet with a mismatch mark per lesson |
+| Attendance | A flickering code that a photo cannot copy; one class photo; "registered 38 · in the photo 32"; each student marks himself and is never held by the site; the lecturer adds a student by his name; an Excel sheet with a mismatch mark per lesson |
 | Comments | With a name or without, for everyone or for the lecturer, during the lesson or only after it; an Excel file |
 | Polls | One tap on a ready question; closes after two minutes; live counts on the board |
 | Recorded lesson | Zoom's text file in; a short summary for students and a one-screen report for the lecturer out; pace and filler words counted with no AI |
@@ -16,10 +16,11 @@ One website for a physical lesson, with the five features of the assignment:
 
 | Check | Result |
 |---|---|
-| Logic tests | 91 of 91 |
+| Logic tests | 95 of 95 |
 | Rules tests, including 40 automatic students at once | 22 of 22 |
-| An automatic lesson in a real browser (a lecturer and students, the camera replaced by a picture of the board) | 35 of 35 checks |
-| Eight planted bugs | 8 of 8 caught |
+| Automatic lessons in a real browser (a lecturer and students, the camera replaced by a picture of the board) | 54 of 54 checks |
+| One day with two lessons on separate devices and the real local server | 18 of 18 checks |
+| Eleven planted bugs | 11 of 11 caught |
 | A photo, joined photos, a film sent to a friend | Never registered |
 | Real phones | The scanner reads the code; a normal camera sees blur |
 
@@ -33,7 +34,9 @@ Details: [testing strategy](08_TESTING_STRATEGY.md).
 | "In class" by location, Zoom students by a number | Only students in the room; no location | Location proved nothing; a number can be forwarded; the code cannot be read through Zoom |
 | The lecturer presses "review all" on the homework | The student checks his own work before submitting | We read all the lectures again on 28 Nov: the lecturer described a self-check, and an assignment is given as a PDF and a date |
 | A summary of the lesson for students | A summary for students **and** a report for the lecturer | Lecture of 11 Nov: feature 4 is meant to improve the lecturer |
-| The class photo kept with the lesson | Deleted when the lesson ends | No stored pictures of people |
+| The class photo kept with the lesson | Kept one week for appeals, then deleted by itself | No kept collection of people's pictures; an appeal still has something to look at |
+| The student marks himself and waits on the photo page | "You are registered": done after the scan; the photo closes by itself | Our own test on a phone: it was not clear that one may leave |
+| "Mark by hand" with the student's e-mail | A list of names, one tap | A lecturer knows names |
 | A website and an Android app | A website | Twice the code for no requirement |
 
 The full list, with dates and costs: [decision log](11_DECISIONS.md).
@@ -54,11 +57,13 @@ The full list, with dates and costs: [decision log](11_DECISIONS.md).
 - **Writing a use case finds bugs.** Writing "the student has no internet" showed that the phone said "registered" when it was not.
 - **Test like a cheater and like a crowd.** A photo attack changed the code's design; 40 automatic students found a limit of 5 connections.
 - **Less is easier to defend.** Removing the Android app and the lecturer's AI review made the project smaller and each part clearer.
+- **Use it as the user would, on the user's device.** Every test passed, and still a student did not know whether he could leave, and a lecturer needed an e-mail to add a name. We found it only by using a phone like a student. Then we wrote tests for exactly that.
+- **Make the pictures of the manual by a script.** The pictures showed that the "big code" was small. A picture taken by hand a month ago would not have.
 - **Decide who decides.** The computer counts and flags; a person decides. This made the rules simple.
 - **AI writes fast, so the checks are our job.** Every step the AI did is in [AI_USAGE.md](AI_USAGE.md), with how we checked it.
 
 ## 6. If we continue
 
-1. Switch the real mode on and run one real lesson with our class.
+1. Switch the real mode on and run one real lesson with our class (the two-device day passed on the local server; Firebase's own rules still need one live run).
 2. Run the same homework check over a list of repositories, for the checker.
 3. Groups (lecture and tutorial) in one course.
