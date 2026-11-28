@@ -1,39 +1,37 @@
 // =====================================================================
 //  manual_screenshots.cjs - makes the pictures of the teacher's manual
 // =====================================================================
-// Runs the real pages in demo mode with a made-up class of 46 students and
-// takes the screenshots that docs/MANUAL_HE.md shows. Run it again after a
-// change of the screens and the manual is up to date.
+// Runs the real pages in demo mode and takes the screenshots that
+// docs/MANUAL_HE.md shows. Run it again after a change of the screens and
+// the manual is up to date.
 //
 // What is staged, so the pictures tell the truth about what they are:
-//   - the class, the names and the comments are invented;
+//   - the class (44 students) and their names are the site's made-up sample class;
 //   - the class photo is the site's sample photo (a made-up collage);
-//   - students are registered through the demo store (no camera), except
-//     the one "scan" picture, where the camera is a picture of the board;
+//   - the sample students register, mark themselves and answer through the demo's
+//     own buttons (the pictures hide those buttons: the real site does not have them);
+//     two "students" are real pages of this run, opened as phones;
+//   - the one "scan" picture: the camera is a picture of a board with a code;
 //   - the AI's answers (summary, report, homework check) are EXAMPLES that
 //     we wrote: no AI key is used here. The manual says so.
 //
 // Run:  node tools/manual_screenshots.cjs        (needs Playwright, see web/test/browser/lesson.cjs)
 
 const { chromium } = require('playwright');
+const { spawnSync } = require('child_process');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
 const WEB = path.join(__dirname, '..', 'web');
 const OUT = path.join(__dirname, '..', 'docs', 'manual');
-const PHOTO = path.join(WEB, 'test', 'assets', 'class-sample.jpg');
 const SHEET_PDF = path.join(WEB, 'test', 'assets', 'assignment-sample.pdf');
-const BOXES = JSON.parse(fs.readFileSync(path.join(WEB, 'demo', 'class-sample.json'), 'utf8')).boxes;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml',
     '.jpg': 'image/jpeg', '.png': 'image/png', '.vtt': 'text/vtt', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2' };
 const DESKTOP = { width: 1280, height: 900 };
 const PHONE = { width: 390, height: 844 };
-const FIRST = ['דנה', 'יוסי', 'נועה', 'עומר', 'שירה', 'איתי', 'מאיה', 'אורי', 'תמר', 'דניאל', 'רוני', 'גיל', 'ליאור', 'עדי', 'אלון', 'הילה', 'נדב', 'יעל',
-    'עידו', 'מיכל', 'אסף', 'רותם', 'טל'];
-const LAST = ['לוי', 'כהן', 'מזרחי', 'פרץ', 'ביטון', 'אברהם', 'דהן', 'אזולאי', 'פרידמן', 'שפירא', 'גבאי', 'חדד', 'סויסה', 'קליין', 'בן דוד', 'אוחנה',
-    'רוזן', 'וקנין', 'שלום', 'גולן', 'נחום', 'מלכה', 'ברק'];
-const CLASS_SIZE = 46;
+/** The demo's own buttons and notes are not part of the real site: the pictures leave them out. */
+const NO_DEMO = '#demo-banner, #demo-class, #demo-photo, #tr-sample, #demo-box, #ai-off, #toast { display: none !important; }';
 
 /** Example answers of the AI, written by us for the pictures. */
 const EXAMPLE = {
@@ -89,95 +87,14 @@ function serve()
 }
 
 /**
- * The made-up class.
- * @returns {object[]} class-list entries, with the lecturer as a staff row
- */
-function madeUpClass()
-{
-    const list = [];
-    for (let i = 0; i < CLASS_SIZE; i++)
-    {
-        list.push({ first: FIRST[i % FIRST.length], last: LAST[(i * 7 + 3) % LAST.length], id: String(100000001 + i),
-            email: 'student' + (i + 1) + '@demo', group: '1', staff: false });
-    }
-    list.push({ first: 'המרצה', last: 'הדגמה', id: '', email: 'lecturer@demo', group: '', staff: true });
-    return list;
-}
-
-/**
- * Lets made-up students act through the demo store, with no camera: register, mark a
- * box, say "not in the photo", comment, answer the open poll, submit homework.
- * @param {object} helper - a page of the site (demo mode)
- * @param {object[]} acts - {email, mark?:boolean, box?:number, comment?:{text, visibility, anonymous}, answer?:number, submit?:string}
- * @returns {Promise<void>}
- */
-async function act(helper, acts)
-{
-    await helper.evaluate(async (list) =>
-    {
-        const { getStore } = await import('./js/data/store.js');
-        const store = getStore();
-        const data = () => JSON.parse(localStorage.getItem('smartclass-demo-v1'));
-        for (const a of list)
-        {
-            await store.signInAs(a.email);
-            const open = Object.values(data().sessions).find((x) => x.endedAt === null);
-            const sub = open ? data().sub[open.id] : null;
-            if (a.mark)
-            {
-                const newest = Object.entries(sub.codes).sort((x, y) => y[1].createdAt - x[1].createdAt)[0][0];
-                await store.markMe(open.id, { token: newest });
-            }
-            if (a.box !== undefined)
-            {
-                await store.chooseFace(open.id, sub.photo.v, a.box);
-            }
-            if (a.comment)
-            {
-                await store.addComment(open.id, a.comment);
-            }
-            if (a.answer !== undefined)
-            {
-                const quiz = Object.values(sub.quizzes).find((q) => q.state.phase === 'question');
-                await store.answerQuiz(open.id, quiz.id, quiz.state.index, a.answer);
-            }
-            if (a.submit)
-            {
-                const aid = Object.keys(data().assignments)[0];
-                await store.submit(aid, { repoUrl: a.submit, files: [] });
-            }
-        }
-    }, acts);
-}
-
-/**
- * The lecturer takes the class photo and taps a box on the first `count` people.
- * @param {object} L - the lecturer's page
- * @param {number} count - how many people get a box
- * @returns {Promise<void>}
- */
-async function photoWithBoxes(L, count)
-{
-    await L.setInputFiles('#photo', PHOTO);
-    await L.waitForSelector('#face-edit:not([hidden])');
-    await L.waitForTimeout(1200);
-    await L.evaluate(() => document.querySelector('#face-edit-view').scrollIntoView({ block: 'start' }));
-    await L.waitForTimeout(200);
-    const img = await (await L.$('#face-edit-view img')).boundingBox();
-    for (const b of BOXES.slice(0, count))
-    {
-        await L.mouse.click(img.x + (b.x + b.w / 2) * img.width, img.y + (b.y + b.h / 2) * img.height);
-    }
-}
-
-/**
  * Replaces a phone's camera with a moving picture of the board (see web/test/browser/lesson.cjs).
  * @param {object} page - a student's page
+ * @param {string} lesson - the open lesson's id
  * @returns {Promise<void>}
  */
-async function pointCameraAtBoard(page)
+async function pointCameraAtBoard(page, lesson)
 {
-    await page.evaluate(async () =>
+    await page.evaluate(async (sid) =>
     {
         await new Promise((ok) =>
         {
@@ -192,7 +109,7 @@ async function pointCameraAtBoard(page)
         code.width = 300;
         code.height = 300;
         const qr = new NoisyQrDisplay(code, globalThis.qrcode);
-        qr.setText(encodePayload('ABCDEFGHJK', 'ABCDEFGHJKMNPQ'));      // a code of no lesson: the picture shows the search only
+        qr.setText(encodePayload(sid, 'ABCDEFGHJKMNPQ'));      // the open lesson with a code that is not valid: nothing is registered
         qr.start();
         const room = document.createElement('canvas');
         room.width = 1280;
@@ -209,7 +126,39 @@ async function pointCameraAtBoard(page)
         };
         draw();
         navigator.mediaDevices.getUserMedia = async () => room.captureStream(30);
-    });
+    }, lesson);
+}
+
+/**
+ * Presses a button of the page from its script: the demo's buttons are hidden in the pictures.
+ * @param {object} page - a page
+ * @param {string} id - the button's id
+ * @returns {Promise<void>}
+ */
+function press(page, id)
+{
+    return page.evaluate((x) => document.getElementById(x).click(), id);
+}
+
+/**
+ * Opens a phone of a student (demo mode) with the demo's own parts hidden.
+ * @param {object} ctx - the browser context (the pages share the demo's data)
+ * @param {string} base - the site's address
+ * @param {string} email - the student
+ * @returns {Promise<object>} the page
+ */
+async function phone(ctx, base, email)
+{
+    const page = await ctx.newPage();
+    await page.setViewportSize(PHONE);
+    page.on('dialog', (d) => d.accept());
+    await page.goto(base + '/index.html?demo=1');
+    await page.waitForSelector('#demo-student option', { state: 'attached' });
+    await page.selectOption('#demo-student', email);
+    await page.click('#demo-student-go');
+    await page.waitForURL(/student/);
+    await page.addStyleTag({ content: NO_DEMO });
+    return page;
 }
 
 /**
@@ -218,10 +167,11 @@ async function pointCameraAtBoard(page)
  */
 async function main()
 {
+    fs.rmSync(OUT, { recursive: true, force: true });
     fs.mkdirSync(OUT, { recursive: true });
     const site = await serve();
     const browser = await chromium.launch();
-    const ctx = await browser.newContext({ deviceScaleFactor: 2, viewport: DESKTOP });
+    const ctx = await browser.newContext({ deviceScaleFactor: 2, viewport: DESKTOP, locale: 'he-IL' });
     // No outside service is called: the people finder's model is cut off, the AI's answers are the examples above.
     await ctx.route(/jsdelivr|storage\.googleapis/, (r) => r.abort());
     await ctx.route('**/js/ai-key.local.js', (r) => r.fulfill({ contentType: 'text/javascript', body: "export const GEMINI_KEY = 'EXAMPLE';" }));
@@ -230,7 +180,7 @@ async function main()
         const body = JSON.parse(r.request().postData());
         const system = body.systemInstruction ? body.systemInstruction.parts[0].text : '';
         const asked = (body.contents[0].parts || []).map((part) => part.text || '').join('\n');
-        let text = 'not json';                                                // photo requests: the lecturer's boxes stay as they are
+        let text = 'not json';                                                // photo requests: the lecturer decides
         if (asked.includes('THE ASSIGNMENT SHEET'))
         {
             text = JSON.stringify(EXAMPLE.check);
@@ -249,20 +199,19 @@ async function main()
         body: JSON.stringify({ tree: [{ path: 'README.md', type: 'blob', size: 100 }, { path: 'src/Attendance.java', type: 'blob', size: 300 }] }) }));
     await ctx.route(/raw\.githubusercontent\.com/, (r) => r.fulfill({ contentType: 'text/plain', body: '// file' }));
 
-    const students = madeUpClass().filter((s) => !s.staff).map((s) => s.email);
     const shot = (target, name) => target.screenshot({ path: path.join(OUT, name + '.png') });
+    const top = (page) => page.evaluate(() => window.scrollTo(0, 0));
+    const show = async (page, selector) =>
+    {
+        await page.evaluate((x) => document.querySelector(x).scrollIntoView({ block: 'start' }), selector);
+        await page.waitForTimeout(350);
+    };
 
     // ---------------------------------------------------------------- sign-in, class list
-    const helper = await ctx.newPage();
-    await helper.goto(site.url + '/index.html?demo=1');
-    await helper.evaluate(async (list) =>
-    {
-        const { getStore } = await import('./js/data/store.js');
-        await getStore().saveRoster(list);
-    }, madeUpClass());
     const signIn = await ctx.newPage();
     await signIn.setViewportSize(PHONE);
     await signIn.goto(site.url + '/index.html?demo=1');
+    await signIn.waitForSelector('#demo-student option', { state: 'attached' });
     await signIn.evaluate(() =>
     {
         // the look of the real site: one Google button (the demo's own buttons are hidden for this picture)
@@ -280,31 +229,36 @@ async function main()
     await L.goto(site.url + '/index.html?demo=1');
     await L.click('#demo-lecturer');
     await L.waitForURL(/lecturer/);
-    await L.evaluate(() => { document.getElementById('demo-banner').remove(); });
+    await L.addStyleTag({ content: NO_DEMO });
     await L.click('[data-tab="roster"]');
     await L.waitForSelector('#roster-list li');
     await L.setViewportSize({ width: 1280, height: 720 });
     await shot(L, '02-class-list');
     await L.setViewportSize(DESKTOP);
 
-    // ------------------------------------------------- lesson 1: a mismatch (44 registered, 38 in the photo)
+    // ------------------------------------------- lesson 1: a mismatch (43 registered, 38 in the photo)
     await L.click('[data-tab="live"]');
     await L.fill('#session-title', 'שיעור 1 · מיון');
     await L.click('#start-session');
     await L.waitForSelector('#live:not([hidden])');
-    await L.waitForTimeout(400);
-    await act(helper, students.slice(0, 44).map((email) => ({ email: email, mark: true })));
-    await photoWithBoxes(L, 38);
+    await press(L, 'demo-class');
+    await L.waitForFunction(() => document.querySelector('#n-present').textContent === '43/44');
+    await press(L, 'demo-photo');
+    await L.waitForSelector('#face-edit:not([hidden])');
+    await L.waitForFunction(() => document.querySelector('#face-count').textContent === '43');
+    await show(L, '#face-edit-view');
+    for (let i = 0; i < 5; i++)                         // five people left the room before the photo: their boxes are not there
+    {
+        await L.locator('#face-edit-view .fv-box').first().click();
+    }
     await L.click('#face-save');
     await L.waitForSelector('#face-live:not([hidden])');
-    await act(helper, students.slice(0, 36).map((email, i) => ({ email: email, box: i + 1 })));
-    await L.waitForTimeout(500);
-    await L.evaluate(() => document.querySelector('#photo-card').scrollIntoView({ block: 'start' }));
-    await L.waitForTimeout(200);
-    await shot(L, '07-mismatch');
-    await L.evaluate(() => window.scrollTo(0, 0));
+    await L.waitForFunction(() => document.querySelector('#f-confirmed').textContent === '38', null, { timeout: 10000 });
+    await show(L, '#photo-card');
+    await shot(L, '10-mismatch');
+    await top(L);
     await L.click('#end-session');
-    await L.waitForTimeout(400);
+    await L.waitForSelector('#close-view:not([hidden])');
     await L.click('#close-view');
 
     // ---------------------------------------------------------- lesson 2: the lesson of the manual
@@ -314,96 +268,132 @@ async function main()
     await L.setViewportSize(DESKTOP);
     await L.click('#start-session');
     await L.waitForSelector('#live:not([hidden])');
-    await L.waitForTimeout(600);
-    await act(helper, students.slice(0, 42).map((email) => ({ email: email, mark: true })));
-    await L.waitForTimeout(500);
+    await press(L, 'demo-class');
+    await L.waitForFunction(() => document.querySelector('#n-present').textContent === '43/44');
+    // two real phones: their students are not registered by the sample class
+    const S = await phone(ctx, site.url, 'dana@demo');
+    const S2 = await phone(ctx, site.url, 'yossi@demo');
+    await L.waitForFunction(() => document.querySelector('#n-present').textContent === '41/44');
+    await L.waitForTimeout(300);
     await shot(L, '04-live-lesson');
     await L.click('#fullscreen');
     await L.waitForTimeout(400);
     await shot(L, '05-code-on-board');
     await L.click('#qr-wrap');
 
-    // a phone that scans (the camera is a picture of the board with a code of no lesson)
-    const scanner = await ctx.newPage();
-    await scanner.setViewportSize(PHONE);
-    await scanner.goto(site.url + '/index.html?demo=1');
-    await scanner.selectOption('#demo-student', students[44]);
-    await scanner.click('#demo-student-go');
-    await scanner.waitForURL(/student/);
-    await scanner.evaluate(() => { document.getElementById('demo-banner').remove(); document.getElementById('demo-practice-row').remove(); });
-    await pointCameraAtBoard(scanner);
-    await scanner.click('#scan-start');
-    await scanner.waitForSelector('#finder:not([hidden])', { timeout: 20000 });
-    await shot(scanner, '06-student-scan');
-    await scanner.close();
+    // a phone that scans: the camera is a picture of a board with a code that is not valid,
+    // so the picture shows the scanner at work and nothing is registered by it
+    const openId = await S.evaluate(() => Object.values(JSON.parse(localStorage.getItem('smartclass-demo-v1')).sessions).find((x) => x.endedAt === null).id);
+    await pointCameraAtBoard(S, openId);
+    for (let attempt = 0; attempt < 4; attempt++)
+    {
+        await S.click('#scan-start');
+        await S.waitForSelector('#finder:not([hidden])', { timeout: 20000 });
+        await shot(S, '06-student-scan');
+        if (await S.isVisible('#scanner'))
+        {
+            break;                                      // the picture was taken while the camera was on
+        }
+    }
+    await S.evaluate(() =>
+    {
+        const stop = document.getElementById('scan-stop');
+        if (!stop.hidden)
+        {
+            stop.click();                               // the camera is still on: turn it off
+        }
+    });
+    await press(S, 'demo-join');                        // the demo's "registered" (the real site: the scan)
+    await S.waitForSelector('#me-state:not([hidden])');
+    await S.waitForTimeout(300);
+    await shot(S, '07-student-registered');
+    await press(S2, 'demo-join');
+    await L.waitForFunction(() => document.querySelector('#n-present').textContent === '43/44');
+
+    // adding by hand: the list of the students who are not registered
+    await L.click('#manual-open');
+    await L.waitForSelector('#manual-list li');
+    await L.fill('#manual-search', 'זיו');
+    await L.waitForTimeout(200);
+    await shot(L.locator('.att-card'), '08-add-by-hand');
+    await L.click('#manual-list li button');
+    await L.waitForFunction(() => document.querySelector('#n-present').textContent === '44/44');
+    await L.click('#manual-open');
 
     // the class photo: the lecturer checks the boxes, saves, the students mark themselves
-    await photoWithBoxes(L, BOXES.length);
-    await shot(L, '08-photo-boxes');
+    await press(L, 'demo-photo');
+    await L.waitForSelector('#face-edit:not([hidden])');
+    await L.waitForFunction(() => document.querySelector('#face-count').textContent === '43');
+    await show(L, '#photo-card');
+    await shot(L, '09-photo-boxes');
     await L.click('#face-save');
     await L.waitForSelector('#face-live:not([hidden])');
-    await act(helper, [{ email: students[42], mark: true }]);                       // one more came in: 43 registered, 43 in the photo
-    await act(helper, students.slice(0, 37).map((email, i) => ({ email: email, box: i + 1 })));
-    await act(helper, [{ email: students[41], box: -2 }]);                          // "I can't find myself"
-
-    const S = await ctx.newPage();
-    await S.setViewportSize(PHONE);
-    await S.goto(site.url + '/index.html?demo=1');
-    await S.selectOption('#demo-student', students[40]);
-    await S.click('#demo-student-go');
-    await S.waitForURL(/student/);
-    await S.evaluate(() => { document.getElementById('demo-banner').remove(); document.getElementById('demo-practice-row').remove(); });
+    await L.waitForFunction(() => Number(document.querySelector('#f-confirmed').textContent) >= 39, null, { timeout: 10000 });
     await S.waitForSelector('#face-step:not([hidden])');
-    await S.evaluate(() => document.querySelector('#face-step').scrollIntoView({ block: 'start' }));
-    await S.waitForTimeout(500);
-    await shot(S, '09-student-photo');
-    const sImg = await (await S.$('#face-pick-view img')).boundingBox();
-    const mine = BOXES[40];
-    await S.mouse.click(sImg.x + (mine.x + mine.w / 2) * sImg.width, sImg.y + (mine.y + mine.h / 2) * sImg.height);
+    await show(S, '#face-step');
+    await shot(S, '11-student-photo');
+    await S.locator('#face-pick-view .fv-box:not(.taken)').first().click();
     await S.waitForSelector('#face-confirm:not([hidden])');
     await S.waitForTimeout(500);
-    await shot(S, '10-student-is-this-you');
+    await shot(S, '12-student-is-this-you');
     await S.click('#face-yes');
+    await S.waitForFunction(() => document.querySelector('#face-step').hidden);
+    await S.waitForTimeout(400);
+    await top(S);
+    await shot(S, '13-student-done');
     await L.waitForTimeout(600);
-    await L.evaluate(() => document.querySelector('#photo-card').scrollIntoView({ block: 'start' }));
-    await L.waitForTimeout(300);
-    await shot(L, '11-registered-and-counted');
+    await show(L, '#photo-card');
+    await shot(L, '14-registered-and-counted');
 
-    // comments and a poll
-    await act(helper, [
-        { email: students[3], comment: { text: 'לא הבנתי למה זמן הריצה בריבוע', visibility: 'private', anonymous: true } },
-        { email: students[8], comment: { text: 'אפשר עוד דוגמה עם מערך הפוך?', visibility: 'public', anonymous: false } },
-        { email: students[15], comment: { text: 'המצגת תעלה למודל?', visibility: 'public', anonymous: true } }
-    ]);
+    // comments and a question for the class
+    for (const [page, text, shy] of [[S, 'לא הבנתי למה זמן הריצה בריבוע', true], [S2, 'אפשר עוד דוגמה עם מערך הפוך?', false]])
+    {
+        await page.click('#tabs button[data-tab="lecture"]');
+        await page.waitForFunction(() => !document.querySelector('#lecture-body').hidden);
+        await page.fill('#comment-text', text);
+        if (shy)
+        {
+            await page.check('#comment-anon');
+        }
+        await page.click('#comment-send');
+    }
+    await L.waitForFunction(() => document.querySelector('#comment-feed').textContent.includes('מערך הפוך'));
     await L.click('#quiz-presets button');
     await L.waitForSelector('#quiz-stage:not([hidden]) .qz-bars');
     await S.waitForSelector('#quiz-play .qz-btn');
     await S.waitForTimeout(300);
-    await shot(S, '13-student-poll');
-    await act(helper, students.slice(0, 34).map((email, i) => ({ email: email, answer: i < 19 ? 0 : (i < 29 ? 1 : 2) })));
-    await L.waitForTimeout(700);
-    await shot(L, '12-poll-on-board');
+    await shot(S, '15-student-question');
+    await S.locator('#quiz-play .qz-btn').first().click();
+    await L.waitForTimeout(7000);                       // the sample students answer
+    await shot(L, '16-question-on-board');
     await L.click('#quiz-stage .qz-skip');
     await L.waitForTimeout(300);
     await L.click('#quiz-stage .qz-go');
     await L.waitForTimeout(300);
-    await S.click('#quiz-play .qz-close');
-    await L.evaluate(() => document.querySelector('#comment-feed').closest('.card').scrollIntoView({ block: 'start' }));
-    await L.waitForTimeout(300);
-    await shot(L, '14-comments-and-polls');
+    for (const page of [S, S2])                         // the finished question is still on the phones
+    {
+        if (await page.isVisible('#quiz-play .qz-close'))
+        {
+            await page.click('#quiz-play .qz-close');
+        }
+    }
+    await show(L, '#quiz-card');
+    await shot(L, '17-question-and-comments');
 
     // the recorded lesson
-    await L.click('#tr-sample');
+    await press(L, 'tr-sample');
     await L.waitForSelector('#talk-box:not([hidden])');
     await L.click('#make-summary');
     await L.waitForFunction(() => document.querySelector('#summary-box').textContent.includes('מיון בועות'));
     await L.click('#make-coach');
     await L.waitForSelector('#coach-card:not([hidden])');
-    await L.waitForTimeout(600);
-    await shot(L.locator('#rec-card'), '15-recorded-lesson');
+    await L.setViewportSize({ width: 1280, height: 1500 });     // the whole card in one picture
+    await show(L, '#rec-card');
+    await shot(L, '18-recorded-lesson');
+    await L.setViewportSize(DESKTOP);
 
     // homework: the lecturer gives it, a student checks and submits, the lecturer sees
-    await L.evaluate(() => window.scrollTo(0, 0));
+    await top(L);
     await L.click('[data-tab="assignments"]');
     await L.setInputFiles('#a-pdf', SHEET_PDF);
     await L.waitForSelector('#a-drop.ready');
@@ -411,48 +401,85 @@ async function main()
     const due = new Date(Date.now() + 3 * 24 * 3600 * 1000);
     await L.fill('#a-due', due.getFullYear() + '-' + String(due.getMonth() + 1).padStart(2, '0') + '-' + String(due.getDate()).padStart(2, '0'));
     await L.setViewportSize({ width: 1280, height: 640 });
-    await shot(L, '16-new-assignment');
+    await shot(L, '19-new-assignment');
     await L.setViewportSize(DESKTOP);
     await L.click('#a-create');
     await L.waitForSelector('#a-list .a-item');
-    await S.click('[data-tab="assignments"]');
-    await S.waitForSelector('.hw-card');
-    await S.fill('.hw-card input[type=url]', 'https://github.com/student/ex3');
+    for (const [page, repo] of [[S, 'https://github.com/student-a/ex3'], [S2, 'https://github.com/student-b/ex3']])
+    {
+        await page.click('[data-tab="assignments"]');
+        await page.waitForSelector('.hw-card');
+        await page.fill('.hw-card input[type=url]', repo);
+    }
     await S.click('.hw-card .hw-actions button.secondary');
     await S.waitForSelector('.check-box');
-    await S.evaluate(() => document.querySelector('.check-box').scrollIntoView({ block: 'start' }));
-    await S.waitForTimeout(300);
+    await show(S, '.check-box');
     await S.setViewportSize({ width: 390, height: 1150 });
-    await shot(S, '17-student-check');
+    await shot(S, '20-student-check');
     await S.setViewportSize(PHONE);
     await S.click('.hw-card .hw-actions button:not(.secondary)');
     await S.waitForSelector('.my-sub');
-    await act(helper, students.slice(0, 9).map((email, i) => ({ email: email, submit: 'https://github.com/student' + (i + 1) + '/ex3' })));
+    await S2.click('.hw-card .hw-actions button:not(.secondary)');
+    await S2.waitForSelector('.my-sub');
     await L.click('#a-list .a-item .a-actions button:last-child');
     await L.waitForSelector('#a-subs .sub');
-    await L.evaluate(() => document.querySelector('#a-subs-card').scrollIntoView({ block: 'start' }));
-    await L.waitForTimeout(300);
-    await shot(L, '18-submissions');
+    await show(L, '#a-subs-card');
+    await shot(L, '21-submissions');
 
-    // the end of the lesson and the sheet
-    await L.evaluate(() => window.scrollTo(0, 0));
+    // the end of the lesson, the earlier lessons, the sheet
+    await top(L);
     await L.click('[data-tab="live"]');
     await L.click('#end-session');
     await L.waitForSelector('#photo-kept:not([hidden])');
+    await L.waitForTimeout(3500);                       // the "lesson ended" note fades
+    await L.setViewportSize({ width: 1280, height: 620 });
+    await shot(L, '22-lesson-ended');
+    await L.setViewportSize(DESKTOP);
+    await show(L, '#photo-card');
+    await shot(L, '23-photo-after-the-lesson');
+    await top(L);
+    await L.click('#close-view');
+    await L.setViewportSize({ width: 1280, height: 620 });
+    await L.waitForTimeout(600);
+    await shot(L, '24-earlier-lessons');
+    await L.setViewportSize(DESKTOP);
     await L.click('[data-tab="sheet"]');
     await L.waitForSelector('#sheet-table tfoot tr');
     // the picture shows the first 8 students only (the manual says so); the check rows are under them
     await L.addStyleTag({ content: '#sheet-table tbody tr:nth-child(n+9) { display: none; }' });
-    await L.setViewportSize({ width: 1280, height: 760 });
-    await shot(L, '19-attendance-sheet');
+    await L.setViewportSize({ width: 1280, height: 800 });
+    await L.waitForTimeout(600);
+    await shot(L, '25-attendance-sheet');
+    await L.setViewportSize(DESKTOP);
+
+    // a lesson that was left open: the question the page asks
+    await L.click('[data-tab="live"]');
+    await L.fill('#session-title', 'שיעור 3 · מיון מהיר');
+    await L.click('#start-session');
+    await L.waitForSelector('#live:not([hidden])');
+    await L.evaluate(() =>
+    {
+        const data = JSON.parse(localStorage.getItem('smartclass-demo-v1'));
+        const open = Object.values(data.sessions).find((x) => x.endedAt === null);
+        open.startedAt = Date.now() - 4 * 3600 * 1000;
+        localStorage.setItem('smartclass-demo-v1', JSON.stringify(data));
+    });
+    await L.reload();
+    await L.addStyleTag({ content: NO_DEMO });
+    await L.waitForSelector('#still-open:not([hidden])');
+    await L.setViewportSize({ width: 1280, height: 560 });
+    await shot(L, '26-same-lesson-question');
 
     await browser.close();
     site.close();
     console.log('pictures written to docs/manual: ' + fs.readdirSync(OUT).filter((f) => f.endsWith('.png')).length);
+    // smaller files for the repository (needs Python with Pillow; without it the pictures stay as they are)
+    const shrink = spawnSync(process.platform === 'win32' ? 'py' : 'python3', [path.join(__dirname, 'shrink_pictures.py')], { encoding: 'utf8' });
+    console.log((shrink.stdout || '').trim() || 'the pictures were not shrunk (Python not found)');
 }
 
 main().catch((e) =>
 {
-    console.error('FAILED: ' + e.message.split('\n')[0]);
+    console.error('FAILED: ' + e.message.split('\n').slice(0, 6).join(' // '));
     process.exit(1);
 });

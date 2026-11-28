@@ -402,7 +402,9 @@ const STRINGS = {
         demoPhoto: 'הדגמה: תמונה לדוגמה',
         demoJoin: 'הדגמה: הרשמה לשיעור הפתוח בלי סריקה',
         demoJoinHint: 'בחלון אחר בדפדפן הזה פתוח שיעור של המרצה. מחשב לא יכול לצלם את המסך של עצמו, לכן בהדגמה אפשר להירשם בלחיצה.',
-        demoHow: 'איך מנסים לבד: כמרצה לוחצים "התחל שיעור" ואז "הדגמה: סטודנטים לדוגמה". כסטודנט לוחצים "שיעור תרגול". כדי לראות מרצה וסטודנט יחד, פותחים שני חלונות בדפדפן הזה.'
+        demoHow: 'איך מנסים לבד: כמרצה לוחצים "התחל שיעור" ואז "הדגמה: סטודנטים לדוגמה". כסטודנט לוחצים "שיעור תרגול". כדי לראות מרצה וסטודנט יחד, פותחים שני חלונות בדפדפן הזה.',
+        lanSampleHint: 'לניסיון עם הכיתה לדוגמה מקלידים: dana@demo (ובטלפון שני: yossi@demo).',
+        photoLegend: 'ריבוע ירוק: סטודנט סימן את עצמו. צהוב: עוד לא סומן. לחיצה על ריבוע מראה מי סימן אותו; אחרי הגדלה (+) מופיעים השמות.'
     },
     en: {
         appName: 'SmartClass',
@@ -800,7 +802,9 @@ const STRINGS = {
         demoPhoto: 'Demo: a sample photo',
         demoJoin: 'Demo: register for the open lesson with no scan',
         demoJoinHint: 'A lesson of the lecturer is open in another window of this browser. A computer cannot film its own screen, so in the demo one press registers you.',
-        demoHow: 'Trying it alone: as the lecturer press "Start lesson" and then "Demo: sample students". As a student press "Practice lesson". To see both together, open two windows of this browser.'
+        demoHow: 'Trying it alone: as the lecturer press "Start lesson" and then "Demo: sample students". As a student press "Practice lesson". To see both together, open two windows of this browser.',
+        lanSampleHint: 'To try with the sample class type: dana@demo (and on a second phone: yossi@demo).',
+        photoLegend: 'A green box: a student marked himself. Yellow: not marked yet. A click on a box shows who marked it; after zooming in (+) the names appear.'
     }
 };
 
