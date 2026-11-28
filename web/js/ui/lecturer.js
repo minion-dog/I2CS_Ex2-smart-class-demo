@@ -161,7 +161,7 @@ function scheduleRow(s)
         el('input', { type: 'time', class: 'ss', value: s.start }),
         el('input', { type: 'time', class: 'se', value: s.end }),
         el('input', { type: 'text', class: 'st grow', value: s.title, placeholder: t('sessionTitle') }),
-        el('button', { type: 'button', class: 'secondary small', text: '🗑', onclick: () => row.remove() })
+        el('button', { type: 'button', class: 'secondary small', text: t('remove'), onclick: () => row.remove() })
     ]);
     return row;
 }
