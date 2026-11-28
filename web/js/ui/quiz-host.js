@@ -477,7 +477,7 @@ function questionBlock(q)
         el('textarea', { rows: '2', class: 'qz-q', maxlength: '200', placeholder: t('quizQuestion') }, []),
         opts, more, none,
         el('div', { class: 'row' }, [el('span', { class: 'hint grow', text: t('quizTime') }), seconds,
-            el('button', { type: 'button', class: 'secondary small', text: '🗑', onclick: () => block.remove() })]));
+            el('button', { type: 'button', class: 'secondary small', text: t('remove'), onclick: () => block.remove() })]));
     block.querySelector('.qz-q').value = q ? q.q : '';
     return block;
 }
