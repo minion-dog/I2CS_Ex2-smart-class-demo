@@ -27,6 +27,7 @@ export const FACES = Object.freeze({
     MIN_SIDE: 0.008,          // smaller than this (of the photo) is noise
     DEFAULT_SIDE: 0.06,       // size of a box added by hand when there are no others
     HIT_SLACK: 0.6,           // a tap this far outside a small box (in box sizes) still hits it
+    MISMATCH_SLACK: 0.03,     // a count that is off by up to 3% is not a mismatch (0 in a class under 17)
     NOT_FOUND: -2,            // "I am not in the photo"
     PHOTO_MAX_SIDE: 1600,     // the stored photo is scaled down to this (Firestore doc < 1 MB)
     PHOTO_QUALITY: 0.72,
@@ -378,15 +379,29 @@ export function parseCheck(text)
 }
 
 /**
- * Compares the photo with the scans.
- * @param {number} people - faces in the photo (after the lecturer's fixes)
+ * Compares the people counted in the photo with the students who registered (scanned).
+ * This is the lecturer's check (lectures of 28 Oct and 11 Nov 2026): "38 registered and
+ * only 32 are seen in the photo" is a MISMATCH; one more or one less in a big class is
+ * not ("say the count is wrong by three percent, that is not so terrible", 8 Nov).
+ * @param {number} people - people counted in the photo (after the lecturer's fixes)
  * @param {number} scannedInClass - in-class scans for this lecture
- * @returns {{suspicious:boolean, extra:number}} extra = scans beyond the faces seen
+ * @returns {{state:string, diff:number, suspicious:boolean, extra:number}} state: 'match' |
+ *          'moreScans' (registered but not seen: suspicious) | 'morePeople' (seen but did not scan yet);
+ *          diff = how many; extra = scans beyond the people seen (0 when none)
  */
 export function compareWithScans(people, scannedInClass)
 {
+    const slack = Math.round(Math.max(people, scannedInClass) * FACES.MISMATCH_SLACK);
     const extra = scannedInClass - people;
-    return { suspicious: extra > 0, extra: Math.max(0, extra) };
+    if (extra > slack)
+    {
+        return { state: 'moreScans', diff: extra, suspicious: true, extra: extra };
+    }
+    if (-extra > slack)
+    {
+        return { state: 'morePeople', diff: -extra, suspicious: false, extra: 0 };
+    }
+    return { state: 'match', diff: Math.abs(extra), suspicious: false, extra: Math.max(0, extra) };
 }
 
 /**

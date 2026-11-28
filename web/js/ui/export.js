@@ -8,7 +8,9 @@
 
 import { download } from './dom.js';
 import { buildArchive } from '../core/archive.js';
-import { buildAttendanceSheet } from '../core/sheet.js';
+import { buildAttendanceSheet, commentsSheet } from '../core/sheet.js';
+import { t } from './i18n.js';
+import { when } from './dom.js';
 import { makeZip, writeXlsx } from '../core/xlsx.js';
 
 /** Waits this long for a live list before giving up on it. */
@@ -56,6 +58,25 @@ export async function exportEverything(store, sessions, roster)
     const sheet = buildAttendanceSheet(roster, sessions, attendance);
     files.push({ path: 'SmartClass-' + date + '/attendance.xlsx', data: writeXlsx('נוכחות', [sheet.header].concat(sheet.rows)) });
     download(makeZip(files), 'SmartClass-' + date + '.zip', 'application/zip');
+}
+
+/**
+ * Downloads one lesson's comments as an Excel file (lecturer).
+ * @param {object} store - data layer (lecturer)
+ * @param {{id:string, startedAt:number}} session - the lesson
+ * @returns {Promise<number>} how many comments were written
+ */
+export async function exportComments(store, session)
+{
+    const comments = (await once((cb) => store.watchComments(session.id, cb))) || [];
+    const words = { time: t('colTime'), from: t('colFrom'), visibility: t('colWhoSees'), text: t('colComment'),
+        anonymous: t('anonymous'), lecturer: t('lecturerName') };
+    const sheet = commentsSheet(comments.map((c) => ({ ...c, visibility: t(c.visibility === 'private' ? 'private' : 'public') })), words, when);
+    // a plain-letters file name with the lesson's date: names in Hebrew are not kept by every browser
+    const name = 'comments-' + new Date(session.startedAt || Date.now()).toISOString().slice(0, 10) + '.xlsx';
+    download(writeXlsx(t('comments'), [sheet.header].concat(sheet.rows)), name,
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    return sheet.rows.length;
 }
 
 /**

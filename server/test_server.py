@@ -174,6 +174,26 @@ class RulesTest(unittest.TestCase):
         react(self.dana, pub, [])                                          # take my reaction back
         self.assertNotIn(f"{pub}_{self.dana['uid']}", self.s["sub"][self.sid]["reactions"])
 
+    def test_tc_srv_21_transcript_file_and_lecturer_report(self):
+        """TC-SRV-21: a transcript file replaces the old one; the lesson report is the lecturer's only."""
+        add = lambda i, text: srv.apply_action(self.s, LECTURER, {"type": "addTranscript", "sid": self.sid, "index": i, "text": text})
+        add(1, "live piece")
+        srv.apply_action(self.s, LECTURER, {"type": "clearTranscript", "sid": self.sid})
+        add(0, "[0:00] Speaker 1: from the file")
+        self.assertEqual([p["text"] for p in self.s["sub"][self.sid]["transcript"].values()], ["[0:00] Speaker 1: from the file"])
+        coach = {"stats": {"minutes": 90, "wpm": 120}, "report": {"improve": ["repeat the definition"]}, "at": 1}
+        srv.apply_action(self.s, LECTURER, {"type": "saveCoach", "sid": self.sid, "coach": coach})
+        self.assertEqual(srv.view_for(self.s, LECTURER)["sub"][self.sid]["coach"], coach)
+        student = srv.view_for(self.s, self.dana)["sub"][self.sid]
+        self.assertNotIn("coach", student)                                # feedback for the lecturer: never sent to students
+        self.assertEqual(len(student["transcript"]), 1)                   # the transcript itself is for everyone
+        for a in ({"type": "clearTranscript", "sid": self.sid},
+                  {"type": "saveCoach", "sid": self.sid, "coach": coach}):
+            with self.assertRaises(srv.Denied):
+                srv.apply_action(self.s, self.dana, a)
+        with self.assertRaises(srv.Denied):                               # a report is small: a huge one is refused
+            srv.apply_action(self.s, LECTURER, {"type": "saveCoach", "sid": self.sid, "coach": {"x": "y" * 30000}})
+
     def test_tc_srv_16_quiz(self):
         """TC-SRV-16: quiz key hidden from students; answers only while the question is open, once, in time."""
         qid = srv.apply_action(self.s, LECTURER, {"type": "createQuiz", "sid": self.sid, "quiz": {"title": "Q", "questions": [

@@ -250,6 +250,12 @@ service cloud.firestore {
         allow read: if isLecturer() || isStudent();
         allow write: if isLecturer();
       }
+
+      // The lecturer's own report on a recorded lesson (pace, filler words, tips).
+      // It is feedback for the lecturer, so students can never read it.
+      match /private/{doc} {
+        allow read, write: if isLecturer();
+      }
     }
 
     // ---------------------------------------------------------- assignments

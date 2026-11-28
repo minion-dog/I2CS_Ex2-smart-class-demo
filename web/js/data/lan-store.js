@@ -220,6 +220,18 @@ export class LanStore extends FakeStore
         await this.act({ type: 'addTranscript', sid: sid, index: index, text: text });
     }
 
+    /** @override */
+    async clearTranscript(sid)
+    {
+        await this.act({ type: 'clearTranscript', sid: sid });
+    }
+
+    /** @override */
+    async saveCoach(sid, coach)
+    {
+        await this.act({ type: 'saveCoach', sid: sid, coach: coach });
+    }
+
     /**
      * Creates the assignment, then sends the PDF in pieces (a request is limited in size);
      * the PDF is kept beside the database, not in the state that is polled every second.

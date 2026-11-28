@@ -12,7 +12,7 @@ import { el, fill, toast } from './dom.js';
 import { t, lang } from './i18n.js';
 import {
     QUIZ, validateQuiz, answerCounts, scoreboard, publishBoard, secondsLeft, timerLabel, parseAiQuiz, toMs,
-    isScored, isQuickPoll, timeKind
+    isScored, isQuickPoll, timeKind, PRESETS, presetPoll
 } from '../core/quiz.js';
 import { quizPrompt } from '../ai/prompts.js';
 import { aiReady, chat } from '../ai/ai.js';
@@ -30,7 +30,8 @@ const HOST = Object.freeze({
  * @param {function():object|null} getSession - the current session {id, title}
  * @param {function():string} getMaterial - transcript / summary text of the lecture
  * @param {function():number} getPlayers - students in class (a timed question ends when all answered)
- * @param {{blocks:Element, title:Element, add:Element, save:Element, now:Element, ai:Element, topic:Element, list:Element, stage:Element}} ui - elements
+ * @param {{blocks:Element, title:Element, add:Element, save:Element, now:Element, ai:Element, topic:Element, list:Element,
+ *          stage:Element, presets?:Element}} ui - elements
  * @returns {function(string):function():void} watch(sid) -> stop
  */
 export function setupQuizHost(store, getSession, getMaterial, getPlayers, ui)
@@ -73,6 +74,24 @@ export function setupQuizHost(store, getSession, getMaterial, getPlayers, ui)
                 () => quizzes.find((x) => x.id === saved.id), getPlayers);
         }
     };
+    // One-tap polls: a question the lecturer asks in every lesson, on the phones at once.
+    if (ui.presets)
+    {
+        fill(ui.presets, ...PRESETS.map((p) => el('button', {
+            class: 'secondary small', text: t('preset_' + p.id + '_q'), onclick: async () =>
+            {
+                const s = getSession();
+                if (s === null || !sidNow)
+                {
+                    return;
+                }
+                const options = Array.from({ length: p.options }, (x, i) => t('preset_' + p.id + '_' + (i + 1)));
+                const v = validateQuiz(presetPoll(t('preset_' + p.id + '_q'), options));
+                const id = await store.createQuiz(s.id, v.quiz);
+                runStage(store, sidNow, Object.assign({ id: id }, v.quiz), ui.stage, () => quizzes.find((x) => x.id === id), getPlayers);
+            }
+        })));
+    }
     ui.ai.onclick = async () =>
     {
         const s = getSession();

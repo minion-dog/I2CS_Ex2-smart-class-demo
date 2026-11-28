@@ -55,6 +55,7 @@ MAX_COMMENT = 2000
 REACTION_KEYS = ("like", "love", "haha", "wow", "think")   # emoji reactions on comments (same as web/js/core/reactions.js)
 MAX_FILES = 20
 MAX_BODY = 2 * 1024 * 1024      # 2 MB per request (text files; the class photo is about 0.5 MB)
+MAX_COACH_CHARS = 20000         # the lecturer's lesson report is small on purpose
 ROTATE_MS = 5000                # a new QR code every 5 s (the same as CODE.ROTATE_MS in payload.js)
 CODE_TTL_MS = 2 * ROTATE_MS + 2000   # the current code and the one before it, plus network time
 NOT_FOUND = -2                  # "I am not in the photo" (FACES.NOT_FOUND in faces.js)
@@ -230,7 +231,7 @@ def apply_action(state: dict[str, Any], user: dict[str, Any], a: dict[str, Any])
     if kind == "updateSession":
         require(lecturer, "lecturer only")
         s = state["sessions"][a["sid"]]
-        for k in ("endedAt", "summary", "headcount", "title"):
+        for k in ("endedAt", "summary", "headcount", "title", "commentsLive"):
             if k in a["fields"]:
                 s[k] = a["fields"][k]
         return None
@@ -411,6 +412,20 @@ def apply_action(state: dict[str, Any], user: dict[str, Any], a: dict[str, Any])
         require(lecturer, "lecturer only")
         idx = int(a["index"])
         state["sub"][a["sid"]]["transcript"][str(idx)] = {"index": idx, "text": str(a["text"])}
+        return None
+    if kind == "clearTranscript":
+        # a transcript file (Zoom's .vtt) replaces what was there
+        require(lecturer, "lecturer only")
+        state["sub"][a["sid"]]["transcript"] = {}
+        return None
+
+    # ----- the lecturer's own report on a recorded lesson (numbers + tips). It is feedback
+    #       for the lecturer: kept in the lesson's data, never in a student's view.
+    if kind == "saveCoach":
+        require(lecturer, "lecturer only")
+        coach = a.get("coach")
+        require(isinstance(coach, dict) and len(json.dumps(coach)) <= MAX_COACH_CHARS, "bad report")
+        state["sub"][a["sid"]]["coach"] = coach
         return None
 
     # ----- assignments (decision 28 Nov 2026: the lecturer uploads a PDF and sets the deadline;

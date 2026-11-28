@@ -15,6 +15,7 @@ import { reactionId, cleanEmojis } from '../core/reactions.js';
 import { HW, splitParts, nextCounter, randomId } from '../core/assignments.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
+const BATCH_SIZE = 400;      // writes per batch (Firestore allows 500)
 
 /**
  * The role this device chose for an account that is both lecturer and on the class list.
@@ -796,6 +797,59 @@ export class FirebaseStore
     watchTranscript(sid, cb)
     {
         return this.live((f) => f.query(f.collection(this.db, 'sessions', sid, 'transcript'), f.orderBy('index')), cb);
+    }
+
+    /**
+     * Removes the lesson's transcript (lecturer): a transcript file replaces what was there.
+     * @param {string} sid - session
+     */
+    async clearTranscript(sid)
+    {
+        await this.ready;
+        const f = this.fs;
+        const snap = await f.getDocs(f.collection(this.db, 'sessions', sid, 'transcript'));
+        let batch = f.writeBatch(this.db);
+        let n = 0;
+        for (const d of snap.docs)
+        {
+            batch.delete(d.ref);
+            n++;
+            if (n % BATCH_SIZE === 0)
+            {
+                await batch.commit();
+                batch = f.writeBatch(this.db);
+            }
+        }
+        if (n % BATCH_SIZE !== 0)
+        {
+            await batch.commit();
+        }
+    }
+
+    // ------------------------------------- the lecturer's own lesson report
+    /**
+     * Stores the lecturer's report on a recorded lesson, in sessions/{s}/private/coach:
+     * the rules let only the lecturer read it (it is feedback for the lecturer).
+     * @param {string} sid - session
+     * @param {{stats:object, report:?object, at:number}} coach - the report
+     */
+    async saveCoach(sid, coach)
+    {
+        await this.ready;
+        const f = this.fs;
+        await f.setDoc(f.doc(this.db, 'sessions', sid, 'private', 'coach'), JSON.parse(JSON.stringify(coach)));
+    }
+
+    /**
+     * Reads the lecturer's report of a lesson (lecturer).
+     * @param {string} sid - session
+     * @returns {Promise<?{stats:object, report:?object, at:number}>} the report, or null
+     */
+    async loadCoach(sid)
+    {
+        await this.ready;
+        const d = await this.fs.getDoc(this.fs.doc(this.db, 'sessions', sid, 'private', 'coach'));
+        return d.exists() ? d.data() : null;
     }
 
     // ----------------------------------------------------- assignments

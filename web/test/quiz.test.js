@@ -1,7 +1,8 @@
 // Tests of the live quiz logic (web/js/core/quiz.js) and the AI quiz prompt.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { QUIZ, points, validateQuiz, splitKey, answerCounts, scoreboard, publishBoard, secondsLeft, parseAiQuiz, toMs, isScored, isQuickPoll, timeKind, timerLabel } from '../js/core/quiz.js';
+import { QUIZ, PRESETS, presetPoll, points, validateQuiz, splitKey, answerCounts, scoreboard, publishBoard, secondsLeft, parseAiQuiz, toMs, isScored, isQuickPoll, timeKind, timerLabel } from '../js/core/quiz.js';
+import { keysOf } from '../js/ui/i18n.js';
 import { quizPrompt } from '../js/ai/prompts.js';
 
 test('TC-QZ-1: points: correct = 500..1000, faster = more; no time limit = 1000; wrong or too late = 0', () =>
@@ -28,10 +29,10 @@ test('TC-QZ-2: one feature: a correct answer is optional (none = poll), time is 
     assert.equal(ok.quiz.questions.length, 3);
     assert.deepEqual(ok.quiz.questions[0], { q: 'What is 2+2?', options: ['3', '4', '5'], correct: 1, seconds: 30 });
     assert.deepEqual(ok.quiz.questions[1], { q: 'Which topic again?', options: ['A', 'B', 'C', 'D', 'E', 'F'], correct: QUIZ.NO_ANSWER, seconds: 300 });
-    assert.equal(ok.quiz.questions[2].seconds, 0, 'a strange time falls back to no limit');
+    assert.equal(ok.quiz.questions[2].seconds, QUIZ.DEFAULT_SECONDS, 'a strange time falls back to the default (two minutes)');
     const poll = validateQuiz({ title: '', questions: [{ q: 'Pizza or falafel?', options: ['pizza', 'falafel'] }] });
     assert.equal(poll.quiz.title, 'Pizza or falafel?', 'a quick poll is named after its question');
-    assert.deepEqual([poll.quiz.questions[0].correct, poll.quiz.questions[0].seconds], [-1, 0]);
+    assert.deepEqual([poll.quiz.questions[0].correct, poll.quiz.questions[0].seconds], [-1, 120], 'a poll closes by itself after two minutes');
     assert.match(validateQuiz({ questions: [{ q: 'x', options: ['a'] }] }).error, /2-6/);
     assert.match(validateQuiz({ questions: [{ q: 'x', options: ['1', '2', '3', '4', '5', '6', '7'] }] }).error, /2-6/);
     assert.match(validateQuiz({ questions: [{ q: '', options: ['a', 'b'], correct: 0 }] }).error, /no question/);
@@ -54,6 +55,32 @@ test('TC-QZ-6: poll or quiz: scoring, quick poll without a lobby, time kinds and
     assert.equal(timerLabel(45), '45');
     const board = scoreboard([{ uid: 'a', name: 'A', index: 0, option: 1, at: 50 }], [-1], [0], [0], 0);
     assert.equal(board[0].score, 0, 'a poll question gives no points');
+});
+
+test('TC-QZ-7: one-tap polls: one question, no correct answer, close by themselves after two minutes, texts in both languages', () =>
+{
+    const v = validateQuiz(presetPoll('Did you understand?', ['Yes', 'More or less', 'No']));
+    assert.equal(v.ok, true);
+    assert.equal(v.quiz.questions.length, 1);
+    assert.equal(v.quiz.questions[0].correct, QUIZ.NO_ANSWER);
+    assert.equal(v.quiz.questions[0].seconds, 120);
+    assert.equal(isQuickPoll(v.quiz, [QUIZ.NO_ANSWER]), true, 'opens straight on the phones');
+    assert.deepEqual(timeKind(v.quiz.questions[0].seconds), { kind: 'deadline', minutes: 2 });
+    assert.equal(QUIZ.DEFAULT_SECONDS, 120, 'a question written by hand also closes after two minutes unless changed');
+    assert.equal(validateQuiz({ title: 'p', questions: [{ q: 'q?', options: ['a', 'b'] }] }).quiz.questions[0].seconds, 120);
+    assert.equal(validateQuiz({ title: 'p', questions: [{ q: 'q?', options: ['a', 'b'], seconds: 0 }] }).quiz.questions[0].seconds, 0, 'no limit is still a choice');
+    for (const code of ['he', 'en'])
+    {
+        const keys = keysOf(code);
+        for (const p of PRESETS)
+        {
+            assert.ok(keys.includes('preset_' + p.id + '_q'), code + ' ' + p.id);
+            for (let i = 1; i <= p.options; i++)
+            {
+                assert.ok(keys.includes('preset_' + p.id + '_' + i), code + ' ' + p.id + ' ' + i);
+            }
+        }
+    }
 });
 
 test('TC-QZ-3: the answer key is kept apart from what students can read', () =>

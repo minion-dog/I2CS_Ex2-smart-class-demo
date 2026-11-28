@@ -1,8 +1,9 @@
 // =====================================================================
 //  lecturer.js - the lecturer's website
 // =====================================================================
-// Tabs: live lecture (QR, attendance, comments, polls & quizzes, transcript, class
-// count), attendance sheet, class list, assignments, settings.
+// Tabs: live lecture (QR, attendance, comments, polls & quizzes, recorded lesson:
+// transcript + summary + the lecturer's report, class photo), attendance sheet,
+// class list, assignments, settings.
 // The page only talks to the data layer (store) - never to Firebase
 // directly - so the same page runs on real Firebase and in demo mode.
 
@@ -22,8 +23,9 @@ import { summaryPrompt } from '../ai/prompts.js';
 import { findFaces, checkRequest } from '../ai/facefind.js';
 import { FaceView } from './faceview.js';
 import { setupQuizHost } from './quiz-host.js';
+import { setupLessonReport } from './lesson-report.js';
 import { cleanSlots, dueSlot } from '../core/schedule.js';
-import { exportEverything } from './export.js';
+import { exportEverything, exportComments } from './export.js';
 import { FACES, claimsOf, photoStats, compareWithScans, storedSize } from '../core/faces.js';
 import { HW, dueMs, dueFromInputs, dueInputs, lateBy, span, timeLeft, titleFromFile, bytesToBase64, notSubmitted } from '../core/assignments.js';
 import { openPdf } from './pdf-open.js';
@@ -60,7 +62,14 @@ const watchQuizzes = setupQuizHost(store, () => current,
     () => $('transcript-box').textContent || (current && current.summary) || '',
     () => attendanceNow.filter((r) => r.status === STATUS.PRESENT || r.status === STATUS.MANUAL).length,
     { blocks: $('quiz-blocks'), title: $('quiz-name'), add: $('quiz-add'), save: $('quiz-save'), now: $('quiz-now'), ai: $('quiz-ai'),
-        topic: $('quiz-topic'), list: $('quiz-list'), stage: $('quiz-stage') });
+        topic: $('quiz-topic'), list: $('quiz-list'), stage: $('quiz-stage'), presets: $('quiz-presets') });
+// The recorded lesson: transcript file, the numbers, and the lecturer's own report (ui/lesson-report.js).
+const lessonReport = setupLessonReport(store, () => current, () => sessions, {
+    upload: $('tr-upload'), sample: $('tr-sample'), status: $('rec-status'), make: $('make-coach'),
+    talk: $('talk-box'), minutes: $('talk-minutes'), wpm: $('talk-wpm'), fillers: $('talk-fillers'), repeats: $('talk-repeats'),
+    tips: $('talk-tips'), card: $('coach-card'), box: $('coach-box'), trendBox: $('coach-trend-box'), trend: $('coach-trend')
+});
+$('tr-sample').hidden = store.kind !== 'demo';      // the made-up sample lesson is for trying the demo
 const qr = new NoisyQrDisplay($('qr'), globalThis.qrcode);
 if (store.kind === 'lan')
 {
@@ -267,7 +276,9 @@ function openLive(s)
     stopWatchers.push(bindComments(store, user, s.id, {
         feed: $('comment-feed'), input: $('comment-text'), send: $('comment-send')
     }));
+    $('comments-live').checked = s.commentsLive !== false;
     stopWatchers.push(store.watchTranscript(s.id, renderTranscript));
+    lessonReport.load(s.id);
     showSummary(s.summary);
     stopWatchers.push(store.watchPhoto(s.id, showPhoto));
     stopWatchers.push(watchQuizzes(s.id));
@@ -289,6 +300,7 @@ function closeLive()
     }
     stopWatchers = [];
     current = null;
+    lessonReport.reset();
     $('live').hidden = true;
     $('no-session').hidden = false;
     $('hero-actions').hidden = true;
@@ -416,6 +428,38 @@ $('manual-add').onclick = async () =>
     $('manual-search').value = '';
 };
 
+// -------------------------------------------------------- comments
+// The lecturer decides whether students may write during the lesson, or only after it
+// (lecture of 11 Nov 2026: "maybe he does not want you to play with the phone").
+$('comments-live').onchange = async () =>
+{
+    if (current === null)
+    {
+        return;
+    }
+    const live = $('comments-live').checked;
+    try
+    {
+        await store.updateSession(current.id, { commentsLive: live });
+        current.commentsLive = live;
+        toast(t(live ? 'commentsLiveOn' : 'commentsLiveOff'));
+    }
+    catch (e)
+    {
+        $('comments-live').checked = !live;
+        toast(t('error') + ': ' + e.message, 'error');
+    }
+};
+
+$('comments-xlsx').onclick = async () =>
+{
+    if (current !== null)
+    {
+        const n = await exportComments(store, current);
+        toast(t('commentsSaved').replace('{n}', n));
+    }
+};
+
 // -------------------------------------------------------- transcript
 $('rec-start').onclick = async () =>
 {
@@ -503,7 +547,8 @@ $('make-summary').onclick = async () =>
  */
 function renderTranscript(pieces)
 {
-    $('transcript-box').textContent = pieces.map((p) => p.text).join('\n\n');
+    $('transcript-box').textContent = pieces.map((p) => p.text).join('\n');
+    lessonReport.show($('transcript-box').textContent);
 }
 
 /**
@@ -654,8 +699,12 @@ function updatePhotoStats()
         labels.set(id, displayName(email));
     }
     watchView.setLabels(labels);
+    // The lecturer's check: registered (scanned) against people counted in the photo.
     const scans = attendanceNow.filter((r) => r.status === STATUS.PRESENT).length;
-    $('head-warning').hidden = !compareWithScans(st.faces, scans).suspicious;
+    const cmp = compareWithScans(st.faces, scans);
+    const line = { match: 'headMatch', moreScans: 'headMoreScans', morePeople: 'headMorePeople' }[cmp.state];
+    $('head-compare').textContent = t(line).replace('{a}', scans).replace('{b}', st.faces).replace('{d}', cmp.diff);
+    $('head-compare').className = 'head-compare ' + (cmp.suspicious ? 'banner error' : (cmp.state === 'match' ? 'ok-text' : 'hint'));
     const missing = attendanceNow.filter((r) => r.photoV === photo.v && r.face === FACES.NOT_FOUND);
     fill($('not-found-list'), ...missing.map((r) => el('li', {}, [el('span', { class: 'grow', text: '⚠ ' + displayName(r.email) })])));
 }
