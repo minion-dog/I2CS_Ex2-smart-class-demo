@@ -1,72 +1,95 @@
-# Main software components
+# Main components: SmartClass
+
+One website with two pages (lecturer, student). The pages hold no rules: they call the **logic**
+(pure functions, tested with no browser) and the **data layer** (one interface, three stores).
 
 ```mermaid
 flowchart TB
-    subgraph Clients
-        direction LR
-        subgraph WEB["Website (web/) — plain HTML/CSS/JS"]
-            UI["UI pages<br/>login · lecturer · student<br/>(js/ui)"]
-            CORE["Core logic<br/>flicker QR · payload · sheet · XLSX · class list<br/>(js/core)"]
-            AI["AI helpers<br/>Gemini · prompts (summary, review, quiz) · GitHub reader · face finder<br/>(js/ai)"]
-            DATA["Data layer (Strategy)<br/>FirebaseStore · LanStore · FakeStore<br/>(js/data)"]
-        end
-        subgraph APP["Android app (android/) — Java"]
-            AUI["Activities<br/>Scan · Lecture · Live session · Assignments"]
-            ACORE["Core (same algorithms)<br/>FlickerSchedule · ChangeMap · Payload · Xlsx"]
-            AREPO["Repo (Firestore)"]
-        end
+    subgraph SITE["The website (web/) - plain HTML, CSS, JavaScript"]
+        direction TB
+        PAGES["<b>Pages</b> (js/ui)<br/>sign-in · lecturer · student"]
+        LOGIC["<b>Logic</b> (js/core) - no screen, no network<br/>the code · class photo · sheet + Excel · polls<br/>transcript numbers · homework rules · ZIP"]
+        AI["<b>AI door</b> (js/ai)<br/>one place that calls the AI<br/>prompts · GitHub reader · people finder"]
+        DATA["<b>Data layer</b> (js/data) - one interface<br/>FirebaseStore · LanStore · FakeStore"]
+        PAGES --> LOGIC
+        PAGES --> AI
+        PAGES --> DATA
+        AI --> LOGIC
+        DATA --> LOGIC
     end
-    subgraph Backends
-        direction LR
-        FB[("Firebase<br/>Auth + Firestore<br/>+ security rules")]
-        LAN[("Local test server<br/>server/server.py")]
-        LS[("Browser storage<br/>(demo)")]
+    subgraph OURS["Small services we wrote"]
+        WORKER["<b>AI Worker</b> (worker/)<br/>holds the AI key"]
+        LAN["<b>Local server</b> (server/)<br/>plan B: no internet in class"]
     end
-    subgraph External["External services (free)"]
-        GEM["Gemini<br/>speech + LLM"]
-        GH["GitHub API"]
-        CDN["jsDelivr CDN<br/>MediaPipe Face Detector"]
-        WRK["Cloudflare Worker<br/>holds the Gemini key"]
+    subgraph FREE["Free services we use"]
+        FB[("Firebase<br/>sign-in + database + rules")]
+        GEM["Google Gemini<br/>text + speech"]
+        GH["GitHub<br/>public repositories"]
+        MP["MediaPipe model<br/>finds people in a photo"]
     end
-    UI --> CORE
-    UI --> AI
-    UI --> DATA
     DATA --> FB
     DATA --> LAN
-    DATA --> LS
-    AUI --> ACORE
-    AUI --> AREPO --> FB
-    AI --> WRK
-    WRK --> GEM
+    AI --> WORKER
+    WORKER --> GEM
+    WORKER -. "who is asking?" .-> FB
     AI --> GH
-    AI --> CDN
+    AI --> MP
 ```
 
-## Components
+## 1. The components
 
-| Component | Responsibility | Main files | Depends on |
+| Component | What it is responsible for | In | Out | Files |
+|---|---|---|---|---|
+| **Pages** | What the user sees and taps. No rules of their own. | taps, camera frames, files | calls to the logic and the data layer | `web/*.html`, `web/js/ui/` |
+| **The code** | What each square of the code shows in each moment, and how a film of it is read. A photo gives nothing. | text of the code; grey camera frames | squares to draw; the text read | `core/noisyqr.js`, `core/payload.js`, `core/scan-engine.js`, `core/guide.js` |
+| **Class photo** | Boxes on people, registered against counted, who may take which box, what is kept after the lesson (numbers only). | boxes, registrations | counts, mismatch, the student's next step | `core/faces.js` |
+| **Sheet + Excel** | The attendance table, the check rows, the comments table; writing `.xlsx` and `.zip` with no library. | class list, lessons, registrations | rows; file bytes | `core/sheet.js`, `core/xlsx.js`, `core/archive.js`, `core/classlist.js` |
+| **Polls** | A question, 2 to 6 answers, optional correct answer and time, points, bars. | answers with times | counts, scores | `core/quiz.js` |
+| **Transcript numbers** | Reads a transcript file, counts pace and filler words, gives tips from fixed limits, removes names. | file text | cues, numbers, tips, text with "Speaker 1" | `core/transcript.js` |
+| **Homework rules** | Deadline, on time or late, 5 checks a day, reading the AI's check safely. | dates, the AI's answer | time left, late by, the check as a table | `core/assignments.js` |
+| **AI door** | The only place that calls the AI. Finds where the key is, builds the requests. | a prompt, a recording, a photo | the AI's text | `ai/ai.js`, `ai/gemini.js`, `ai/prompts.js` |
+| **GitHub reader** | Reads the files of a public repository: README first, up to 25 files, no build folders. | a repository link | file names and texts | `ai/github.js` |
+| **People finder** | Finds people in the class photo, in the browser; adds the AI's boxes when it is connected. | a photo | boxes | `ai/facefind.js` |
+| **Data layer** | Everything that is saved or read. One interface, so the pages do not know which store is behind it. | calls from the pages | saved data; live updates | `data/store.js` + three stores |
+| **Security rules** | Who may read and write what. They are the "server" on the free plan. | every read and write | allow or refuse | `firestore.rules` |
+| **AI Worker** | Keeps the AI key where no browser sees it. Checks who asks: the lecturer may ask anything; a student only a homework check, 5 a day. | a request with the user's sign-in | the AI's answer, or a refusal | `worker/src/index.js` |
+| **Local server** | The same rules on the lecturer's computer, for a room with no internet. | sign-in, actions | each user's own view of the data | `server/server.py` |
+
+## 2. The interfaces between them
+
+**Pages → data layer** (the same calls on all three stores):
+
+| Group | Calls |
+|---|---|
+| Sign-in | `onAuth`, `signInGoogle`, `signOut` |
+| Class list, timetable | `saveRoster`, `listRoster`, `saveSchedule`, `loadSchedule` |
+| Lesson | `createSession`, `updateSession`, `endSession`, `watchSessions` |
+| Attendance | `publishCode`, `markMe`, `setAttendance`, `watchAttendance`, `loadAttendance` |
+| Class photo | `savePhoto`, `watchPhoto`, `chooseFace`, `watchTakenFaces`, `requestBox`, `resolveBoxRequest`, `freeFace` |
+| Comments | `addComment`, `watchComments`, `react`, `watchReactions` |
+| Polls | `createQuiz`, `setQuizState`, `answerQuiz`, `watchQuizzes`, `watchQuizAnswers`, `loadQuizKey` |
+| Recorded lesson | `addTranscript`, `clearTranscript`, `watchTranscript`, `saveCoach`, `loadCoach` |
+| Homework | `createAssignment`, `updateAssignment`, `assignmentPdf`, `watchAssignments`, `submit`, `watchSubmissions`, `updateSubmission`, `takeCheck`, `watchChecks`, `classDigest`, `saveDigest` |
+
+**Pages → AI door:** `initAi(store)`, `aiReady()`, `chat(messages, {json})`, `transcribe(audio)`, `see(prompt, photo)`.
+
+**Site → AI Worker:** one `POST` with the user's sign-in token and the request. Answers: the AI's answer, `401` (not signed in), `403` (not the lecturer and not a homework check), `429` (too many).
+
+**Site → local server:** `POST /api/signin`, `GET /api/state` (the user's own view), `POST /api/action` (one action, checked by the same rules), `GET /api/pdf`.
+
+## 3. Where the data lives
+
+| Mode | When | Where the data is | Who checks the rules |
 |---|---|---|---|
-| **Flicker QR (core)** | Screen side: which colour each square shows in each phase. Scanner side: the change map, finding the code's box, the black-and-white image a QR reader can read. | `web/js/core/noisyqr.js` · `android/.../core/FlickerSchedule.java`, `ChangeMap.java` | qrcode-generator, jsQR / ZXing |
-| **Payload** | The QR text `SC2/<lecture>/<token>`, random tokens and lecture ids, "current or previous" rule. | `web/js/core/payload.js` · `Payload.java` | — |
-| **Attendance sheet + XLSX** | Rows × lectures table; reading and writing `.xlsx` without a library. | `web/js/core/sheet.js`, `xlsx.js` · `AttendanceSheet.java`, `Xlsx.java` | — |
-| **Class list** | Parses the Moodle CSV/XLSX export. | `web/js/core/classlist.js` · `ClassList.java` | XLSX |
-| **QR display** | Draws the flicker code 30 times a second; rotates the token every 5 s. | `web/js/ui/qr-display.js` · `QrNoiseView.java`, `LiveSessionActivity.java` | Flicker QR, Payload |
-| **Scanner** | Camera → change map → auto-zoom → decode; zoom buttons and pinch; "what the scanner sees". | `web/js/ui/scanner.js` · `QrAnalyzer.java`, `ScanActivity.java` | Flicker QR |
-| **Data layer (Strategy)** | One interface (`signIn…`, `createSession`, `publishCode`, `markMe`, `watch…`, `addComment`, `answerQuiz`, `submit`, …) with three implementations. | `web/js/data/store.js` picks one: `firebase-store.js`, `lan-store.js`, `fake-store.js` · `Repo.java` | Firebase SDK / fetch / localStorage |
-| **Security rules** | Every check that matters on the free plan: a student writes only their own record, once, with a real token; codes and the class list are hidden. | `firestore.rules` | Firestore |
-| **Local test server** | The same rules in Python for testing on real phones over Wi-Fi before Firebase. | `server/server.py` | Python standard library |
-| **AI** | Transcription and chat (Gemini, built-in key read from Firestore by the lecturer only), summary and review prompts, GitHub repository reader, people detection. | `web/js/ai/*.js` · `android/.../ai/*.java` | Gemini, GitHub API, TF.js |
-| **UI pages** | Login, lecturer (live lecture, sheet, class list, assignments, settings), student (scan, lecture, assignments); Hebrew/English. | `web/*.html`, `web/js/ui/*.js` · `android/.../ui/*.java` | all of the above |
+| Firebase | A real course | Google's database | `firestore.rules`, on Google's side |
+| Local server (`?lan=1`) | A room with no internet; tests with real phones | A file on the lecturer's computer | `server/server.py` |
+| Demo (`?demo=1`) | Trying the site alone; the automatic browser test | The browser of that one computer | `fake-store.js` (same checks, no security) |
 
-## Design choices
+The AI key is in one of three places, best first: the AI Worker (no browser ever holds it); the database, readable by the lecturer only; a file on our own computer that is never uploaded.
 
-- **Strategy pattern for data.** The pages call one interface; `store.js` chooses Firebase, the
-  local server (`?lan=1`) or the in-browser demo (`?demo=1`). The same page code runs in all three,
-  which let us test on real phones before Firebase existed.
-- **Same core in two languages.** The JS core and the Java core implement the same algorithms
-  with the same constants and the same test names (TC-QR-*, TC-PL-*, …).
-- **No server code.** On the free plan the security rules are the server: they check the
-  token, the owner and "once".
-- **The AI key is built in but private.** The course admin stores it once in Firestore
-  (`config/ai`); the rules let only the lecturer read it. The lecturer never types it, students
-  never see it, and it is not in the code or on GitHub.
+## 4. Why it is built this way
+
+- **Pages, logic and data are separate.** The logic is tested with no browser (91 tests). The pages were tested on real phones before the cloud database existed, by changing only the store.
+- **No server of our own in the real course.** The free plan has no server code; the rules do every check that matters (who, once, with a real code, in time).
+- **A person decides.** The computer counts and compares; a mismatch, a taken box or a missing box goes to the lecturer.
+- More reasons, with dates: [decisions](11_DECISIONS.md).

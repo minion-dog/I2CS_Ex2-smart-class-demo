@@ -1,0 +1,80 @@
+"""Plants one bug at a time in a throwaway copy of the project and checks that a test notices it.
+
+A test suite that never fails proves little. Each bug below breaks one promise of the
+design (a photo must not register, a code must expire, no name in a transcript...).
+The script copies the project to a temporary folder, plants the bug there, runs the
+tests, and prints which test caught it. The real files are never changed.
+
+Run:  python tools/planted_bugs.py        (needs Node 18+ and Python 3.10+)
+"""
+
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+SKIP = shutil.ignore_patterns(".git", "node_modules", "__pycache__", "*.local.js", "data.json", "tokens.json", "pdfs.json")
+
+# what breaks, the file, the line as it is, the line with the bug, which tests to run
+BUGS = [
+    ("an old code is accepted for ever", "web/js/core/payload.js",
+     "return nowMs - createdMs <= 2 * CODE.ROTATE_MS + CODE.NETWORK_SLACK_MS;", "return true;", "js"),
+    ("a second registration is allowed", "server/server.py",
+     'require(user["email"] not in sub["attendance"], "already")      # once per lecture', "pass", "py"),
+    ("a mismatch is noticed only above 30%", "web/js/core/faces.js",
+     "MISMATCH_SLACK: 0.03,", "MISMATCH_SLACK: 0.30,", "js"),
+    ("the speaker's real name is stored", "web/js/core/transcript.js",
+     "line += speakerWord + ' ' + alias.get(c.who) + ': ';", "line += c.who + ': ';", "js"),
+    ("the dark squares of the code keep one colour (a photo could read it)", "web/js/core/noisyqr.js",
+     "out[i] = mix(this.seed, i, epoch, 1) & 1;", "out[i] = 1;", "js"),
+    ("ending a lesson keeps the photo", "server/server.py",
+     'for k in ("photo", "claims", "requests"):', "for k in ():", "py"),
+    ("a late submission counts as on time", "web/js/core/assignments.js",
+     "if (due === 0 || !submittedAt || submittedAt <= due)", "if (true)", "js"),
+    ("a student may read the lecturer's report", "server/server.py",
+     '"transcript": sub["transcript"],', '"transcript": sub["transcript"], "coach": sub.get("coach"),', "py"),
+]
+
+
+def failing_tests(copy: pathlib.Path, kind: str) -> list[str]:
+    """Runs one suite in the copy and returns the names of the tests that failed."""
+    if kind == "js":
+        run = subprocess.run("node --test web/test/*.test.js", shell=True, cwd=copy, capture_output=True, text=True)
+        return re.findall(r"^not ok \d+ - (TC-[A-Z0-9]+-\d+)", run.stdout, flags=re.M)
+    run = subprocess.run([sys.executable, "-m", "unittest", "test_server"], cwd=copy / "server", capture_output=True, text=True)
+    found = re.findall(r"(?:FAIL|ERROR): test_(tc_srv_\d+)", run.stderr)
+    return sorted({name.upper().replace("_", "-") for name in found})
+
+
+def main() -> int:
+    """Plants every bug in turn; returns 0 when each one was caught."""
+    missed = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = pathlib.Path(tmp) / "project"
+        shutil.copytree(ROOT, copy, ignore=SKIP)
+        for what, path, good, bad, kind in BUGS:
+            target = copy / path
+            source = target.read_text(encoding="utf-8")
+            if source.count(good) != 1:
+                print(f"NOT PLANTED  {what}  (the line changed in {path}: update this script)")
+                missed += 1
+                continue
+            target.write_text(source.replace(good, bad), encoding="utf-8")
+            try:
+                caught = failing_tests(copy, kind)
+            finally:
+                target.write_text(source, encoding="utf-8")
+            if caught:
+                print(f"caught       {what}  <-  {', '.join(caught)}")
+            else:
+                print(f"NOT CAUGHT   {what}")
+                missed += 1
+    print(f"# planted {len(BUGS)} · caught {len(BUGS) - missed} · missed {missed}")
+    return 0 if missed == 0 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

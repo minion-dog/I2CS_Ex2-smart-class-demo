@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { summaryPrompt, coachPrompt, githubParts, pickRepoFiles, submissionText, checkPrompt, LIMITS } from '../js/ai/prompts.js';
 import { keysOf } from '../js/ui/i18n.js';
+import { readFileSync } from 'node:fs';
 
 test('TC-AI-1: summary prompt asks for Hebrew by default and contains the transcript', () =>
 {
@@ -98,9 +99,23 @@ test('TC-AI-6: a check asks for JSON and names its assignment; other requests do
     assert.equal(seen[1].extra, null);
 });
 
-test('TC-I18N-1: Hebrew and English have exactly the same keys', () =>
+test('TC-I18N-1: Hebrew and English have exactly the same keys, and no key is written twice', () =>
 {
     assert.deepEqual(keysOf('he').sort(), keysOf('en').sort());
+    // A key written twice in one language is legal JavaScript (the second one wins without a
+    // word), so a text silently changes. This once gave a table the wrong title.
+    const source = readFileSync(new URL('../js/ui/i18n.js', import.meta.url), 'utf8');
+    const start = { he: source.indexOf('    he: {'), en: source.indexOf('    en: {'), end: source.indexOf('const LANG_KEY') };
+    assert.ok(start.he > 0 && start.en > start.he && start.end > start.en, 'the two language blocks were found');
+    for (const part of [source.slice(start.he, start.en), source.slice(start.en, start.end)])
+    {
+        const seen = new Map();
+        for (const m of part.matchAll(/(?:^|[\s,{])([A-Za-z_][A-Za-z0-9_]*):\s*['"`]/g))
+        {
+            seen.set(m[1], (seen.get(m[1]) || 0) + 1);
+        }
+        assert.deepEqual([...seen].filter(([, n]) => n > 1).map(([key]) => key), [], 'keys written twice');
+    }
 });
 
 test('TC-AI-7: Gemini request shape; the built-in key comes from the store, never typed', async () =>
