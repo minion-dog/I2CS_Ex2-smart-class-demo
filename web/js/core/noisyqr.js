@@ -19,8 +19,6 @@
 // IS the QR. Only a live video can do this.
 //
 // Pure logic, no DOM: the same file runs in the browser and in Node tests.
-// The Android app has the same algorithm in Java (core/FlickerSchedule,
-// core/ChangeMap).
 
 // ---------------------------------------------------------------------
 //  CONSTANTS
