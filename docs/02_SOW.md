@@ -99,7 +99,19 @@ Minimum for a pass: items 1 to 3 (attendance is the main feature). Items 4 to 9 
 - **The lecturer's report is private.** Students do not see it.
 - **No cost.** Every service we use is free.
 
-## 8. What already exists
+## 8. Risks
+
+| Risk | How likely | How bad | What we do about it |
+|---|---|---|---|
+| A phone does not read the code in the real room (glare on the board, an old camera, a far seat) | Medium | High: no registration for that student | "Big code for the projector"; + on the phone; and the lecturer adds the student by his name in one tap. A second AI that reviewed our design named this as our weakest point (29 Nov) |
+| No internet in the classroom | Low | High: nothing works | The local server on the lecturer's laptop (plan B), tested with separate devices |
+| The AI service is slow or down in the demo | Medium | Medium: no summary, no check | The numbers and tips of a lesson need no AI; a lesson prepared in advance; the limit of the free tier is 5 checks a student a day |
+| The count of people is wrong (faces looking down, a bag) | High | Low | The lecturer fixes boxes by tapping; a difference of up to 3% is not a mismatch; a person decides |
+| A student cheats with a live video call | Low | Low | He has no box in the class photo, and the count is one short |
+| The real mode (Firebase) is switched on too late to try with the class | Medium | High for the demo | The setup guide lists the three steps; the full day was run on the local server; the [demo script](10_DEMO_SCRIPT.md) has a plan B (the local server on our laptop) and a screen recording that we make the day before |
+| A lecturer finds the screens hard | Medium | High: he will not use it | One clear next step on every screen; words on every button; the manual with pictures; both pages were walked through as a first-time user |
+
+## 9. What already exists
 
 | Tool | What it does | What is missing for our lesson |
 |---|---|---|

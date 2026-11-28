@@ -4,7 +4,7 @@
 
 **Live site (demo mode):** https://minion-dog.github.io/I2CS_Ex2-smart-class-demo/ · **Repository:** https://github.com/minion-dog/I2CS_Ex2-smart-class-demo
 
-<img src="docs/manual/04-live-lesson.png" width="640" alt="The lecturer's page in a lesson: who registered, the attendance code, four numbers"> <img src="docs/manual/13-student-done.png" width="200" alt="A student's phone: you are registered, you may close the site">
+<img src="docs/manual/14b-count-at-top.png" width="640" alt="The lecturer's page in a lesson: four numbers, the line 'registered 44 · in the photo 43. They match', the list of who registered, the attendance code"> <img src="docs/manual/13-student-done.png" width="200" alt="A student's phone: you are registered, you may close the site">
 
 ## The problem
 
@@ -31,7 +31,21 @@ One website. It opens from a link on any phone or computer; nothing is installed
 The rule of every screen: **one clear next step**. A lecturer starts a lesson with one button and adds a
 student by his name. A student is done after one scan and may close the site.
 
-What is in and out of the work: [Scope of Work](docs/02_SOW.md).
+## Scope
+
+Who uses it: one lecturer (or teacher) and the students of one course, in a physical lesson.
+
+| In (we build it) | Out (we do not build it) |
+|---|---|
+| A website for the lecturer and for the students; nothing is installed | An app to install (an Android app we started is in the branch `android-app`) |
+| Attendance for students who are **in the room** | Attendance for students on Zoom |
+| Counting the people in a class photo | Recognising who is who by the face; a kept collection of pictures of people (a class photo is deleted one week after its lesson) |
+| The attendance table on the screen and as an Excel file | Connecting to Moodle, Zoom or the university's systems (the assignment's guideline) |
+| A summary and a report from a recorded lesson's text file, or a short recording | Working on long video files |
+| A homework check for the **student** before submitting, with no grade, compared with the class | A grade from the computer; a grading table (rubric); a batch check of a whole class's repositories for the checker |
+| One course; Hebrew with an English switch; free services only | Several courses and lecturers; anything that costs money; notices sent to the phone (an open page updates by itself) |
+
+What success means, the steps on the way and the risks: [Scope of Work](docs/02_SOW.md).
 
 ## Try it in two minutes
 
@@ -45,7 +59,7 @@ The live site runs in **demo mode**: no accounts, and the data stays in your bro
 | Real phones that scan a real screen | The local server: double-click `Start LAN Server.bat` (needs Python 3). Steps: [setup guide](docs/SETUP_HE.md), part 2 |
 | The real course (Google sign-in, cloud database, AI) | [Setup guide](docs/SETUP_HE.md), part 3 |
 
-A guided tour with 26 pictures: the [teacher's manual](docs/MANUAL_HE.md) (Hebrew).
+A guided tour with 27 pictures: the [teacher's manual](docs/MANUAL_HE.md) (Hebrew).
 
 <img src="docs/qr/smartclass-site-qr.png" alt="QR code to the SmartClass site" width="160">
 
@@ -121,6 +135,11 @@ More: [components](docs/05_COMPONENTS.md), [decisions](docs/11_DECISIONS.md).
 | One day with two lessons on separate devices and the real local server | `npm run test:devices` | 18 of 18 checks |
 | Planted bugs: a test must catch each | `python tools/planted_bugs.py` | 11 of 11 caught |
 
+**One command runs them and keeps a short report:** `npm run report` (add `-- --all` for the planted bugs).
+It measures the time of each suite, names the tests that failed, and adds a row to
+[docs/test-reports](docs/test-reports/README.md), so every run can be compared with the runs before it.
+GitHub runs the same command on every push ([the workflow](.github/workflows/tests.yml)).
+
 The two browser suites need Playwright once: `npm i --no-save playwright && npx playwright install chromium`.
 What each promise is proven by: [testing strategy](docs/08_TESTING_STRATEGY.md).
 
@@ -132,8 +151,10 @@ web/        the website (plain HTML, CSS, JavaScript)
             test     logic tests, browser tests                demo   the sample class photo
 server/     the local class server (Python standard library) and its tests
 worker/     the AI Worker (Cloudflare): keeps the AI key away from every browser
-tools/      planted_bugs.py, manual_screenshots.cjs (makes the pictures of the manual)
-docs/       the documents above; docs/manual holds the manual's pictures
+tools/      test_report.cjs (runs every suite, keeps the report), planted_bugs.py,
+            manual_screenshots.cjs (makes the pictures of the manual)
+docs/       the documents above; docs/manual holds the manual's pictures, docs/test-reports the test reports
+.github/    the workflow that runs the tests on every push
 firestore.rules, firebase.json
 Start Demo.bat, Start LAN Server.bat, Setup AI Worker.bat   (double-click, Windows)
 ```

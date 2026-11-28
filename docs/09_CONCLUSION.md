@@ -67,3 +67,4 @@ The full list, with dates and costs: [decision log](11_DECISIONS.md).
 1. Switch the real mode on and run one real lesson with our class (the two-device day passed on the local server; Firebase's own rules still need one live run).
 2. Run the same homework check over a list of repositories, for the checker.
 3. Groups (lecture and tutorial) in one course.
+4. **"Find me", on the student's own phone only** (our idea of 29 Nov, not built). A student who cannot find himself in the class photo takes a picture of himself. His phone compares it with the faces in the photo and suggests a box; he confirms as today. The picture is deleted at once, and nothing leaves the phone, so no collection of faces exists anywhere. Why it is not in this version: the lecturer ruled out recognising faces (4, 11 and 15 Nov); faces in a class photo are small, so wrong suggestions are likely; and a student already has the zoom, "there is no box on me", and the lecturer's list of names.

@@ -50,7 +50,7 @@ a summary and report of the recorded lesson, and a homework check before submitt
 | A-5 | identify the student by the Google account he is signed in with; refuse an e-mail that is not on the class list; never ask for a password. | C | TC-SRV-7; rules |
 | A-6 | register a student **once** per lesson; a second scan changes nothing. A second lesson on the same day is a new lesson with its own registration. | C | TC-SRV-2; TC-SCH-5; browser; two devices |
 | A-7 | let the lecturer take a class photo (more than once), **count the people** in it, and show the count within **5 seconds**. It shall not recognise who a person is. | C | TC-FACE-1..4, 9; measured: 2.7 s for 43 people |
-| A-8 | show on the lecturer's screen "registered N · in the photo M", and mark a mismatch in red. | C | TC-FACE-8; browser |
+| A-8 | show on the lecturer's screen "registered N · in the photo M", large at the top of the page and next to the photo, and mark a mismatch in red. | C | TC-FACE-8; browser |
 | A-9 | let the lecturer correct the count: tap a box to remove it, tap a person with no box to add one, undo. | I | TC-FACE-5, 6; browser |
 | A-10 | run the challenge: each registered student sees the photo, taps his own box and confirms. One student per box. | C | TC-SRV-13, 23; TC-FACE-7; browser |
 | A-11 | let a student change his choice, say "I am not in the photo" (the lecturer sees it at once), or mark where he sits when he has no box (a person decides; the AI helps when it is connected). | I | TC-SRV-14, 15; TC-FACE-10 |
@@ -146,7 +146,26 @@ a summary and report of the recorded lesson, and a homework check before submitt
 | A student's check | Only that student (on his device) | Until he clears it |
 | One anonymous sentence per student about his work | Students of the course, with no way to tell whose | Kept |
 
-## 5. From the assignment sheet to the requirements
+## 5. From our first list to this version
+
+Our first list of requirements (3 November, eight parts, and our idea for a ninth) and where each part is now.
+The reason for every change is in the [decision log](11_DECISIONS.md).
+
+| Our first list said | Now | Requirement / decision |
+|---|---|---|
+| 1. A lesson starts by itself at its time; a notice when it starts | The lesson opens by itself at the time the lecturer typed. No notice is sent: a student's open page moves to the new lesson by itself | A-17 |
+| 2. The lecturer signs in with a name and a password; students with the university e-mail, only if on the list | Changed: nobody types a password; everybody signs in with the Google account of the device; only e-mails on the class list enter | A-5; decisions 2, 3 |
+| 3. The lecturer sees the list, the code, comments as they come, who is present; marks a student by hand; adds and removes students | Kept. Marking by hand is by the student's name. "Who joined by Zoom" is out | A-14, A-15, C-1; decision 5 |
+| 4. Comments: for everyone or for the lecturer only, with a name or without, also on past lessons; the lecturer can write too | Kept. Added: "only after the lesson", and an Excel file | C-1 … C-5 |
+| 5. One scan per lesson; within about 500 m = present, farther = joined by Zoom | One scan per lesson kept. Location and Zoom are out | A-6; decision 5 |
+| 6. With no internet the phone keeps the scan and the comments and sends them later | Kept for comments, answers and submissions. Changed for the scan: it needs a live connection, and the student is told at once | C-6; decision 7 |
+| 7. Assignments with a link each; a GitHub link and files; an AI check of what is met and what is missing; the lecturer's grade and feedback, with a notice to the student | Kept. The AI check is run by the student, before submitting | H-1 … H-9; decision 20 |
+| 8. The lecturer starts a poll; results as they come; students get it on the phone and vote | Kept. Added: one tap on a ready question; closes after two minutes | P-1 … P-5 |
+| 9. (our idea) A Hebrew transcript and summary of a lesson | Kept, and a report for the lecturer was added | R-1 … R-9 |
+| (our idea) Everything of the course in one ZIP file | Kept, with no pictures of people | A-18 |
+| A mobile app for students | Changed: a website; the Android app we started is out | G-1; decision 28 |
+
+## 6. From the assignment sheet to the requirements
 
 | The sheet asks for | Requirements |
 |---|---|
