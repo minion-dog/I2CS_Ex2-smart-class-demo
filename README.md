@@ -1,148 +1,156 @@
-# SmartClass: a teaching tool for the classroom (Intro2SE Ex2)
+# SmartClass: one website for the lesson (Intro2SE Ex2)
 
-**Team:** Maor Kron (214790719), Noam Yaakov Ohayon (214793739) · Ariel University · Introduction to Software Engineering (OOP, OOD) · Ex2 "Vibe Coding & Deep Designing"
+**Team:** Maor Kron (214790719), Noam Yaakov Ohayon (214793739) · Ariel University · Introduction to Software Engineering · Ex2 "Vibe Coding & Deep Designing"
 
 **Live site (demo mode):** https://minion-dog.github.io/I2CS_Ex2-smart-class-demo/ · **Repository:** https://github.com/minion-dog/I2CS_Ex2-smart-class-demo
 
-> The live site runs in **demo mode** for now: no accounts, *Load a sample class*, then enter as lecturer or student. A student phone that scans the lecturer's screen in demo mode continues with a sample class photo (or press *🧪 try without scanning*) to try choosing a face. Data stays in each browser, so the lecturer and the students are tabs of the same browser (or the local server for real phones). The Firebase version is ready in the code (`web/js/firebase-config.js` + `firestore.rules`); setup steps in [docs/SETUP_HE.md](docs/SETUP_HE.md).
-
-### Scan to open the site
-
-<img src="docs/qr/smartclass-site-qr.png" alt="QR code to the SmartClass site" width="220">
-
-Scan with any phone camera to open SmartClass (also as [PNG](docs/qr/smartclass-site-qr.png) /
-[SVG](docs/qr/smartclass-site-qr.svg) for printing or the slides). It points to the site address, so
-it stays the same when the site switches from demo mode to the real Firebase version.
+<img src="docs/manual/04-live-lesson.png" width="640" alt="The lecturer's page in a lesson: who registered, the attendance code, four numbers"> <img src="docs/manual/13-student-done.png" width="200" alt="A student's phone: you are registered, you may close the site">
 
 ## The problem
 
-Today's tools for teaching in class are scattered and easy to cheat: attendance by a QR code is
-photographed and forwarded to friends at home, questions are lost in WhatsApp, polls need another
-site, and lecture recordings and homework get no quick feedback. We want **one simple,
-LLM-ready tool** that a lecturer and a class of students can use on their phones in the lecture.
+In a normal lesson, in a school or a university:
 
-## Scope
+- Checking who is in the room takes time. A code on the board is photographed and sent to friends at home.
+- A shy student does not ask. The lecturer does not know that half the class is lost.
+- A quick question to the class needs another tool and five minutes.
+- A recorded lesson is long, and nobody tells the lecturer how the lesson went.
+- A student hands in homework without knowing if it answers what was asked.
 
-| In scope | Out of scope (sheet guidelines) |
+## What it does
+
+One website. It opens from a link on any phone or computer; nothing is installed.
+
+| # | For the lesson | In one sentence |
+|---|---|---|
+| 1 | **Attendance** (the main feature) | Students scan a code on the board that a photo cannot copy; the lecturer takes one photo of the class; the system counts the people and shows "registered 38 · in the photo 32". |
+| 2 | **Comments** | A student writes a short note during or after the lesson, with a name or without. |
+| 3 | **A question for the class** | One tap on "Did you understand?"; it opens on every phone and closes by itself after two minutes. |
+| 4 | **Recorded lesson** | From the text file that Zoom saves with a recording: a short summary for the students and a one-screen report for the lecturer. |
+| 5 | **Homework check** | Before submitting, a student asks whether his work answers the assignment, and gets what is met and what is missing, compared with the class. No grade. |
+
+The rule of every screen: **one clear next step**. A lecturer starts a lesson with one button and adds a
+student by his name. A student is done after one scan and may close the site.
+
+What is in and out of the work: [Scope of Work](docs/02_SOW.md).
+
+## Try it in two minutes
+
+The live site runs in **demo mode**: no accounts, and the data stays in your browser.
+
+| You want to see | Do |
 |---|---|
-| Phone-first website for students and the lecturer (no install), optional Android app | Integration with Moodle, Zoom or personal-information systems |
-| Automatic, photo-proof **physical attendance** + live/offline **attendance spreadsheet** (main feature) | Attendance for students on Zoom (team decision, see SRS §6) |
-| Class photo: a box on every face; each student taps their own face after scanning | Push notifications when the app is closed (paid plan) |
-| Real-time / offline comments (public or private, anonymous or named) | Paid services of any kind |
-| On-the-spot KISS polls (+ quiz mode) with live results | |
-| AI lecture summary (Hebrew transcription) | |
-| AI homework review that compares each student with the class | |
+| The lecturer's side, alone | "Enter as the lecturer" → "Start lesson" → "Demo: sample students" → "Demo: a sample photo" → "Save and show to students" → "Did you understand?" |
+| The student's side, alone | Choose a name → "Sign in" → "New practice lesson (no scanning)" → tap yourself in the photo |
+| Both together | Two windows of the same browser. In the student's window: "Demo: register for the open lesson with no scan" |
+| Real phones that scan a real screen | The local server: double-click `Start LAN Server.bat` (needs Python 3). Steps: [setup guide](docs/SETUP_HE.md), part 2 |
+| The real course (Google sign-in, cloud database, AI) | [Setup guide](docs/SETUP_HE.md), part 3 |
 
-## Features
+A guided tour with 26 pictures: the [teacher's manual](docs/MANUAL_HE.md) (Hebrew).
 
-| Feature (Ex2 sheet) | Lecturer | Student | Where in the code |
-|---|---|---|---|
-| ⭐ Automatic attendance (flicker QR, physical only) + the attendance **spreadsheet** (live + XLSX) | show code, live list, sheet | scan | `web/js/core/noisyqr.js`, `payload.js`, `sheet.js`, `xlsx.js` · Android `core/` |
-| Class photo: faces found (MediaPipe + Gemini), the lecturer fixes the boxes, each student taps their own face and confirms | take photo, fix boxes, see who is who | tap my face | `web/js/core/faces.js`, `web/js/ai/facefind.js`, `web/js/ui/faceview.js` · Android `FacePickActivity` |
-| Comments in real time / offline, with emoji reactions (👍 "me too", counts only) | ✓ | ✓ | `web/js/ui/comments.js`, `core/reactions.js` |
-| 📊 Polls & quizzes, one feature: a KISS poll (*Ask now*), or add correct answers and a time for a Kahoot-style quiz; AI can write the questions | ask, live bars, close | coloured buttons, once | `web/js/core/quiz.js`, `ui/quiz-host.js`, `ui/quiz-play.js` · Android `QuizPlayActivity` |
-| Lectures open by the timetable + "lecture started" | weekly times | notified | `web/js/core/schedule.js` |
-| Everything as one organised ZIP | ✓ | — | `web/js/core/archive.js`, `ui/export.js` |
-| ML summary of the lecture recording | record / upload, summarise | read | `web/js/ui/recorder.js`, `web/js/ai/ai.js`, `gemini.js` |
-| Deep LLM review of homework, compared with the other students | review, grade | submit, see result | `web/js/ai/prompts.js`, `github.js` |
-| Class list import (Moodle CSV/XLSX), Hebrew UI with English switch | ✓ | ✓ | `web/js/core/classlist.js`, `web/js/ui/i18n.js` |
+<img src="docs/qr/smartclass-site-qr.png" alt="QR code to the SmartClass site" width="160">
 
-## The idea: a QR code you can't photograph
+## The idea: a code that a photo cannot copy
 
-Every square of our code shows a random colour, 30 times a second. A **dark** square of the QR
-keeps its colour for 8 phases; a **light** square changes every phase. So **every frame is random
-dots and every average is plain grey**: a photo (even an HDR/night-mode merge) shows nothing. Our
-scanner films ~0.8 s and measures **how much each pixel changes**: that "change map" is the QR.
-It finds the code in the picture, zooms in on it, and lines up the frames against hand shake.
-Because only someone **in the room** can film it live, a valid scan means *in class*; no location
-is needed.
+Every square of our code shows a random colour, 30 times a second. A **dark** square of the QR keeps
+its colour for 8 steps; a **light** square changes every step. So **every single picture is random
+dots, and every average of pictures is plain grey**: a photo, also a night-mode photo that joins
+several pictures, shows nothing. Our scanner films for about a second and measures **how much each
+point changes**: that map of changes is the QR. Only someone **in the room** can film it live, so a
+scan means "in class"; no location is needed. The code itself is replaced every 5 seconds.
 
 | Measured | Result |
 |---|---|
-| A single photo; a merged photo of 3–90 frames; a burst of 3 | never readable |
-| Standard QR readers (ZXing, OpenCV) on 150 live frames | 0 / 150 |
+| One photo; a joined photo of 3 to 90 pictures; a burst of 3 | never readable |
+| Standard QR readers on 150 live pictures | 0 of 150 |
 | Our scanner, steady or shaking | reads in under 2 s |
-| Far away (simulated 720p camera, auto-zoom) | readable at 10% of the picture height |
-| Through a Zoom stream (real test) | not readable |
+| From far (a simulated 720p camera, with zoom) | readable at 10% of the picture's height |
+| Through a Zoom call (a real test) | not readable |
 
-## Documents (the Ex2 to-do list)
+## Documents (the Ex2 list)
 
 | # | Task | Document |
 |---|---|---|
-| 1 | Repository, problem and scope | this README |
+| 1 | Repository, problem and scope | this page |
 | 3 | Technical tools report (tested in real life) | [docs/01_TOOLS_REPORT.md](docs/01_TOOLS_REPORT.md) |
-| 4 | Statement of Work | [docs/02_SOW.md](docs/02_SOW.md) |
-| 5 | Software Requirements Specification | [docs/03_SRS.md](docs/03_SRS.md) |
-| 6 | Main use cases (client stories) | [docs/04_USE_CASES.md](docs/04_USE_CASES.md) |
-| 7 | Main software components | [docs/05_COMPONENTS.md](docs/05_COMPONENTS.md) |
+| 4 | Scope of Work | [docs/02_SOW.md](docs/02_SOW.md) |
+| 5 | Software Requirements (SRS) | [docs/03_SRS.md](docs/03_SRS.md) |
+| 6 | Use cases | [docs/04_USE_CASES.md](docs/04_USE_CASES.md) |
+| 7 | Software components | [docs/05_COMPONENTS.md](docs/05_COMPONENTS.md) |
 | 8 | Class diagrams and sequence diagrams | [docs/06_CLASS_DIAGRAMS.md](docs/06_CLASS_DIAGRAMS.md), [docs/07_SEQUENCE_DIAGRAMS.md](docs/07_SEQUENCE_DIAGRAMS.md) |
 | 9 | Testing strategy | [docs/08_TESTING_STRATEGY.md](docs/08_TESTING_STRATEGY.md) |
-| 10 | Demo web application | `web/` (live link above), `android/`, `server/` |
+| 10 | The web application | `web/` (the live link above), `server/`, `worker/` |
 | 11 | Demo in class | [docs/10_DEMO_SCRIPT.md](docs/10_DEMO_SCRIPT.md) |
 | 12 | Conclusion | [docs/09_CONCLUSION.md](docs/09_CONCLUSION.md) |
-| — | AI usage log | [docs/AI_USAGE.md](docs/AI_USAGE.md) |
-| — | Setup guide (Hebrew) | [docs/SETUP_HE.md](docs/SETUP_HE.md) |
-| — | Design system ("paper & chalk") | [docs/DESIGN.md](docs/DESIGN.md) |
+| | Decision log: what we decided, why, and what it costs | [docs/11_DECISIONS.md](docs/11_DECISIONS.md) |
+| | Teacher's manual, with pictures (Hebrew) | [docs/MANUAL_HE.md](docs/MANUAL_HE.md) |
+| | Setup guide (Hebrew) | [docs/SETUP_HE.md](docs/SETUP_HE.md) |
+| | What the AI assistant did and how we checked it | [docs/AI_USAGE.md](docs/AI_USAGE.md) |
+| | The look of the screens | [docs/DESIGN.md](docs/DESIGN.md) |
 
-## How it works
+## How it is built
 
 ```
- lecturer website ──┐                          ┌── student website (phone)
- lecturer app ──────┼──►  Firebase Auth   ◄────┼── student Android app
-                    └──►  Firestore + rules ◄──┘
-                              ▲
-   Gemini (speech + LLM) ◄────┴── called only from the lecturer's device; the built-in key is
-                                  read from Firestore (lecturer only), never typed, never on GitHub
+ lecturer page ──┐                        ┌── student page (phone)
+                 ├──► pages (js/ui)  ◄────┤
+                 │         │
+                 │    logic (js/core): the code, the class photo, the sheet, polls,
+                 │         │           transcript numbers, homework rules; no screen, no network
+                 │         ▼
+                 └──► one data interface ──► Firebase + rules  |  local server  |  demo (in the browser)
+
+ AI (Google Gemini, free tier) ◄── AI Worker: holds the key; no browser ever sees it
 ```
 
-- **Free Firebase plan, no server code.** [`firestore.rules`](firestore.rules) is the server: a
-  student marks only themselves, only once, only with a real code of that lecture; codes, the class
-  list and other students' records are hidden.
-- **Offline:** scans, comments, poll answers and submissions are saved on the phone and sent later.
-- **One data interface, three implementations (Strategy):** Firebase; a local Python server for
-  testing on real phones (`?lan=1`); an in-browser demo (`?demo=1`).
-- **Same algorithms in JS and Java,** with the same test names.
+- **Pages, logic and data are separate.** The logic is tested with no browser. The same pages run on
+  three stores, so we tested on real phones before the cloud database existed.
+- **No server of our own in the real course.** On the free plan [`firestore.rules`](firestore.rules)
+  is the server: a student registers only himself, once, with a code that is at most 10 seconds old.
+- **A person decides.** The computer counts and shows a mismatch; the lecturer decides what to do.
+- **A scan needs a live connection.** Comments, answers and submissions written with no internet
+  are kept on the phone and sent later; a scan is not, and the student is told at once.
 
-## Run it
-
-1. **Online demo:** open the live site → *Load a sample class* → enter as lecturer or student
-   (two tabs). Data stays in that browser.
-2. **With Firebase** (after the setup in `docs/SETUP_HE.md`): students sign in with Google (the
-   email on the class list) and the lecturer with the lecturer account.
-3. **On your own Wi-Fi (real phones, no Firebase):** Windows: double-click `Start LAN Server.bat`
-   (needs Python 3); phones scan the "join" QR on the PC. Others: `python3 server/server.py`.
-4. **Android:** open `android/` in Android Studio, add `google-services.json`, Run.
-
-Details: [docs/SETUP_HE.md](docs/SETUP_HE.md).
+More: [components](docs/05_COMPONENTS.md), [decisions](docs/11_DECISIONS.md).
 
 ## Tests
 
-| Suite | Command | Result |
+| Suite | Command | Result (29 Nov 2026) |
 |---|---|---|
-| Web logic + camera simulation + photo attacks + faces + polls & quizzes + timetable + ZIP + scanning guide + emoji reactions + AI Worker | `npm test` | 64 / 64 |
-| Android pure-Java core | `cd android && ./gradlew test` | 21 / 21 |
-| Rules of the local server | `cd server && python -m unittest test_server` | 16 / 16 |
-| Browser, fake camera, both roles | Playwright | see [testing strategy](docs/08_TESTING_STRATEGY.md) |
+| Logic, with a simulated phone camera and photo attacks | `npm test` | 95 of 95 |
+| Rules of the local server, with 40 automatic students at once | `cd server && python -m unittest` | 22 of 22 |
+| Automatic lessons in a real browser (a lecturer and students; the camera is a moving picture of the board) | `npm run test:browser` | 54 of 54 checks |
+| One day with two lessons on separate devices and the real local server | `npm run test:devices` | 18 of 18 checks |
+| Planted bugs: a test must catch each | `python tools/planted_bugs.py` | 11 of 11 caught |
+
+The two browser suites need Playwright once: `npm i --no-save playwright && npx playwright install chromium`.
+What each promise is proven by: [testing strategy](docs/08_TESTING_STRATEGY.md).
 
 ## Repository map
 
 ```
-web/          the website (plain HTML/CSS/JS): js/core (logic), js/data (stores), js/ui (pages), js/ai, vendor, test
-android/      native Java app (Android Studio): core, data, ai, ui
-server/       local test server (Python standard library) + tests
-worker/       Cloudflare Worker that holds the Gemini key (no key in any browser)
-docs/         all Ex2 documents, setup guide, AI usage log
+web/        the website (plain HTML, CSS, JavaScript)
+            js/core  logic      js/data  the three stores      js/ui  pages      js/ai  the AI door
+            test     logic tests, browser tests                demo   the sample class photo
+server/     the local class server (Python standard library) and its tests
+worker/     the AI Worker (Cloudflare): keeps the AI key away from every browser
+tools/      planted_bugs.py, manual_screenshots.cjs (makes the pictures of the manual)
+docs/       the documents above; docs/manual holds the manual's pictures
 firestore.rules, firebase.json
+Start Demo.bat, Start LAN Server.bat, Setup AI Worker.bat   (double-click, Windows)
 ```
 
-## Honest limitations
+Branches: `main` is the work. `android-app` holds an Android app we started and left out
+(the assignment asks for a web application).
 
-- A student in the room could film the code and replay it live for a friend; the code now lives
-  only about 10 s, and the friend would still need a face in the class photo to confirm.
-- The Android app is built in Android Studio; our cloud build environment could not reach Google's
-  servers, so only its pure-Java core is tested automatically.
-- AI uses Google Gemini (free tier). The key is built in but private: best in the Cloudflare Worker
-  (`worker/`, the key never reaches any browser), else in Firestore
-  (`config/ai`, readable only by the lecturer) or, on our own PC, in an untracked local file. A
-  key written into public website code could be read by anyone, so the public demo site has no AI.
-- No push notifications on the free plan (in-app only, while open). Homework files: text only, ≤ 500 KB.
+## Limits, said openly
+
+- **The public site runs in demo mode.** The real mode needs three steps of ours, in the
+  [setup guide](docs/SETUP_HE.md): publish the rules, switch Firebase on in the site, switch the AI Worker on.
+  The full day with separate devices was run on the local server; Firebase's own rules were not run automatically.
+- **A student in the room can still help a friend** by showing him the code live on a video call
+  that keeps the flicker. The friend then has no box to mark in the class photo, and the lecturer
+  sees "registered 38 · in the photo 37".
+- **The count of people is not exact.** Faces that look down are missed; the lecturer taps to add them.
+  A difference of up to 3% is not a mismatch.
+- **The flicker is not pleasant to look at.** It is on the board for the attendance minute only.
+- **One course, one lecturer.** The checker's batch check of a whole class's repositories is not built.
+- **The AI's new requests** (28 Nov) were tested with faked answers, not yet again with the real AI.

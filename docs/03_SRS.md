@@ -1,6 +1,6 @@
 # Software Requirements (SRS): SmartClass
 
-Version 3 · 28 November 2026 · Maor Kron, Noam Yaakov Ohayon
+Version 4 · 29 November 2026 · Maor Kron, Noam Yaakov Ohayon
 What is in and out of the work: [Scope of Work](02_SOW.md). Why we chose each thing: [decisions](11_DECISIONS.md).
 
 ## 1. Introduction
@@ -17,16 +17,17 @@ a summary and report of the recorded lesson, and a homework check before submitt
 | Lesson | One meeting of the class, opened and ended by the lecturer. |
 | Class list | The students of the course, from the Moodle participants file: name and e-mail. |
 | The code | The QR code on the board during attendance. It flickers, so a photo of it shows only dots. |
-| Registered | A student who scanned the code in this lesson, or was added by the lecturer by hand. |
+| Registered | A student who scanned the code in this lesson, or was added by the lecturer by hand. From that moment he is done and may close the site. |
 | Class photo | One photo of the room that the lecturer takes during the lesson. |
 | Box | A rectangle around one person in the class photo. |
 | Mismatch | The number of registered students and the number of people in the photo differ by more than 3%. |
 | Challenge | Every registered student marks himself in the class photo (one tap on his own box). |
+| Appeal week | The 7 days after a lesson in which its class photo is still kept: a student can mark himself late, or ask the lecturer to add him ("I was there"). |
 | Transcript file | The text file with times that Zoom, Meet and Teams save next to a recording (`.vtt`, `.srt`, `.txt`). |
 | Check | The answer a student gets about his homework before submitting. It is not a grade. |
 
 **Priority:** **C** critical (the demo fails without it) · **I** important · **M** medium · **N** nice to have.
-**Tested by:** `TC-…` are automatic tests (`npm test`, `server/test_server.py`); "browser" is the automatic lesson in a real browser (`npm run test:browser`); "phones" and "live run" are checks by hand on real phones and with the real AI. All are described in the [testing strategy](08_TESTING_STRATEGY.md).
+**Tested by:** `TC-…` are automatic tests (`npm test`, `server/test_server.py`); "browser" is the automatic lesson in a real browser (`npm run test:browser`); "two devices" is the automatic day with two lessons on separate devices and the real local server (`npm run test:devices`); "phones" and "live run" are checks by hand on real phones and with the real AI. All are described in the [testing strategy](08_TESTING_STRATEGY.md).
 
 ## 2. The system in short
 
@@ -42,24 +43,26 @@ a summary and report of the recorded lesson, and a homework check before submitt
 
 | ID | The system shall… | Pri | Tested by |
 |---|---|---|---|
-| A-1 | start a lesson with one button and show the code on the lecturer's screen. | C | browser (attendance) |
+| A-1 | start a lesson with one button and show the code on the lecturer's screen; with one more button show the code on the whole screen, as high as the screen. | C | browser (attendance: the code's size is measured) |
 | A-2 | change the code every **5 seconds**; accept only the current code and the one before it (about 10 seconds). | C | TC-PL-4, TC-SRV-12 |
 | A-3 | register **nobody** from a photo, a screenshot or a merged photo of the code. | C | TC-QR-2, 3, 4, 7, 8; browser (a photo registers nobody) |
 | A-4 | read the code with the phone's camera within **2 seconds** when the phone is held steady or shaking, and within **3 seconds** from the back of the room with zoom. | C | TC-QR-5, 6, 10, 11; phones |
 | A-5 | identify the student by the Google account he is signed in with; refuse an e-mail that is not on the class list; never ask for a password. | C | TC-SRV-7; rules |
-| A-6 | register a student **once** per lesson; a second scan changes nothing. | C | TC-SRV-2; browser |
+| A-6 | register a student **once** per lesson; a second scan changes nothing. A second lesson on the same day is a new lesson with its own registration. | C | TC-SRV-2; TC-SCH-5; browser; two devices |
 | A-7 | let the lecturer take a class photo (more than once), **count the people** in it, and show the count within **5 seconds**. It shall not recognise who a person is. | C | TC-FACE-1..4, 9; measured: 2.7 s for 43 people |
 | A-8 | show on the lecturer's screen "registered N · in the photo M", and mark a mismatch in red. | C | TC-FACE-8; browser |
 | A-9 | let the lecturer correct the count: tap a box to remove it, tap a person with no box to add one, undo. | I | TC-FACE-5, 6; browser |
 | A-10 | run the challenge: each registered student sees the photo, taps his own box and confirms. One student per box. | C | TC-SRV-13, 23; TC-FACE-7; browser |
 | A-11 | let a student change his choice, say "I am not in the photo" (the lecturer sees it at once), or mark where he sits when he has no box (a person decides; the AI helps when it is connected). | I | TC-SRV-14, 15; TC-FACE-10 |
-| A-12 | **delete the class photo when the lesson ends**, with who marked which box. Only numbers stay. No picture is ever exported. | C | TC-FACE-11, TC-SRV-22, TC-ZIP-2; browser |
+| A-12 | keep the class photo for **7 days** after the lesson ends (the appeal week) and then **delete it by itself**, with who marked which box; let the lecturer delete it earlier. Only numbers stay. No picture is ever exported. | C | TC-FACE-11, 12; TC-SRV-22; TC-ZIP-2; browser |
 | A-13 | show the attendance table (a row per student, a column per lesson, V = scanned, M = by hand, total) and under it, per lesson: registered, in the photo, mismatch. Download it as an **Excel** file. | C | TC-SH-1, 2, 5; TC-XL-1, 2; browser |
-| A-14 | let the lecturer add or remove a registration by hand (a student who says "I was here"). | I | TC-SRV-3; browser |
+| A-14 | let the lecturer add a registration by hand by choosing the student's **name** from a list of the students who are not registered yet (a typed part of a name shortens the list; no e-mail is typed), also after the lesson; and remove a registration after a question. | C | TC-SRV-3; browser; two devices |
 | A-15 | read the class list from the Moodle file (CSV or XLSX), and let the lecturer add or remove one student by hand (a wrong e-mail in Moodle). | I | TC-CL-1..3 |
 | A-16 | show a frame around the code in the phone's camera with a hint ("move closer", "hold still"), and zoom with buttons or two fingers. | M | TC-GD-1..3; TC-QR-9 |
 | A-17 | open a lesson by itself at the weekly times the lecturer typed (while the lecturer's page is open, up to 5 minutes early). | N | TC-SCH-1..4 |
 | A-18 | download everything of the course as one ZIP file (no pictures of people). | N | TC-ZIP-1..3 |
+| A-19 | tell a registered student in one line where he stands and what is left, and never hold him: after the scan, and after each action in the photo (marked himself, asked for a box, "I am not in the photo"), the photo closes and he may leave the site. | C | TC-FACE-13; browser; two devices |
+| A-20 | keep **one lesson open** at a time: starting a lesson ends the one before it; a lecturer who opens the site on a lesson that is open for more than **20 minutes** is asked whether it is the same lesson; a lesson open for **6 hours** is closed by itself. | I | TC-SCH-5, 6; browser (a lesson left open) |
 
 ### 3.2 Comments
 
@@ -122,6 +125,8 @@ a summary and report of the recorded lesson, and a homework check before submitt
 | G-4 | keep the AI key out of every student's browser and out of the repository. | C | TC-WRK-1..7; TC-SRV-11; TC-SW-2 |
 | G-5 | serve a class of **40 students** who act in the same seconds. | C | TC-SRV-23 (40 students, 240 requests, under 1 second) |
 | G-6 | cost nothing: only free plans. | C | [tools report](01_TOOLS_REPORT.md) |
+| G-7 | give every screen one clear next step, with words on every button; ask before an action that cannot be taken back (ending a lesson, removing a registration, deleting the photo). | I | browser; the pictures of the [manual](MANUAL_HE.md) |
+| G-8 | let one person try the whole system alone (demo mode): a sample class that registers, a sample class photo, sample answers to a question, and a practice lesson for a student. Demo data never leaves the browser. | N | browser (the demo alone) |
 
 ## 4. What is stored
 
@@ -131,7 +136,7 @@ a summary and report of the recorded lesson, and a homework check before submitt
 | Lesson: title, times, the numbers of the photo | Lecturer, students | Kept |
 | The codes of a lesson | Lecturer only | Kept (they are useless after 10 seconds) |
 | Registration: who, when, by scan or by hand, marked himself or not | Lecturer; a student sees his own | Kept |
-| **Class photo, boxes, who marked which box** | Lecturer, students of the lesson | **Deleted when the lesson ends** |
+| **Class photo, boxes, who marked which box** | Lecturer, students of the lesson | **7 days after the lesson, then deleted by itself** (the lecturer can delete it earlier) |
 | Comments | Public: everyone. Private: the lecturer and the writer | Kept |
 | Polls and answers | Lecturer; a student sees his own answer | Kept |
 | Transcript (no names) and summary | Lecturer, students | Kept |
@@ -145,11 +150,11 @@ a summary and report of the recorded lesson, and a homework check before submitt
 
 | The sheet asks for | Requirements |
 |---|---|
-| 1. Automatic attendance and evaluation, online/offline spreadsheet | A-1 … A-18 |
+| 1. Automatic attendance and evaluation, online/offline spreadsheet | A-1 … A-20 |
 | 2. Comments and suggestions, real time or offline | C-1 … C-7 |
 | 3. On-the-spot polls (KISS) | P-1 … P-6 |
 | 4. ML summary for the class video (Zoom, Meet, Classroom) | R-1 … R-9 |
 | 5. Deep LLM review of homework, with comparison to other students | H-1 … H-9 |
-| "It should work in this class, in a real demo" | G-1, G-5; [demo script](10_DEMO_SCRIPT.md) |
+| "It should work in this class, in a real demo" | G-1, G-5, G-7; [demo script](10_DEMO_SCRIPT.md) |
 | "A simple smartphone app (web-based)" | G-1, §2 |
 | "No need to integrate with Moodle, Zoom" | Scope of Work §3; A-15 reads a file, R-1 reads a file |

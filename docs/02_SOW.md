@@ -37,7 +37,7 @@ Who uses it: one **lecturer** (or teacher) and the **students** of one course, i
 |---|---|
 | A website for the lecturer and for the students | An app to install (we tried an Android app; it is kept in a side branch, not part of this work) |
 | Attendance for students who are **in the room** | Attendance for students on Zoom |
-| Counting the people in a class photo | Recognising who is who by the face; keeping pictures of people |
+| Counting the people in a class photo | Recognising who is who by the face; a kept collection of pictures of people (a class photo is deleted one week after its lesson) |
 | The attendance table as an Excel file | Connecting to Moodle, Zoom or the university's systems |
 | A summary and a report from a lesson's text file (or a short recording) | Working on long video files |
 | A homework check for the **student**, with no grade | A grade from the computer; a grading table (rubric); a batch check of a whole class's repositories for the checker |
@@ -56,9 +56,10 @@ The work succeeded if all of these happen in the demo in class:
 5. A poll starts with **one tap** and every phone in the room gets it.
 6. A 3-minute lesson gets a summary that is read in under **two minutes**, and a report for the lecturer that fits **one screen**.
 7. A student gets a check of his work in under **one minute**, with no grade.
-8. A teacher who never saw the system runs a lesson using only the [teacher's manual](MANUAL_HE.md).
+8. **Every screen has one clear next step.** A lecturer starts a lesson with one button and adds a student by hand by his name, with no typing of e-mails. A student is done after one scan and may close the site.
+9. A teacher who never saw the system runs a lesson using only the [teacher's manual](MANUAL_HE.md).
 
-Minimum for a pass: items 1 to 3 (attendance is the main feature). Items 4 to 8 are what makes it a full tool.
+Minimum for a pass: items 1 to 3 (attendance is the main feature). Items 4 to 9 are what makes it a full tool.
 
 ## 5. What we hand in
 
@@ -83,12 +84,15 @@ Minimum for a pass: items 1 to 3 (attendance is the main feature). Items 4 to 8 
 | 15 Nov | Reading the code from the back of the room; first version of the documents | Done |
 | 25 Nov | Class photo, polls, the AI service | Done |
 | 28 Nov | All lectures read again; features 4 and 5 corrected; documents rewritten | Done |
+| 29 Nov | Both pages reviewed as a first-time lecturer and student would use them; one day with two lessons run on separate devices | Done |
 | 30 Nov | Submission | |
 | 8 Dec | Demo in class | |
 
 ## 7. Rules we keep
 
-- **No face recognition, and no stored pictures of people.** The photo is used to count. It is deleted when the lesson ends; only the numbers stay.
+- **No face recognition, and no kept collection of pictures of people.** The photo is used to count. It is kept for one week after the lesson, so that a student can appeal ("I was there"), and is then deleted by itself; only the numbers stay.
+- **A student is done after the scan.** The site never holds him: marking himself in the photo can wait, up to a week.
+- **A person decides, not the computer.** The system counts and shows a mismatch; the lecturer decides what to do about it.
 - **A student is identified by the account of his own phone** (the e-mail on the class list). Nobody types a password into the site.
 - **The computer never grades.** The homework check says what is missing; the lecturer gives the grade.
 - **A student's homework check is private.** The lecturer does not see it.

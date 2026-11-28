@@ -22,7 +22,8 @@ sequenceDiagram
     S->>D: markMe(lesson, token)
     D->>D: on the class list? first time? the token exists and is under 12 s old?
     D-->>S: registered
-    D-->>L: the student appears in "Who is here"
+    S->>S: "You are registered": the scan button is gone, he may close the site
+    D-->>L: the student appears in "Who registered"
     alt a photo of the code
         S->>S: nothing changes between pictures, so nothing is read
     else the code is older than the one before the current
@@ -51,12 +52,19 @@ sequenceDiagram
     opt no box on the student
         S->>D: requestBox(where he sits)
         D-->>L: the request is drawn on the photo
+        D-->>S: "your request was sent, you are registered": the photo closes, he does not wait
         L->>D: resolveBoxRequest(approve or reject)
     end
-    L->>D: endSession(the four numbers)
+    L->>D: endSession(the four numbers, keep the photo until: today + 7 days)
+    D-->>S: scanning is closed. A student who did not mark himself can still do it
+    Note over L,D: one week later, the next time the lecturer's page is open
+    L->>D: forgetPhoto(the four numbers)
     D->>D: delete the photo, who marked which box, the requests
     D-->>S: the photo is gone
 ```
+
+The student is never held by this diagram: after `chooseFace`, after `requestBox`, and after "I can't find myself",
+his phone closes the photo and says in one line where he stands.
 
 ## 3. A poll (use case 8)
 

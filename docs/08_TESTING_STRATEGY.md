@@ -11,21 +11,25 @@ The design stands on a few promises. Each has tests that fail if the promise bre
 | 3 | A student registers once, with a code that is at most 10 seconds old, and only for himself. | TC-PL-4; TC-SRV-2, 3, 12 |
 | 4 | Each user sees only what is his. | TC-SRV-4, 16, 19, 21; the rules file |
 | 5 | A whole class can act in the same seconds. | TC-SRV-23: 40 automatic students |
-| 6 | No picture of a person is kept after the lesson or leaves the system. | TC-FACE-11; TC-SRV-22; TC-ZIP-2; browser test |
+| 6 | No picture of a person is kept after the appeal week (7 days) or leaves the system. | TC-FACE-11, 12; TC-SRV-22; TC-ZIP-2; browser test |
 | 7 | The numbers of a lesson (pace, filler words) are right and the same every time. | TC-TRN-1 … 9; nine real lessons |
 | 8 | The homework check is private, anonymous towards classmates, limited to 5 a day, and never a grade. | TC-AI-5, 6; TC-HW-5, 6; TC-SRV-19; TC-WRK-5, 6; browser test |
 | 9 | The AI key never reaches a student's browser or the repository. | TC-WRK-1 … 7; TC-SRV-11; TC-SW-2; a key scan before every commit |
+| 10 | A registered student is never held by the site, and registers again in the next lesson of the same day. | TC-FACE-13; TC-SCH-5, 6; browser test; the two-device day |
+| 11 | The lecturer adds a student by his name, with no e-mail, also after the lesson. | browser test; the two-device day |
+| 12 | The code on the projector is as high as the screen. | browser test (the code is measured) |
 
 ## 2. The levels
 
 | Level | What runs | How to run | Size |
 |---|---|---|---|
-| **Logic** | The pure functions of `web/js/core`, the prompts, the AI Worker. No browser, no network, no packages. | `npm test` | 91 tests, under 20 s |
-| **Camera simulation** | Inside the logic tests: the code is "filmed" by a simulated phone at 30 pictures a second, with sensor noise, a shaking hand and a small far code. Attacks: one photo, joined photos (3 to 90), a burst of 3, a frozen picture. | `npm test` | 12 of the 91 |
+| **Logic** | The pure functions of `web/js/core`, the prompts, the AI Worker. No browser, no network, no packages. | `npm test` | 95 tests, about 25 s |
+| **Camera simulation** | Inside the logic tests: the code is "filmed" by a simulated phone at 30 pictures a second, with sensor noise, a shaking hand and a small far code. Attacks: one photo, joined photos (3 to 90), a burst of 3, a frozen picture. | `npm test` | 12 of the 95 |
 | **Rules** | The local server's rules, one action at a time: who may do what, and what each user is sent. The same checks as `firestore.rules`. | `python -m unittest server/test_server.py` | 22 tests, about 1 s |
 | **Automatic class** | 40 automatic students over real HTTP, all at once: sign in, register, mark themselves in the photo, comment, vote. Checks that everything is right and how long it took. | part of the rules tests (TC-SRV-23) | 240 requests in about 0.5 s |
-| **Automatic lesson in a browser** | A lecturer and students in a real browser go through a whole lesson on the real pages: attendance, photo, challenge, end of lesson, sheet and Excel, comment, poll, recorded lesson, homework. The phone's camera is replaced by a moving picture of the board. | `npm run test:browser` (needs Playwright once) | 35 checks, about 40 s |
-| **Planted bugs** | Eight bugs are planted one at a time in a copy of the project; a test must catch each. | `python tools/planted_bugs.py` | 8 of 8 caught |
+| **Automatic lesson in a browser** | A lecturer and students in a real browser go through whole lessons on the real pages: attendance, the big code, adding by hand, photo, challenge, end of lesson, the appeal week, sheet and Excel, a second lesson on the same day, comment, poll, recorded lesson, homework, a lesson left open, the demo alone. The phone's camera is replaced by a moving picture of the board. | `npm run test:browser` (needs Playwright once) | 54 checks, about 1 minute |
+| **Two devices** | The lecturer's PC and two phones are separate browsers that share only the network, with the real local server over HTTPS: one day with two lessons. | `npm run test:devices` | 18 checks, about 25 s |
+| **Planted bugs** | Eleven bugs are planted one at a time in a copy of the project; a test must catch each. | `python tools/planted_bugs.py` | 11 of 11 caught |
 | **Real phones** | The lecturer's computer and board, several phones, front and back rows. | By hand, checklist in section 6 | |
 | **Real AI** | The real service with our private key, through our own pages. | By hand | |
 
@@ -46,6 +50,19 @@ register a second time, and take a classmate's box. Expected: 40 registrations, 
 - One student gets a **frozen** picture of the code, which is what a forwarded photo is. He must not be registered.
 - One student scans with the internet cut off. He must be told that he is not registered.
 - The AI's answers are faked: a good answer for the homework check, a broken one for the lesson report (the page must still show the numbers).
+- The same student registers in a **second lesson on the same day**. A lesson is left open: after 30 minutes the page asks "the same lesson?", after 7 hours it is closed.
+- The big code is **measured**: it must be as high as the screen.
+- The demo alone: the sample class registers, marks itself in the sample photo and answers a question.
+
+**One day on separate devices (`web/test/browser/two-devices.cjs`).** The test starts the real local server with an
+empty database, and opens three browsers that share nothing: the lecturer's PC and two phones. The code that the
+phone films is the one the PC really published to the server.
+
+1. Lesson 1: student A films the code and is registered on the PC; he marks himself in the photo and the photo closes.
+2. Student B is added by hand, by name. He asks for a box, is not held, and the lecturer approves it.
+3. Lesson 2, the same day: A's phone moves to the new lesson and he registers again. He leaves the site and comes back: still registered.
+4. After the lesson the lecturer accepts an appeal by hand, and B sees it on his phone.
+5. The sheet has V and M in the right places for both lessons.
 
 ## 4. Bugs that the tests found
 
@@ -57,10 +74,14 @@ register a second time, and take a classmate's box. Expected: 40 registrations, 
 | Nine real lessons | Every real recording has one microphone and one name, so the tip "long time with no other speaker" was given for every lesson. | Speaker numbers only when two speakers are named. |
 | Real phone, 9 Nov | A phone's night mode joined several pictures and read our first code. | The code was redesigned: every joined picture is grey (TC-QR-3, 4). |
 | Reading the texts file | One text key was written twice, so a table title showed the wrong word. | TC-I18N-1 now fails when a key is written twice. |
+| Our own run on a phone, 28 Nov | After registering, the student was held inside the class photo; a request for a box waited with no answer; the second lesson of the day could not be registered for; adding by hand asked for an e-mail. | Decisions 30, 31, 32. The browser lesson and the two-device day now check each of them. |
+| A script that walks the student's page, 28 Nov | The zoom buttons covered a corner of the class photo: a student who sat there could not tap himself. | The buttons moved under the photo. |
+| Browser lesson, 29 Nov | The lecturer's page stopped on load: a list was used one line before it was created (twice, in two new features). | Created at the top of the page's code; the browser lesson fails on any page error. |
+| Making the manual's pictures, 29 Nov | "Big code for the projector" was 210 px wide, since the new design. | Fixed; the browser lesson measures the code. |
 
 ## 5. Planted bugs
 
-`python tools/planted_bugs.py` plants each bug in a copy and runs the tests (28 November 2026):
+`python tools/planted_bugs.py` plants each bug in a copy and runs the tests (29 November 2026):
 
 | Planted bug | Caught by |
 |---|---|
@@ -69,9 +90,12 @@ register a second time, and take a classmate's box. Expected: 40 registrations, 
 | A mismatch is noticed only above 30% | TC-FACE-8, TC-SH-5 |
 | The speaker's real name is stored | TC-TRN-7 |
 | The dark squares of the code keep one colour (a photo could read it) | TC-QR-3, 4, 9, 11 |
-| Ending a lesson keeps the photo | TC-SRV-22 |
+| Deleting the class photo leaves it in the data | TC-SRV-22 |
+| A class photo is kept for ever | TC-FACE-12 |
 | A late submission counts as on time | TC-HW-2, TC-ZIP-2 |
 | A student may read the lecturer's report | TC-SRV-21 |
+| A lesson that nobody ended stays open for ever | TC-SCH-6 |
+| A student who asked for a box is held in the class photo | TC-FACE-13 |
 
 ## 6. Tests by class
 
@@ -83,25 +107,27 @@ What the tests of the main classes show:
 | `FlickerSchedule` | A clean drawing of the code reads; one picture is random; joined pictures are grey. |
 | `ChangeMap`, `ScanEngine` | A film of the code reads within 2 s, also shaking; a frozen picture gives nothing; a small far code is found and read after zoom. |
 | `payload.js` | The text of the code; random tokens; current and previous accepted, older refused. |
-| `faces.js` | Joining boxes of two finders; a tap hits the nearest box; one student per box; registered against counted with 3%; what is kept at the end. |
+| `faces.js` | Joining boxes of two finders; a tap hits the nearest box; one student per box; registered against counted with 3%; the appeal week and what is kept after it; the one next step of a student. |
 | `sheet.js`, `xlsx.js` | A row per student, a column per lesson, the check rows; the Excel file opens and keeps Hebrew. |
 | `quiz.js` | 2 to 6 answers; a poll has no correct answer; closes after two minutes; points; bars. |
 | `transcript.js` | Zoom, Meet and Teams files; who spoke; pace and filler words; tips from fixed limits; no names in the stored text. |
 | `assignments.js` | Deadline with a time; late by how much; 5 checks a day; reading the AI's answer safely. |
 | `prompts.js` | What is sent to the AI: the assignment's text, anonymous classmates, no grade; work is data, not orders. |
-| `FakeStore`, `LanStore` + `server.py` | Every rule: once, only mine, hidden codes, hidden answers, lecturer-only report, photo deleted at the end. |
+| `schedule.js` | A lesson opens by itself at its time; one lesson is open at a time; a forgotten lesson is closed. |
+| `FakeStore`, `LanStore` + `server.py` | Every rule: once, only mine, hidden codes, hidden answers, lecturer-only report, photo kept for the appeal week and then deleted. |
 | `FirebaseStore` + `firestore.rules` | The same rules written for Firebase. Not run automatically: see section 8. |
 | `worker/src/index.js` | The lecturer may ask anything; a student only a homework check, 5 a day; other sites and visitors are refused. |
 
-## 7. Results (28 November 2026)
+## 7. Results (29 November 2026)
 
 | Suite | Result |
 |---|---|
-| Logic and camera simulation (`npm test`) | 91 of 91 |
+| Logic and camera simulation (`npm test`) | 95 of 95 |
 | Rules and the automatic class (`unittest`) | 22 of 22 |
-| Automatic lesson in a browser | 35 of 35 checks |
-| Planted bugs | 8 of 8 caught |
-| Hebrew and English texts | the same 385 keys in both |
+| Automatic lesson in a browser | 54 of 54 checks |
+| One day on two devices with the real local server | 18 of 18 checks |
+| Planted bugs | 11 of 11 caught |
+| Hebrew and English texts | the same 432 keys in both |
 
 Measured:
 
@@ -131,7 +157,7 @@ Measured:
 
 - **The new texts for the AI (28 Nov).** The requests for the summary, the lecturer's report and the student's check changed on 28 Nov. Their shape is tested (TC-AI-1, 5, 8) and the pages are tested with faked answers. They were not yet run again with the real AI. This is step 1 of the checklist below.
 - **Firebase's own rules.** They are the same checks as the local server's (tested), written in Firebase's language. They were not run automatically, and the copy that is published in the Firebase project is older than the one in this repository.
-- **A full class of real phones on Firebase.** Tested so far: the demo mode, the local server, the automatic class.
+- **A full class of real phones on Firebase.** Tested so far: the demo mode, the local server (also with separate devices), the automatic class.
 
 **Checklist before the demo (real devices):**
 
@@ -139,9 +165,10 @@ Measured:
 |---|---|---|
 | 1 | With the real AI: upload the sample transcript, press both buttons; run one homework check | A summary, a report, a check; note the seconds |
 | 2 | Open the site on 3 different phones | Loads, Hebrew, sign-in works |
-| 3 | Start a lesson, "QR to projector", scan from the front row | Registered within 2 s |
+| 3 | Start a lesson, "Big code for the projector", scan from the front row | Registered within 2 s; the phone says "You are registered" and has no scan button |
 | 4 | Scan from the last row with + | Registered within 5 s |
 | 5 | Photograph the code with the normal camera, send it, scan the photo | Not registered |
 | 6 | Take the class photo, fix one box, save; mark yourself on a phone | "Registered N · in the photo M"; "marked themselves" grows |
-| 7 | End the lesson; open the sheet; download the Excel | The photo is gone; the check rows show; the file opens |
+| 7 | End the lesson; open the sheet; download the Excel | The page says until when the photo is kept; the check rows show; the file opens |
+| 7a | Start a second lesson on the same day; scan again with the same phone | Registered in the second lesson too |
 | 8 | One-tap poll; an anonymous comment | Opens on the phones; the comment has no name |

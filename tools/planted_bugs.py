@@ -38,6 +38,10 @@ BUGS = [
      "if (due === 0 || !submittedAt || submittedAt <= due)", "if (true)", "js"),
     ("a student may read the lecturer's report", "server/server.py",
      '"transcript": sub["transcript"],', '"transcript": sub["transcript"], "coach": sub.get("coach"),', "py"),
+    ("a lesson that nobody ended stays open for ever", "web/js/core/schedule.js",
+     "return s.endedAt === null && now - s.startedAt > LESSON.MAX_HOURS * 3600 * 1000;", "return false;", "js"),
+    ("a student who asked for a box is held in the class photo", "web/js/core/faces.js",
+     "        return 'asked';", "        return 'mark';", "js"),
 ]
 
 

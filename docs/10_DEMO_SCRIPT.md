@@ -19,15 +19,15 @@ what the class is seeing. Four slides only; the rest is the live system.
 | Time | On the screen | What we say while it runs |
 |---|---|---|
 | 0:00 | **Slide 1:** the name, one line, a QR to the site | "SmartClass is one site for the lesson. We start with attendance, with you, now." |
-| 0:15 | "Start lesson" → "QR to projector". The volunteers scan. Names appear in "Who is here". | "The code flickers thirty times a second. Every single picture of it is random dots, so a photo sent to a friend at home shows nothing. The phone films it for a second and reads what changes. The code itself is replaced every five seconds." |
+| 0:15 | "Start lesson" → "Big code for the projector". The volunteers scan. Their phones say "You are registered". Names appear in "Who registered". | "The code flickers thirty times a second. Every single picture of it is random dots, so a photo sent to a friend at home shows nothing. The phone films it for a second and reads what changes. The code itself is replaced every five seconds." |
 | 0:45 | On the phone: "Take a class photo" → the boxes → "Save and show to students". The line "Registered 5 · in the photo 5. They match." (or the mismatch in red). | "We count people; we do not recognise faces. The lecturer sees two numbers: who registered, and how many are really in the room." |
-| 1:15 | The volunteers tap themselves. "Marked themselves" climbs. | "Each student marks himself, one tap. One student per box. When the lesson ends the photo is deleted; only the numbers stay." |
+| 1:15 | The volunteers tap themselves. "Marked themselves" climbs. | "Each student marks himself, one tap, and the photo closes: he is done. One student per box. The photo is kept one week for appeals and then deleted; only the numbers stay." |
 | 1:45 | A volunteer writes "I did not understand anything", anonymous. It appears on the board. | "For the student who will not raise a hand. The lecturer can also ask for comments only after the lesson, and gets them as Excel." |
 | 2:10 | One tap on "Did you understand?". Buttons on the phones, bars on the board. | "One tap. It closes by itself after two minutes." |
 | 2:40 | "Upload a transcript": the file of our 3-minute recording. Four numbers appear at once. Then "Summary for students", then "Report for the lecturer". | "This is the text file Zoom saves next to a recording. Pace and filler words are counted here, with no AI, so they are the same every time. The summary is for the students. The report is for the lecturer only: what was not clear, what he promised and did not do." |
 | 3:30 | A student's phone (or a second window): the assignment, our repository link, "AI check before submitting". The list: met, partly, missing. | "The lecturer only uploads a PDF and a date, as today. The check belongs to the student, before submitting: what is missing, compared with the class with no names. Five a day, and never a grade." |
-| 4:20 | "Attendance sheet": the rows, and under them registered / in the photo / mismatch. "Download XLSX". Then "End lesson". | "This is what the lecturer keeps: an Excel sheet, and the lessons where the numbers did not match." |
-| 4:40 | **Slide 2:** the block diagram. **Slide 3:** the numbers of the tests. **Slide 4:** QR to GitHub. | "One website, logic apart from the pages, three places for the data. 91 and 22 tests, forty automatic students, eight planted bugs caught. Everything is in the repository." |
+| 4:20 | "Attendance sheet": the rows, and under them registered / in the photo / mismatch. "Download XLSX". Then "End the lesson". | "This is what the lecturer keeps: an Excel sheet, and the lessons where the numbers did not match." |
+| 4:40 | **Slide 2:** the block diagram. **Slide 3:** the numbers of the tests. **Slide 4:** QR to GitHub. | "One website, logic apart from the pages, three places for the data. 95 and 22 tests, forty automatic students, a whole day on separate devices, eleven planted bugs caught. Everything is in the repository." |
 
 Waiting for the AI (about 10 s for the summary, 25 s for the check) is talking time. If it takes longer, open the lesson "backup".
 
@@ -35,7 +35,7 @@ Waiting for the AI (about 10 s for the summary, 25 s for the check) is talking t
 
 1. **SmartClass**: one line ("one site for the lesson: attendance, comments, polls, lesson report, homework check"), our names, a QR to the site.
 2. **How it is built**: the block diagram of [05_COMPONENTS.md](05_COMPONENTS.md).
-3. **How we know it works**: 91 + 22 tests · 40 automatic students · a lesson in a real browser · 8 planted bugs caught · a photo never registers.
+3. **How we know it works**: 95 + 22 tests · 40 automatic students · lessons in a real browser (54 checks) · one day on separate devices (18 checks) · 11 planted bugs caught · a photo never registers.
 4. **Questions**: a QR to the repository.
 
 ## 4. If something fails
@@ -55,10 +55,13 @@ Waiting for the AI (about 10 s for the summary, 25 s for the check) is talking t
 | A student scans and leaves? | He has no box to mark in the photo, and the count is one short: "registered 38 · in the photo 37". The lecturer chooses when to take the photo. |
 | A friend shows the code on a video call? | Video calls lose most of the flicker (our Zoom test: not readable). If it works, the friend at home still has no box in the photo. |
 | Why does every student mark himself in every lesson? You said only on a mismatch. | A count says how many, not who. One tap while the lecturer teaches, and the lecturer starts nothing. It is our decision; the cost is that tap. |
-| Do you keep our pictures? | No. The photo is deleted when the lesson ends. Only four numbers stay. It is never exported. |
+| Do you keep our pictures? | For one week only, for appeals ("I was there"); then the photo is deleted by itself and four numbers stay. The lecturer can delete it at once. It is never exported. |
 | Is that face recognition? | No. The finder draws boxes on people so they can be counted. It does not know who anybody is; each student says which box is his. |
 | The flicker hurts the eyes. | It is on the board for the attendance minute only. A student who should not look tells the lecturer and is added by hand. |
-| No internet on my phone? | The phone says at once that the scan was not registered. The student tells the lecturer, who adds him by hand. |
+| No internet on my phone? | The phone says at once that the scan was not registered. The student tells the lecturer, who adds him by hand: a list of names, one tap. |
+| Do I have to stay on the site after scanning? | No. "You are registered" is final. Marking yourself in the photo can wait, up to a week. |
+| A second lesson on the same day? | It is a new lesson: the phone offers to scan again. One lesson is open at a time. |
+| The lecturer forgot to end the lesson. | The page asks "the same lesson?" the next time it is opened, and closes a lesson that is open for six hours. |
 | Why can the lecturer not run the homework check? | An assignment is given as a PDF and a date. The check is for the student, before submitting, so the grade is not a surprise. Running it over a whole list for the checker is a next step; it is not built. |
 | How does the comparison with the class work without showing my work? | Each check leaves one sentence about the work, with no name, under a random number. The next student's check reads those sentences only. |
 | Where is the AI key? | Not in the site and not on GitHub. In a small service of ours that checks who is asking. |
