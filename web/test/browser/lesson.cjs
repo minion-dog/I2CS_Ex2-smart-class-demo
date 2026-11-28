@@ -500,7 +500,16 @@ async function main()
     check('opening the site on a lesson that is open for a while asks "the same lesson?"', (await L.textContent('#still-text')).includes('Lesson 3'));
     await L.click('#still-yes');
     check('"Yes, go on" keeps the lesson and its code', await L.isHidden('#still-open') && await L.isVisible('#qr'));
+    await S2.click('#tabs button[data-tab="scan"]');
+    await S2.waitForSelector('#demo-join:not([hidden])');
+    await S2.click('#demo-join');
+    await S2.waitForSelector('#me-state:not([hidden])');
     await moveStart(7 * 60);
+    await S2.reload();                                // a student opens the site seven hours later; nobody ended the lesson
+    await S2.waitForSelector('#scan-title');
+    await S2.waitForTimeout(800);
+    check('a lesson that was forgotten open is not shown to a student as today\'s lesson',
+        await S2.isHidden('#me-state') && !(await S2.textContent('#hero-title')).includes('Lesson 3'));
     await L.reload();
     await L.waitForSelector('#no-session:not([hidden])');
     const leftOpen = await L.evaluate(() => Object.values(JSON.parse(localStorage.getItem('smartclass-demo-v1')).sessions).filter((x) => x.endedAt === null).length);
