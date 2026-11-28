@@ -11,7 +11,7 @@
 //
 // Storage:
 //   assignment  { title, requirements (the PDF's text, for the AI), dueAt (ms, 0 = none),
-//                 due ('YYYY-MM-DD', for old data and the Android app), pdf {name, size, parts} }
+//                 due ('YYYY-MM-DD', kept for data saved before dueAt existed), pdf {name, size, parts} }
 //   pdf parts   base64 text cut into pieces (a Firestore document holds 1 MB at most)
 //   checks      { day, n } per student and assignment: AI checks used today
 //   digest      one anonymous sentence per student ("what this work contains"),
@@ -35,8 +35,8 @@ export const STATUS = Object.freeze({ MET: 'met', PARTLY: 'partly', MISSING: 'mi
 const STATUSES = new Set([STATUS.MET, STATUS.PARTLY, STATUS.MISSING]);
 
 /**
- * The deadline in milliseconds. New assignments keep dueAt; old ones (and the
- * Android form) keep only a date, which counts until the end of that day.
+ * The deadline in milliseconds. New assignments keep dueAt; old ones keep only
+ * a date, which counts until the end of that day.
  * @param {{dueAt?:number, due?:string}} a - assignment
  * @returns {number} ms since 1970, or 0 when there is no deadline
  */
