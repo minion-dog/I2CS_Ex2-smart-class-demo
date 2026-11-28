@@ -300,6 +300,10 @@ async function mark(send)
             setResult(t('scanAlready'), 'ok');      // registered before: nothing changes
             return;
         }
+        if (face.record !== null)
+        {
+            return;                                 // registered meanwhile (added by hand): an old error must not stay on the page
+        }
         if (e.message === 'offline')
         {
             setResult(t('scanOffline'), 'error');

@@ -285,15 +285,25 @@ async function main()
     // so the picture shows the scanner at work and nothing is registered by it
     const openId = await S.evaluate(() => Object.values(JSON.parse(localStorage.getItem('smartclass-demo-v1')).sessions).find((x) => x.endedAt === null).id);
     await pointCameraAtBoard(S, openId);
-    for (let attempt = 0; attempt < 4; attempt++)
+    // The picture must show the scanner at work. A scan takes about a second, so the picture
+    // is taken half a second after the camera opens, and checked: it is taken again when
+    // the scan ended in the middle of it.
+    const atWorkNow = () => S.evaluate(() => !document.getElementById('scanner').hidden
+        && !/done/.test(document.getElementById('scan-guide').className) && document.getElementById('video').readyState >= 2);
+    let atWork = false;
+    for (let attempt = 0; attempt < 8 && !atWork; attempt++)
     {
+        await S.waitForSelector('#scan-start:not([hidden])');
         await S.click('#scan-start');
-        await S.waitForSelector('#finder:not([hidden])', { timeout: 20000 });
+        await S.waitForSelector('#scanner:not([hidden])');
+        await S.waitForTimeout(450);
+        atWork = await atWorkNow();
         await shot(S, '06-student-scan');
-        if (await S.isVisible('#scanner'))
-        {
-            break;                                      // the picture was taken while the camera was on
-        }
+        atWork = atWork && await atWorkNow();
+    }
+    if (!atWork)
+    {
+        throw new Error('the scan picture was not taken while the scanner was at work');
     }
     await S.evaluate(() =>
     {
@@ -303,6 +313,7 @@ async function main()
             stop.click();                               // the camera is still on: turn it off
         }
     });
+    await S.waitForTimeout(1500);                       // a scan that was just read gets its answer ("not valid") before we go on
     await press(S, 'demo-join');                        // the demo's "registered" (the real site: the scan)
     await S.waitForSelector('#me-state:not([hidden])');
     await S.waitForTimeout(300);
