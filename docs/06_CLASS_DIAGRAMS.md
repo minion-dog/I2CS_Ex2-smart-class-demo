@@ -1,388 +1,247 @@
-# Low-level class diagrams
+# Low-level design: classes and data
 
-The diagrams show the real classes and functions in the code (names as in the source). JavaScript
-modules that export plain functions are drawn as `<<module>>` classes.
+Three diagrams that we really use: what is stored, the data layer, and the classes of the code on the board.
+The rest of the logic is plain functions; they are listed in a table with their tests (section 4).
+All names are the names in the source.
 
-## 1. The flicker QR (attendance core)
-
-Screen side (`FlickerSchedule`, `NoisyQrDisplay`) and scanner side (`ChangeMap`, `AveragingScanner`).
-The Java app has the same classes (`FlickerSchedule.java`, `ChangeMap.java`, `QrNoiseView.java`, `QrAnalyzer.java`).
+## 1. What is stored
 
 ```mermaid
 classDiagram
     direction LR
-    class NOISE {
-        <<constants>>
-        PHASE_MS = 33
-        HOLD = 8
-        FRAMES = 25
-        BLUR_SIGMA = 1.5
-        ERROR_CORRECTION = "Q"
-        QUIET_ZONE = 2
+    class Student {
+        email
+        first
+        last
+        id
     }
-    class Payload {
-        <<module payload.js>>
-        CODE: PREFIX "SC2", ROTATE_MS 30000, TOKEN_CHARS 14, SESSION_CHARS 10
-        +encodePayload(sessionId, token) string
-        +decodePayload(text) object
-        +newToken() string
-        +newSessionId() string
-        +isCurrentCode(createdMs, nowMs) boolean
+    class Lesson {
+        id
+        title
+        startedAt
+        endedAt
+        commentsLive
+        summary
+        headcount: v, count, inPerson, confirmed, notFound
     }
-    class FlickerSchedule {
-        +size: int
-        +total: int
-        +seed: int
-        -slow: Uint8Array
-        -offset: Uint8Array
-        +FlickerSchedule(matrix, seed)
-        +frame(phase) Uint8Array
+    class Code {
+        token
+        createdAt
     }
-    class NoisyQrDisplay {
-        -canvas: HTMLCanvasElement
-        -plan: FlickerSchedule
-        -lastPhase: int
-        -running: boolean
-        +setText(text)
-        +start()
-        +stop()
-        -draw(phase)
+    class Registration {
+        email
+        status: present or manual
+        scannedAt
+        face
+        photoV
     }
-    class ChangeMap {
-        -length: int
-        -capacity: int
-        -side: int
-        -last: Uint8ClampedArray
-        -diffs: Uint8ClampedArray[]
-        -sum: Float64Array
-        -cx: int
-        -cy: int
-        +push(grey)
-        +count() int
-        +hasSignal() boolean
-        +activeBox() Box
-        +image(side) Uint8ClampedArray
-        +reset()
-        -boxMask(side) Uint8Array
+    class ClassPhoto {
+        v
+        image
+        boxes: id, x, y, w, h
     }
-    class AveragingScanner {
-        -video: HTMLVideoElement
-        -onText: function
-        -view: HTMLCanvasElement
-        -map: ChangeMap
-        -crop: Crop
-        -zoomedAt: number
-        -digitalZoom: number
-        +start()
-        +stop()
-        +setZoom(factor)
-        +maxZoom() number
-        -processFrame()
-        -zoomIfSmall()
-        -unzoom()
-        -tryDecode()
-        -show(rgba)
+    class Comment {
+        text
+        visibility: public or private
+        authorName or none
+        createdAt
     }
-    class helpers {
-        <<module noisyqr.js>>
-        +matrixFromText(qrcodeLib, text) Matrix
-        +squaresToGrey(squares, total, scale)
-        -bestShift(frame, last, n)
-        -searchShift(frame, last, n, cx, cy, radius, step)
-        -gaussianBlur(img, w, h, sigma)
-        -otsu(img) int
-        -mix(seed, i, epoch, salt) int
+    class Poll {
+        title
+        questions: q, options, seconds
+        state
     }
-    NoisyQrDisplay --> FlickerSchedule : draws
-    NoisyQrDisplay ..> Payload : shows
-    FlickerSchedule ..> helpers : matrixFromText, mix
-    AveragingScanner *-- ChangeMap : owns
-    AveragingScanner ..> Payload : decodePayload (in student.js)
-    ChangeMap ..> helpers : bestShift, blur, otsu
-    FlickerSchedule ..> NOISE
-    ChangeMap ..> NOISE
+    class Answer {
+        uid
+        index
+        option
+        at
+    }
+    class TranscriptPiece {
+        index
+        text
+    }
+    class LecturerReport {
+        stats
+        report
+    }
+    class Assignment {
+        title
+        requirements
+        dueAt
+        pdf
+    }
+    class Submission {
+        email
+        repoUrl
+        files
+        receivedAt
+        grade
+        feedback
+    }
+    class ClassSentence {
+        line
+    }
+    Lesson "1" *-- "many" Code : hidden from students
+    Lesson "1" *-- "many" Registration
+    Lesson "1" *-- "0..1" ClassPhoto : deleted when the lesson ends
+    Lesson "1" *-- "many" Comment
+    Lesson "1" *-- "many" Poll
+    Poll "1" *-- "many" Answer
+    Lesson "1" *-- "many" TranscriptPiece : no names
+    Lesson "1" *-- "0..1" LecturerReport : lecturer only
+    Student "1" --> "many" Registration
+    Assignment "1" *-- "many" Submission
+    Assignment "1" *-- "many" ClassSentence : anonymous
+    Student "1" --> "many" Submission
 ```
 
-## 2. The data layer (Strategy pattern)
+- `Registration.face` and `photoV` say which box the student marked on which photo. After the lesson the photo is gone, so they only say "he marked himself".
+- `Lesson.headcount` is what stays of the photo: numbers.
+- A student's homework check is not in the diagram: it is kept on his own device.
+
+## 2. The data layer
+
+One interface, three stores. `store.js` picks one by the address of the page.
 
 ```mermaid
 classDiagram
     direction TB
     class Store {
         <<interface>>
-        +kind: string
-        +onAuth(cb) unsubscribe
-        +signInGoogle()
-        +signInLecturer(email, password)
-        +signOut()
-        +saveRoster(entries)
-        +listRoster() Student[]
-        +createSession(title) string
-        +updateSession(id, fields)
-        +watchSessions(cb) unsubscribe
-        +publishCode(sid, token)
-        +markMe(sid, rec) string
-        +setAttendance(sid, email, status)
-        +watchAttendance(sid, cb) unsubscribe
-        +loadAttendance(ids) object
-        +addComment(sid, c)
-        +watchComments(sid, cb) unsubscribe
-        +createQuiz(sid, quiz) string
-        +setQuizState(sid, qid, state)
-        +answerQuiz(sid, qid, index, option)
-        +watchQuizzes(sid, cb) unsubscribe
-        +loadAiKey() string
-        +idToken() string
-        +savePhoto(sid, photo)
-        +watchPhoto(sid, cb)
-        +chooseFace(sid, v, face)
-        +watchTakenFaces(sid, v, cb)
-        +freeFace(sid, v, face, email)
-        +addTranscript(sid, index, text)
-        +createAssignment(a) string
-        +submit(aid, s)
-        +updateSubmission(aid, email, fields)
+        kind
+        onAuth(cb)
+        signInGoogle()
+        createSession(title)
+        endSession(id, headcount)
+        publishCode(sid, token)
+        markMe(sid, rec)
+        savePhoto(sid, photo)
+        chooseFace(sid, v, face)
+        addComment(sid, c)
+        createQuiz(sid, quiz)
+        answerQuiz(sid, qid, index, option)
+        addTranscript(sid, index, text)
+        saveCoach(sid, coach)
+        createAssignment(a)
+        takeCheck(aid)
+        submit(aid, s)
+        watch...(cb)
     }
     class FirebaseStore {
-        -config: object
-        -db: Firestore
-        -auth: Auth
-        +init()
-        -resolveRole(user)
-        -writeMark(sid, status, token)
-        -live(build, cb)
+        kind = firebase
+        live(query, cb)
+        liveDoc(doc, cb)
+        idToken()
+        loadAiKey()
     }
     class FakeStore {
-        -state: object
-        -listeners: Set
-        -channel: BroadcastChannel
-        +signInAs(who)
-        +resetDemo()
-        -markWith(sub, status, token)
-        -visibleAttendance(sid)
-        -visibleComments(sid)
-        -commit()
-        -notify()
+        kind = demo
+        state
+        commit()
+        watch(compute, cb)
+        visibleAttendance(sid)
+        visibleComments(sid)
     }
     class LanStore {
-        -token: string
-        -online: boolean
-        +signInStudent(email)
-        -act(action) result
-        -refresh()
-        -accept(state)
-        -enqueue(action)
-        -flush()
-        -showPending(action)
+        kind = lan
+        act(action)
+        refresh()
+        enqueue(action)
+        flush()
     }
     class store_js {
-        <<module store.js>>
-        +getStore() Store
-        +demoMode() boolean
-        +lanMode() boolean
-        +modeSuffix() string
+        <<module>>
+        getStore()
+        demoMode()
+        lanMode()
     }
     Store <|.. FirebaseStore
     Store <|.. FakeStore
-    FakeStore <|-- LanStore : reuses the views
-    store_js ..> Store : creates one
+    FakeStore <|-- LanStore
+    store_js ..> Store : returns one
 ```
 
-## 3. Core logic and AI helpers
+- `FirebaseStore` talks to Firestore; `firestore.rules` decides what is allowed.
+- `LanStore` sends every change as one action to `server.py`, which checks it and answers with this user's view.
+- `FakeStore` keeps everything in the browser. It makes the same checks, so the pages behave the same.
+- The full list of calls is in [components](05_COMPONENTS.md), section 2.
+
+## 3. The code on the board
 
 ```mermaid
 classDiagram
     direction LR
-    class classlist {
-        <<module classlist.js>>
-        +parseCsv(text) string[][]
-        +rosterFromRows(rows) Student[]
-        +normaliseEmail(email) string
+    class payload_js {
+        <<module>>
+        CODE: ROTATE_MS 5000
+        encodePayload(sessionId, token)
+        decodePayload(text)
+        newToken()
+        isCurrentCode(createdMs, nowMs)
     }
-    class sheet {
-        <<module sheet.js>>
-        STATUS: PRESENT, ZOOM, MANUAL
-        +buildAttendanceSheet(roster, sessions, attendance) string[][]
+    class FlickerSchedule {
+        size
+        frame(phase)
     }
-    class xlsx {
-        <<module xlsx.js>>
-        +writeXlsx(sheetName, rows) Uint8Array
-        +readXlsx(bytes) string[][]
+    class NoisyQrDisplay {
+        setText(text)
+        start()
+        stop()
     }
-    class ai {
-        <<module ai.js>>
-        +initAi(store) boolean
-        +aiReady() boolean
-        +transcribe(audio, language) string
-        +chat(messages) string
+    class ChangeMap {
+        push(grey)
+        hasSignal()
+        activeBox()
+        image(side)
+        reset()
     }
-    class gemini {
-        <<module gemini.js>>
-        GEMINI: MODEL, MAX_INLINE_BYTES
-        +toGeminiBody(messages) object
-        +textOf(data) string
-        +geminiChat(key, messages) string
-        +geminiTranscribe(key, audio, language) string
+    class ScanEngine {
+        handle(msg)
     }
-    class prompts {
-        <<module prompts.js>>
-        LIMITS
-        +summaryPrompt(title, transcript, uiLang)
-        +githubParts(url)
-        +pickRepoFiles(tree)
-        +submissionText(files)
-        +reviewPrompt(requirements, submission, peers, uiLang)
-        +reviewSummaryLine(review)
+    class AveragingScanner {
+        start()
+        stop()
+        setZoom(factor)
+        maxZoom()
     }
-    class github {
-        <<module github.js>>
-        +fetchRepoFiles(url) File[]
+    class guide_js {
+        <<module>>
+        boxOnScreen(box, side, crop, vw, vh, zoom)
+        hintFor(box, cameraPx, rounds)
     }
-    class faces {
-        <<module core/faces.js>>
-        FACES: MERGE_IOU, TRUST, NOT_FOUND
-        +mergeBoxes(boxes) Box[]
-        +trustLocal(raw) Box[]
-        +parseGeminiBoxes(text) Box[]
-        +tiles(w, h, side, overlap)
-        +hitTest(boxes, x, y) int
-        +boxAt(boxes, x, y, aspect) Box
-        +withIds(boxes) Box[]
-        +claimsOf(attendance, v) Map
-        +myStep(record, photo) string
-        +photoStats(boxes, attendance, v)
-    }
-    class facefind {
-        <<module ai/facefind.js>>
-        +findFaces(canvas, jpeg, status)
-        +findLocal(canvas, status)
-    }
-    class FaceView {
-        -mode: edit|pick|watch
-        -boxes: Box[]
-        +setPhoto(src, boxes, aspect)
-        +setTaken(ids, mine)
-        +setLabels(map)
-        +undo()
-        +crop(id, side) Canvas
-    }
-    class quiz {
-        <<module core/quiz.js>>
-        QUIZ: MAX_POINTS, MIN_POINTS, COLORS, SHAPES
-        +points(correct, elapsedMs, limitMs) int
-        +validateQuiz(draft)
-        +splitKey(quiz)
-        +scoreboard(answers, key, starts, limits, upTo)
-        +publishBoard(board)
-        +parseAiQuiz(text)
-    }
-    class schedule {
-        <<module core/schedule.js>>
-        +cleanSlots(slots)
-        +dueSlot(slots, sessions, now)
-        +newlyOpened(known, sessions)
-    }
-    class archive {
-        <<module core/archive.js>>
-        +buildArchive(data) File[]
-        +csv(rows) string
-        +safeName(name) string
-    }
-    archive ..> quiz : quiz results
-    archive ..> faces : names on faces
-    facefind ..> faces
-    facefind ..> ai : Gemini boxes
-    FaceView ..> faces : hitTest, boxAt
-    class LectureRecorder {
-        -store: Store
-        -sid: string
-        -recorder: MediaRecorder
-        -index: int
-        +start()
-        +stop()
-        -recordPiece()
-        -sendPiece(index, blob)
-    }
-    classlist ..> xlsx : reads .xlsx
-    sheet ..> xlsx : the lecturer downloads
-    github ..> prompts : githubParts, pickRepoFiles
-    LectureRecorder ..> ai : transcribe
-    prompts ..> ai : messages for chat
-    ai ..> gemini : calls
+    NoisyQrDisplay --> FlickerSchedule : asks what to draw
+    NoisyQrDisplay ..> payload_js : shows this text
+    AveragingScanner --> ScanEngine : sends frames (second thread)
+    ScanEngine *-- ChangeMap
+    AveragingScanner ..> guide_js : frame and hint
+    AveragingScanner ..> payload_js : the text that was read
 ```
 
-## 4. Pages (web UI)
+- **Lecturer side:** `FlickerSchedule` decides the colour of every square in every moment (30 a second). A dark square of the code keeps its colour for 8 moments; a light square changes every moment. Every single picture is random dots, and every average is grey.
+- **Student side:** `ChangeMap` measures how much each point changes over about 25 pictures. Points that change a lot are light squares; the map of changes is the code. A photo has no change, so it has no map.
+- `ScanEngine` runs on a second thread, so the camera picture on the phone does not freeze.
 
-```mermaid
-classDiagram
-    direction LR
-    class page_js { <<module page.js>> +startPage(role) }
-    class login_js { <<page index.html>> }
-    class lecturer_js { <<page lecturer.html>> -openLive(session) -renderAttendance(list) -showJoin() }
-    class student_js { <<page student.html>> -onScanned(text) -mark(send) -showWhere() -applyZoom(f) }
-    class comments_js { <<module comments.js>> +bindComments(store, user, sid, ui) }
-    class quiz_host_js { <<module quiz-host.js>> +setupQuizHost(store, ...) -runStage(quiz) }
-    class quiz_play_js { <<module quiz-play.js>> +setupQuizPlay(store, user, panel, reopen) }
-    class i18n_js { <<module i18n.js>> +t(key) +lang() +applyLanguage(root) +toggleLanguage() }
-    class dom_js { <<module dom.js>> +el(tag, attrs, children) +fill(parent, ...) +toast(text) +notify(text) +watchConnection(text) }
-    lecturer_js ..> page_js
-    student_js ..> page_js
-    lecturer_js ..> NoisyQrDisplay
-    student_js ..> AveragingScanner
-    lecturer_js ..> comments_js
-    student_js ..> comments_js
-    lecturer_js ..> quiz_host_js
-    student_js ..> quiz_play_js
-    page_js ..> i18n_js
-    page_js ..> dom_js
-```
+## 4. The logic modules
 
-## 5. Android app (Java)
+Plain functions, no screen and no network. Each is tested with no browser.
 
-```mermaid
-classDiagram
-    direction LR
-    class BaseActivity { <<abstract>> #keep(registration) }
-    class MainActivity
-    class LoginActivity
-    class StudentHomeActivity
-    class ScanActivity { -camera: Camera -zoomBy(step) -setZoom(ratio) -pinchToZoom() -markIfNew(payload) }
-    class QrAnalyzer { -map: ChangeMap -crop: int[] +analyze(image) -zoomIfSmall(w, h) -tryDecode() }
-    class LecturerHomeActivity { -create() -importRoster(uri) -exportSheet() }
-    class LiveSessionActivity
-    class QrNoiseView { -plan: FlickerSchedule +setText(text) }
-    class LectureActivity
-    class AssignmentsActivity
-    class Repo { <<singleton>> +get() Repo +createSession(title, done) +publishCode(sid, token) +markMe(sid, token) +loadAiKey(done) }
-    class Ai { <<Gemini>> +ready(c) +setKey(c, key) +chat(c, system, user) +transcribe(c, file) }
-    class Faces { <<core>> +hitTest(boxes, x, y) +myStep(scanned, face, photoV, v) +claimId(v, id) }
-    class FacePickActivity
-    class FacePickView
-    BaseActivity <|-- FacePickActivity
-    FacePickActivity *-- FacePickView
-    FacePickView ..> Faces
-    ScanActivity ..> FacePickActivity : after a scan
-    class QuizPlayActivity
-    BaseActivity <|-- QuizPlayActivity
-    StudentHomeActivity ..> QuizPlayActivity : a quiz opens by itself
-    LecturerHomeActivity ..> Ai : setKey from Repo
-    class ChangeMap
-    class FlickerSchedule
-    class Payload
-    BaseActivity <|-- StudentHomeActivity
-    BaseActivity <|-- ScanActivity
-    BaseActivity <|-- LecturerHomeActivity
-    BaseActivity <|-- LiveSessionActivity
-    BaseActivity <|-- LectureActivity
-    BaseActivity <|-- AssignmentsActivity
-    MainActivity ..> LoginActivity
-    ScanActivity *-- QrAnalyzer
-    QrAnalyzer *-- ChangeMap
-    LiveSessionActivity *-- QrNoiseView
-    QrNoiseView *-- FlickerSchedule
-    ScanActivity ..> Repo
-    LecturerHomeActivity ..> Repo
-    LiveSessionActivity ..> Repo
-    ScanActivity ..> Payload
-    LiveSessionActivity ..> Payload
-```
+| Module | Main functions | Tests |
+|---|---|---|
+| `core/noisyqr.js` | `FlickerSchedule`, `ChangeMap`, `matrixFromText` | TC-QR-1 … 11 |
+| `core/scan-engine.js` | `ScanEngine` | TC-QR-12 |
+| `core/payload.js` | `encodePayload`, `decodePayload`, `isCurrentCode` | TC-PL-1 … 4 |
+| `core/guide.js` | `boxOnScreen`, `hintFor`, `smooth` | TC-GD-1 … 3 |
+| `core/faces.js` | `mergeBoxes`, `hitTest`, `myStep`, `photoStats`, `compareWithScans`, `keptCount`, `markedInPhoto` | TC-FACE-1 … 11 |
+| `core/sheet.js` | `buildAttendanceSheet`, `commentsSheet`, `canCommentNow` | TC-SH-1 … 5 |
+| `core/xlsx.js` | `writeXlsx`, `readXlsx`, `makeZip` | TC-XL-1, 2; TC-ZIP-3 |
+| `core/classlist.js` | `parseCsv`, `rosterFromRows` | TC-CL-1 … 3 |
+| `core/quiz.js` | `validateQuiz`, `presetPoll`, `answerCounts`, `scoreboard` | TC-QZ-1 … 7 |
+| `core/transcript.js` | `parseTranscript`, `talkStats`, `tipsFromStats`, `cuesToText`, `parseCoach` | TC-TRN-1 … 9 |
+| `core/assignments.js` | `dueMs`, `lateBy`, `timeLeft`, `checksUsed`, `parseCheck`, `notSubmitted` | TC-HW-1 … 7 |
+| `core/archive.js` | `buildArchive`, `csv`, `safeName` | TC-ZIP-1, 2 |
+| `core/schedule.js` | `cleanSlots`, `dueSlot`, `newlyOpened` | TC-SCH-1 … 4 |
+| `core/reactions.js` | `cleanEmojis`, `tally` | TC-RX-1 … 3 |
+| `ai/prompts.js` | `summaryPrompt`, `coachPrompt`, `checkPrompt`, `pickRepoFiles` | TC-AI-1 … 8 |
+| `worker/src/index.js` | `handle` | TC-WRK-1 … 7 |
+| `server/server.py` | `apply_action`, `view_for`, `sign_in` | TC-SRV-1 … 23 |

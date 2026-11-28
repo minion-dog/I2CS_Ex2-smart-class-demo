@@ -1325,7 +1325,7 @@ function displayName(email)
  */
 function defaultTitle()
 {
-    return (lang() === 'en' ? 'Lecture ' : 'שיעור ') + new Date().toLocaleDateString(lang() === 'en' ? 'en-GB' : 'he-IL');
+    return (lang() === 'en' ? 'Lesson ' : 'שיעור ') + new Date().toLocaleDateString(lang() === 'en' ? 'en-GB' : 'he-IL');
 }
 
 /**
