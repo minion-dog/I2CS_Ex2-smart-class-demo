@@ -13,7 +13,9 @@
 //     two "students" are real pages of this run, opened as phones;
 //   - the one "scan" picture: the camera is a picture of a board with a code;
 //   - the AI's answers (summary, report, homework check) are EXAMPLES that
-//     we wrote: no AI key is used here. The manual says so.
+//     we wrote: no AI key is used here. The manual says so;
+//   - the clock of the pages shows a morning hour, whenever the script runs
+//     (a manual with "good night" on every picture reads strangely).
 //
 // Run:  node tools/manual_screenshots.cjs        (needs Playwright, see web/test/browser/lesson.cjs)
 
@@ -30,6 +32,8 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
     '.jpg': 'image/jpeg', '.png': 'image/png', '.vtt': 'text/vtt', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2' };
 const DESKTOP = { width: 1280, height: 900 };
 const PHONE = { width: 390, height: 844 };
+const LESSON_HOUR_UTC = 8;             // the pictures' lesson starts at 10:15 in Israel (winter time)
+const LESSON_MINUTE = 15;
 /** The demo's own buttons and notes are not part of the real site: the pictures leave them out. */
 const NO_DEMO = '#demo-banner, #demo-class, #demo-photo, #tr-sample, #demo-box, #ai-off, #toast { display: none !important; }';
 
@@ -170,8 +174,36 @@ async function main()
     fs.rmSync(OUT, { recursive: true, force: true });
     fs.mkdirSync(OUT, { recursive: true });
     const site = await serve();
-    const browser = await chromium.launch();
-    const ctx = await browser.newContext({ deviceScaleFactor: 2, viewport: DESKTOP, locale: 'he-IL' });
+    // A browser that speaks Hebrew, as on a lecturer's computer in Israel: date and time
+    // fields read 02.12.2026 and 23:59, and the "choose a file" button is in Hebrew.
+    const browser = await chromium.launch({ env: Object.assign({}, process.env, { LANGUAGE: 'he', LC_ALL: 'he_IL.UTF-8', LANG: 'he_IL.UTF-8' }) });
+    const ctx = await browser.newContext({ deviceScaleFactor: 2, viewport: DESKTOP, locale: 'he-IL', timezoneId: 'Asia/Jerusalem' });
+    // The lesson of the pictures is a morning lesson: every page of this run reads the same shifted clock.
+    const now = new Date();
+    const morning = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), LESSON_HOUR_UTC, LESSON_MINUTE);
+    await ctx.addInitScript((shift) =>
+    {
+        const Real = Date;
+        window.Date = class extends Real
+        {
+            constructor(...a)
+            {
+                if (a.length === 0)
+                {
+                    super(Real.now() + shift);
+                }
+                else
+                {
+                    super(...a);
+                }
+            }
+
+            static now()
+            {
+                return Real.now() + shift;
+            }
+        };
+    }, morning - now.getTime());
     // No outside service is called: the people finder's model is cut off, the AI's answers are the examples above.
     await ctx.route(/jsdelivr|storage\.googleapis/, (r) => r.abort());
     await ctx.route('**/js/ai-key.local.js', (r) => r.fulfill({ contentType: 'text/javascript', body: "export const GEMINI_KEY = 'EXAMPLE';" }));
@@ -233,6 +265,7 @@ async function main()
     await L.click('[data-tab="roster"]');
     await L.waitForSelector('#roster-list li');
     await L.setViewportSize({ width: 1280, height: 720 });
+    await L.waitForTimeout(500);                        // the card fades in: the picture waits for it
     await shot(L, '02-class-list');
     await L.setViewportSize(DESKTOP);
 
@@ -264,6 +297,7 @@ async function main()
     // ---------------------------------------------------------- lesson 2: the lesson of the manual
     await L.fill('#session-title', 'שיעור 2 · מיון בועות');
     await L.setViewportSize({ width: 1280, height: 620 });
+    await L.waitForTimeout(500);
     await shot(L, '03-start-lesson');
     await L.setViewportSize(DESKTOP);
     await L.click('#start-session');
@@ -355,6 +389,10 @@ async function main()
     await L.waitForTimeout(600);
     await show(L, '#photo-card');
     await shot(L, '14-registered-and-counted');
+    // the same line stands at the top of the page, large: this is what the class sees on the board
+    await top(L);
+    await L.waitForTimeout(300);
+    await shot(L, '14b-count-at-top');
 
     // comments and a question for the class
     for (const [page, text, shy] of [[S, 'לא הבנתי למה זמן הריצה בריבוע', true], [S2, 'אפשר עוד דוגמה עם מערך הפוך?', false]])
@@ -412,6 +450,7 @@ async function main()
     const due = new Date(Date.now() + 3 * 24 * 3600 * 1000);
     await L.fill('#a-due', due.getFullYear() + '-' + String(due.getMonth() + 1).padStart(2, '0') + '-' + String(due.getDate()).padStart(2, '0'));
     await L.setViewportSize({ width: 1280, height: 640 });
+    await L.waitForTimeout(500);
     await shot(L, '19-new-assignment');
     await L.setViewportSize(DESKTOP);
     await L.click('#a-create');
