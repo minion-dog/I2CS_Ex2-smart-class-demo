@@ -4,7 +4,8 @@
 // An automatic lecturer and automatic students go through a whole lesson
 // on the real pages (demo mode). Every step is checked:
 //   1. attendance: a student films the code and is registered; a PHOTO of
-//      the code registers nobody; registered against people in the photo;
+//      the code registers nobody; with no internet the student is told he is
+//      not registered; registered against people in the photo;
 //      each student marks himself; ending the lesson deletes the photo;
 //      the sheet's check rows; the Excel file
 //   2. a comment from a shy student, "comments after the lesson only",
@@ -240,6 +241,15 @@ async function main()
     check('a photo of the code registers nobody', await cheater.isHidden('#scan-where')
         && await L.locator('#attendance-list tr').count() === 1);
     await cheater.close();
+    const noNet = await enter(ctx, site.url, emails[5], errors);
+    await pointCameraAtBoard(noNet, true);
+    await ctx.setOffline(true);
+    await noNet.click('#scan-start');
+    await noNet.waitForSelector('#scan-result.error', { timeout: 25000 });
+    check('with no internet the student is told he is NOT registered', await noNet.isHidden('#scan-where')
+        && await L.locator('#attendance-list tr').count() === 1);
+    await ctx.setOffline(false);
+    await noNet.close();
     for (const e of [emails[0], emails[1], emails[4]])   // three more are added by hand: 4 registered
     {
         await L.fill('#manual-search', e);

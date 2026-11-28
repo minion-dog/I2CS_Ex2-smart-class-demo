@@ -1,195 +1,155 @@
-# Software Requirements Specification (SRS): SmartClass
+# Software Requirements (SRS): SmartClass
 
-Version 2.0 · 15 November 2026 · Maor Kron, Noam Yaakov Ohayon
-
-This SRS grows from the team's first SRS (sections 1–8, Google Doc "Softwere Requirements
-Specipication Oop Ass2") and section 9 (lecture transcription). Version 2 records the decisions the
-team made while testing real phones; §6 lists every change from version 1 and the reason.
+Version 3 · 28 November 2026 · Maor Kron, Noam Yaakov Ohayon
+What is in and out of the work: [Scope of Work](02_SOW.md). Why we chose each thing: [decisions](11_DECISIONS.md).
 
 ## 1. Introduction
 
-### 1.1 Purpose
-SmartClass is a teaching tool for a classroom lecture: automatic attendance with a live
-spreadsheet, real-time comments, quick polls, an AI lecture summary and an AI homework review.
+**Purpose.** SmartClass is one website for a physical lesson: attendance, comments, polls,
+a summary and report of the recorded lesson, and a homework check before submitting.
 
-### 1.2 Scope
-A phone-first website for students (no installation), a website for the lecturer, an optional
-native Android app, and a free cloud database (Firebase). See the [SoW](02_SOW.md) for what is
-in and out of scope.
+**Users.** A *lecturer* (one per course) on a computer connected to the board, and *students* on their phones.
 
-### 1.3 Definitions
-| Term | Meaning |
+**Words we use**
+
+| Word | Meaning |
 |---|---|
-| Session / lecture | One meeting of the class, opened by the lecturer. |
-| Flicker code | Our QR code that cannot be photographed (§3.1). |
-| Token | A random 14-character value inside the code; replaced every 5 s. |
-| Face box | A rectangle on one face in the class photo, with a number that never changes. |
-| Class list / roster | The Moodle participants export (CSV or XLSX). |
-| Sheet | The attendance spreadsheet: one row per student, one column per lecture. |
-| KISS | Keep It Simple: one question, 2–6 answers, one tap. |
+| Lesson | One meeting of the class, opened and ended by the lecturer. |
+| Class list | The students of the course, from the Moodle participants file: name and e-mail. |
+| The code | The QR code on the board during attendance. It flickers, so a photo of it shows only dots. |
+| Registered | A student who scanned the code in this lesson, or was added by the lecturer by hand. |
+| Class photo | One photo of the room that the lecturer takes during the lesson. |
+| Box | A rectangle around one person in the class photo. |
+| Mismatch | The number of registered students and the number of people in the photo differ by more than 3%. |
+| Challenge | Every registered student marks himself in the class photo (one tap on his own box). |
+| Transcript file | The text file with times that Zoom, Meet and Teams save next to a recording (`.vtt`, `.srt`, `.txt`). |
+| Check | The answer a student gets about his homework before submitting. It is not a grade. |
 
-### 1.4 Actors
-| Actor | Description |
+**Priority:** **C** critical (the demo fails without it) · **I** important · **M** medium · **N** nice to have.
+**Tested by:** `TC-…` are automatic tests (`npm test`, `server/test_server.py`); "browser" is the automatic lesson in a real browser (`npm run test:browser`); "phones" and "live run" are checks by hand on real phones and with the real AI. All are described in the [testing strategy](08_TESTING_STRATEGY.md).
+
+## 2. The system in short
+
+- A website (plain HTML, CSS, JavaScript). No installation.
+- Sign-in with the Google account of the phone. The e-mail must be on the class list.
+- Data: Firebase (free plan) with security rules. The same pages also run on a small local server and in a demo mode with no server.
+- AI: Google Gemini (free tier). The key is never in a browser of a student and never on GitHub.
+- Hebrew, right to left, with an English switch.
+
+## 3. Requirements
+
+### 3.1 Attendance (the main feature)
+
+| ID | The system shall… | Pri | Tested by |
+|---|---|---|---|
+| A-1 | start a lesson with one button and show the code on the lecturer's screen. | C | browser (attendance) |
+| A-2 | change the code every **5 seconds**; accept only the current code and the one before it (about 10 seconds). | C | TC-PL-4, TC-SRV-12 |
+| A-3 | register **nobody** from a photo, a screenshot or a merged photo of the code. | C | TC-QR-2, 3, 4, 7, 8; browser (a photo registers nobody) |
+| A-4 | read the code with the phone's camera within **2 seconds** when the phone is held steady or shaking, and within **3 seconds** from the back of the room with zoom. | C | TC-QR-5, 6, 10, 11; phones |
+| A-5 | identify the student by the Google account he is signed in with; refuse an e-mail that is not on the class list; never ask for a password. | C | TC-SRV-7; rules |
+| A-6 | register a student **once** per lesson; a second scan changes nothing. | C | TC-SRV-2; browser |
+| A-7 | let the lecturer take a class photo (more than once), **count the people** in it, and show the count within **5 seconds**. It shall not recognise who a person is. | C | TC-FACE-1..4, 9; measured: 2.7 s for 43 people |
+| A-8 | show on the lecturer's screen "registered N · in the photo M", and mark a mismatch in red. | C | TC-FACE-8; browser |
+| A-9 | let the lecturer correct the count: tap a box to remove it, tap a person with no box to add one, undo. | I | TC-FACE-5, 6; browser |
+| A-10 | run the challenge: each registered student sees the photo, taps his own box and confirms. One student per box. | C | TC-SRV-13, 23; TC-FACE-7; browser |
+| A-11 | let a student change his choice, say "I am not in the photo" (the lecturer sees it at once), or mark where he sits when he has no box (a person decides; the AI helps when it is connected). | I | TC-SRV-14, 15; TC-FACE-10 |
+| A-12 | **delete the class photo when the lesson ends**, with who marked which box. Only numbers stay. No picture is ever exported. | C | TC-FACE-11, TC-SRV-22, TC-ZIP-2; browser |
+| A-13 | show the attendance table (a row per student, a column per lesson, V = scanned, M = by hand, total) and under it, per lesson: registered, in the photo, mismatch. Download it as an **Excel** file. | C | TC-SH-1, 2, 5; TC-XL-1, 2; browser |
+| A-14 | let the lecturer add or remove a registration by hand (a student who says "I was here"). | I | TC-SRV-3; browser |
+| A-15 | read the class list from the Moodle file (CSV or XLSX), and let the lecturer add or remove one student by hand (a wrong e-mail in Moodle). | I | TC-CL-1..3 |
+| A-16 | show a frame around the code in the phone's camera with a hint ("move closer", "hold still"), and zoom with buttons or two fingers. | M | TC-GD-1..3; TC-QR-9 |
+| A-17 | open a lesson by itself at the weekly times the lecturer typed (while the lecturer's page is open, up to 5 minutes early). | N | TC-SCH-1..4 |
+| A-18 | download everything of the course as one ZIP file (no pictures of people). | N | TC-ZIP-1..3 |
+
+### 3.2 Comments
+
+| ID | The system shall… | Pri | Tested by |
+|---|---|---|---|
+| C-1 | let a student write a text comment (up to 2,000 characters) on a lesson; keep it with its time; show it on the lecturer's screen within **3 seconds**. | C | browser (comments) |
+| C-2 | let the student choose: everyone sees it, or only the lecturer; with his name, or anonymous. An anonymous comment stores no name. | C | TC-SRV-4; TC-SH-3; browser |
+| C-3 | let the lecturer choose per lesson: comments during the lesson, or only after it. | I | TC-SH-4; browser |
+| C-4 | accept comments on a lesson after it ended. | I | TC-SH-4 |
+| C-5 | give the lecturer the lesson's comments as an **Excel** file: time, from, who sees, text. | I | TC-SH-3; browser |
+| C-6 | keep a comment written with no internet on the phone and send it when the connection returns. | M | by hand, local server stopped and started again |
+| C-7 | let students add an emoji (👍 "me too") to a public comment; show counts only. | N | TC-RX-1..3; TC-SRV-17 |
+
+### 3.3 Polls
+
+| ID | The system shall… | Pri | Tested by |
+|---|---|---|---|
+| P-1 | start a poll with **one tap** on a ready question ("Did you understand?", "How is the pace?", "Shall we move on?"). | C | TC-QZ-7; browser (poll) |
+| P-2 | let the lecturer type his own question with 2 to 6 answers. | C | TC-QZ-2 |
+| P-3 | open the poll on every phone of the lesson; one answer per student. | C | TC-SRV-5, 23; browser |
+| P-4 | close the poll by itself after **2 minutes** (or when the lecturer closes it) and show the count and the per cent of each answer. | C | TC-QZ-2, 7 |
+| P-5 | show a poll's result on the board as counts only, no names. | I | TC-QZ-4; browser |
+| P-6 | (quiz) let the lecturer mark a correct answer and a time, give points for a fast correct answer, and show the first five. The AI can write the questions. | N | TC-QZ-1, 3..6; TC-SRV-16 |
+
+### 3.4 Recorded lesson
+
+| ID | The system shall… | Pri | Tested by |
+|---|---|---|---|
+| R-1 | accept the transcript file of a recorded lesson (`.vtt`, `.srt`, `.txt`, up to 3 MB) from Zoom, Meet or Teams. | C | TC-TRN-1..4 |
+| R-2 | show within **1 second**, with no AI: minutes, words per minute, filler words per minute, repeated words per minute, and up to 4 tips from fixed limits (fast: over 150 words a minute; slow: under 80; fillers: over 3 a minute). | C | TC-TRN-5, 6; measured: 3–15 ms on nine real lessons of 76–94 minutes |
+| R-3 | write a **summary for the students** with the times of the chapters, short enough to read in two minutes. | C | TC-AI-1; live run with the real AI |
+| R-4 | write a **report for the lecturer** on one screen: summary, what went well, what to improve, unclear moments (with the time), things promised and not done (with the time), language. At most 3 lines in each part. | C | TC-AI-8; TC-TRN-8 |
+| R-5 | show the report to the lecturer only. | C | TC-SRV-21; rules; browser |
+| R-6 | never store a speaker's name: the stored text says "Speaker 1", "Speaker 2". | I | TC-TRN-7; browser |
+| R-7 | still show the numbers and the tips when the AI is not connected or fails. | I | browser (recorded lesson) |
+| R-8 | show the pace and the filler words of every lesson of the semester in one table. | M | TC-TRN-9 |
+| R-9 | when there is no transcript file: record in the browser, or take a short recording (up to 18 MB), and turn it into text with the AI. | M | live run with the real AI |
+
+### 3.5 Homework
+
+| ID | The system shall… | Pri | Tested by |
+|---|---|---|---|
+| H-1 | let the lecturer give an assignment by uploading its **PDF** (up to 5 MB) and a deadline (date and time), and move the deadline later. | C | TC-HW-1, 2, 4; TC-SRV-18, 20; browser |
+| H-2 | let a student, **before submitting**, give a public GitHub link and/or files and get a check: every requirement of the assignment as met / partly / missing and where; what to fix first; notes on quality; how the work compares with the class; next steps. | C | TC-AI-2..6; TC-HW-6; browser |
+| H-3 | never give a grade in the check. | C | TC-AI-5 |
+| H-4 | compare with the class using only one anonymous sentence per student; no name, e-mail or link of another student reaches the AI or the student. | C | TC-AI-5; TC-SRV-19; browser |
+| H-5 | allow **5 checks** per student per assignment per day, counted where the student cannot change it. | I | TC-HW-5; TC-SRV-19; TC-WRK-5, 6 |
+| H-6 | keep the check on the student's own device; the lecturer cannot read it. | I | TC-ZIP-2; browser |
+| H-7 | accept a submission (link and/or text files, up to 500 KB and 20 files); take the time from the server's clock; show "on time" or "late by…"; allow submitting again. | C | TC-HW-2, 3; TC-SRV-6, 18 |
+| H-8 | show the lecturer who submitted, when, who did not, and the link. | C | TC-HW-7; browser |
+| H-9 | let the lecturer write a grade and a sentence of feedback that the student sees. | N | TC-SRV-18 |
+
+### 3.6 General
+
+| ID | The system shall… | Pri | Tested by |
+|---|---|---|---|
+| G-1 | work in the browser of any phone from the last five years, at a width of 360 px and up, with no installation. | C | browser at 390 px; phones |
+| G-2 | show every text in Hebrew or in English, by one switch. | I | TC-I18N-1 |
+| G-3 | let a student see or change only what is his: his registration, his comments, his answers, his submission. | C | TC-SRV-3, 4; rules |
+| G-4 | keep the AI key out of every student's browser and out of the repository. | C | TC-WRK-1..7; TC-SRV-11; TC-SW-2 |
+| G-5 | serve a class of **40 students** who act in the same seconds. | C | TC-SRV-23 (40 students, 240 requests, under 1 second) |
+| G-6 | cost nothing: only free plans. | C | [tools report](01_TOOLS_REPORT.md) |
+
+## 4. What is stored
+
+| What | Who can read it | Kept until |
+|---|---|---|
+| Class list (name, e-mail, ID number from Moodle) | Lecturer | The lecturer replaces it |
+| Lesson: title, times, the numbers of the photo | Lecturer, students | Kept |
+| The codes of a lesson | Lecturer only | Kept (they are useless after 10 seconds) |
+| Registration: who, when, by scan or by hand, marked himself or not | Lecturer; a student sees his own | Kept |
+| **Class photo, boxes, who marked which box** | Lecturer, students of the lesson | **Deleted when the lesson ends** |
+| Comments | Public: everyone. Private: the lecturer and the writer | Kept |
+| Polls and answers | Lecturer; a student sees his own answer | Kept |
+| Transcript (no names) and summary | Lecturer, students | Kept |
+| The lecturer's report | Lecturer only | Kept |
+| Assignment PDF, deadline | Lecturer, students | Kept |
+| Submission, grade, feedback | Lecturer; a student sees his own | Kept |
+| A student's check | Only that student (on his device) | Until he clears it |
+| One anonymous sentence per student about his work | Students of the course, with no way to tell whose | Kept |
+
+## 5. From the assignment sheet to the requirements
+
+| The sheet asks for | Requirements |
 |---|---|
-| Lecturer | Runs the lecture on a laptop connected to the projector. One lecturer account per course. |
-| Student | On the class list; uses a phone (website or Android app). |
-| Gemini (external) | Google's free AI service: speech to text and a large language model. |
-| GitHub (external) | Public repositories that students submit. |
-
-## 2. Overall description
-
-- **Clients:** website (`web/`) for both roles; Android app (`android/`) for both roles.
-- **Data:** Firebase Authentication + Cloud Firestore with security rules; no server code (free plan).
-- **Offline:** both clients keep a local copy and send changes when the connection returns.
-- **Languages:** Hebrew (right to left) by default, English on a switch.
-- **Constraints:** free services only; plain HTML/CSS/JS (no framework); Android in Java;
-  no Moodle/Zoom integration (sheet guideline); the demo must run in class on real phones.
-
-## 3. Functional requirements
-
-Priority: **M** = must (in the demo), **S** = should, **C** = could.
-
-### 3.1 Attendance (main feature)
-| ID | Requirement | Pri |
-|---|---|---|
-| FR-ATT-1 | The lecturer opens a lecture with one button; the screen shows the flicker code full screen on the projector. | M |
-| FR-ATT-2 | The code holds `SC2/<lecture id>/<token>` in capitals and digits (25×25 squares). A new token every **5 s**; the current and the previous token are accepted (about 10 s, checked with the server's clock). | M |
-| FR-ATT-3 | **Flicker code:** every square shows a random colour that changes 30 times a second. Dark squares of the QR keep their colour for 8 phases; light squares and the border change every phase. Every single frame is random and every average is grey, so a photo (also HDR/night mode) shows nothing. | M |
-| FR-ATT-4 | The student's scanner films ~0.8 s and builds a **change map** (how much each pixel changes); light squares change, dark squares do not; the map is read as a QR. | M |
-| FR-ATT-5 | The scanner finds where the code is in the picture and zooms in on it automatically; the student can zoom with + / − buttons or by pinching (the camera's own zoom when available). | M |
-| FR-ATT-6 | A frozen picture held in front of the scanner (a forwarded photo) never marks attendance. | M |
-| FR-ATT-7 | **A valid scan marks the student "in class".** Attendance is physical only: no location, no Zoom attendance. | M |
-| FR-ATT-8 | One mark per student per lecture; a second scan answers "already marked". | M |
-| FR-ATT-9 | The lecturer sees the list and the counter update live and can add or remove a student by hand ("manual"). | M |
-| FR-ATT-10 | **Sheet:** the lecturer sees one row per student and one column per lecture (V = in class, M = manual) and downloads it as **XLSX** (works offline). | M |
-| FR-ATT-11 | **Class photo:** the lecturer takes one photo; the system puts a box on every face (MediaPipe in the browser + Gemini) and shows the count above the photo. | M |
-| FR-ATT-12 | The lecturer fixes the boxes: tap a box = remove, tap a face without a box = add (sized like its neighbours), undo, retake; zoom with + / − or two fingers. | M |
-| FR-ATT-13 | After scanning (or being marked by hand), the student sees the photo, taps their own face, sees it enlarged ("is this you?") and confirms. One student per face: faces chosen by others have a **green** frame and cannot be chosen; mine is green and says "me". A student may **change** his choice: he is warned that the old one will be removed, then the old face is freed (shown dashed for a few seconds) and the new one is his. | M |
-| FR-ATT-14 | "I can't find myself" tells the lecturer at once (a list on the lecturer's screen); the student may still choose later. | M |
-| FR-ATT-16 | **No box on me** (face hidden, or cut off at the photo's edge): the student taps where he sits; the lecturer's page sends that part of the photo to **Gemini**, which says whether a person is there. Yes → the box is added and given to the student; no (or no AI) → the lecturer approves or rejects with one tap. | S |
-| FR-ATT-17 | **Scanning guide** (like Google Lens): as soon as the camera sees the code flicker, a box lights up around it with a hint: "point at the flickering code" → "found it, move closer" (orange, code too small) → "found it, hold still" (yellow) → "reading…" (green) → "✓ read". Helps students who do not know what to point at. | S |
-| FR-ATT-15 | The lecturer sees confirmed / waiting / not-in-photo counters and names on the faces, can free a face chosen by mistake, and is warned when there are more scans than faces. A new photo asks everyone again. | S |
-
-### 3.2 Sign-in and class list
-| ID | Requirement | Pri |
-|---|---|---|
-| FR-AUTH-1 | The lecturer signs in with a dedicated account (email + password); a `staff/{uid}` document marks the account as lecturer. | M |
-| FR-AUTH-2 | Students sign in with Google, using the email that appears on the class list; anyone else is refused. | M |
-| FR-AUTH-3 | The lecturer imports the Moodle participants file (CSV or XLSX, Hebrew headers); staff rows (no group) are not students. | M |
-| FR-AUTH-4 | The lecturer can add or remove students by importing an updated list, **or one by one by hand** (from our first SRS). | S |
-| FR-SES-1 | **Lectures open by themselves** at the weekly times the lecturer types once (up to 5 minutes early), while the lecturer's page is open on the classroom computer (from our first SRS). | S |
-| FR-SES-2 | Students' phones show **"the lecture started"** when a lecture opens. | S |
-
-### 3.3 Comments
-| ID | Requirement | Pri |
-|---|---|---|
-| FR-COM-1 | Students write comments during a lecture; the lecturer sees them live. | M |
-| FR-COM-2 | Each comment is **public** (everyone) or **private** (lecturer only). | M |
-| FR-COM-3 | Each comment is **anonymous** or shows the student's name. | M |
-| FR-COM-4 | Comments can be written on past lectures too. | S |
-| FR-COM-5 | The lecturer can write comments. | S |
-| FR-COM-6 | Offline comments are saved on the phone and sent later. | M |
-| FR-COM-7 | **Emoji reactions** on public comments (👍 "me too", ❤️, 😂, 😮, 🤔): a student may pick several on a comment, each once, and tap again to take it back. Everyone, the lecturer too, sees how many of each, never who. Private comments have no reactions. | C |
-
-### 3.4 Polls & quizzes (one feature)
-Decision (ours, 25 Nov 2026): the sheet asks for *on-the-spot (KISS) polls*; the lecturer also talked
-about something interactive like Kahoot. One feature with two switches covers both: a **correct answer
-is optional** (none = a poll) and the **time is optional**.
-
-| ID | Requirement | Pri |
-|---|---|---|
-| FR-POLL-1 | **KISS poll:** the lecturer types a question and 2–6 answers and presses *Ask now*; it opens straight on every phone and on the projector. No correct answer, no time limit by default. | M |
-| FR-POLL-2 | Students answer once per question, while it is open; a question without a time limit stays open until the lecturer closes it. | M |
-| FR-POLL-3 | The lecturer sees the bars (count and %) live and closes it; phones then show the results with *mine* marked. | M |
-| FR-QZ-1 | Optional per question: mark a **correct answer**, and a **time**: none, ⚡ 10/20/30/60 s (speed), or a deadline of 2/5/10 minutes. Several questions in a row; *save for later* or *ask now*. **Gemini can write the questions** from the lecture transcript or a topic. | S |
-| FR-QZ-2 | The projector shows a lobby (when there is more than one question or a correct answer), each question with the timer if any and the answer count; a timed question ends by itself when time is up or everyone answered. | S |
-| FR-QZ-3 | Phones open it by themselves with big coloured buttons (shapes for colour-blind students); the student can close it and reopen it from the Lecture tab. | S |
-| FR-QZ-4 | With correct answers: 500–1000 points (faster = more when timed, 1000 when not), right / wrong and the points on the phone, the top 5 after each question, a podium at the end. Without: no points, only the bars. | S |
-| FR-QZ-5 | The correct answers are kept in a lecturer-only document until each is revealed; answers are timed with the server's clock. | M |
-
-### 3.5 Lecture recording and AI summary
-| ID | Requirement | Pri |
-|---|---|---|
-| FR-SUM-1 | The lecturer records the lecture in the browser (sent in pieces) or uploads a recording (Zoom, Meet, Classroom). | S |
-| FR-SUM-2 | Each piece is transcribed in Hebrew (Gemini) and stored with the lecture. | S |
-| FR-SUM-3 | One click produces a structured summary (topics, key points, questions to review) in the UI language; students can read it. | S |
-
-### 3.6 Homework and AI review
-| ID | Requirement | Pri |
-|---|---|---|
-| FR-HW-1 | The lecturer creates an assignment: title, requirements, due date. | S |
-| FR-HW-2 | Students submit a GitHub link and/or text files (≤ 500 KB in total). Only http(s) links are accepted. | S |
-| FR-HW-3 | The AI review checks the requirements, lists what is missing and **compares the submission with the other submissions** (anonymous summaries only). | S |
-| FR-HW-4 | The lecturer edits the review, gives a grade and feedback; the student sees them. | S |
-
-### 3.7 General
-| ID | Requirement | Pri |
-|---|---|---|
-| FR-GEN-1 | Hebrew UI (right to left) with an English switch on every page. | M |
-| FR-GEN-2 | Offline: scans, comments, poll answers and submissions wait on the device and are sent automatically; the page shows "waiting to send". | M |
-| FR-GEN-3 | In-app notifications while the app is open (new poll or quiz question, new grade, lecture started, class photo up). | C |
-| FR-GEN-4 | **Everything as one ZIP** (our idea in the first SRS): one folder per lecture (attendance, comments, polls, quiz results, transcript, summary, class photo with names) and per assignment (requirements, grades, each student's link, files, AI review, feedback), plus the class list and the attendance XLSX. | S |
-
-## 4. Non-functional requirements
-
-| ID | Requirement | How it is checked |
-|---|---|---|
-| NFR-1 Security | Students can never read the codes, the class list or other students' records; they can write only their own records, once, with a real token. | `firestore.rules`; server tests TC-SRV-2..4 |
-| NFR-2 Anti-forwarding | No photo, merged photo (3–90 frames) or normal QR reader can read the code. | TC-QR-2, -3, -4, -7, -8 |
-| NFR-3 Speed | A scan reads within 2 s steady, within 3 s from far or with strong shake. | TC-QR-5, -6, -10, -11 |
-| NFR-4 Range | Readable when the code is 10% of the camera picture height (without camera zoom). | far-scan experiment, TC-QR-10 |
-| NFR-5 Usability | KISS: a student marks attendance with two taps; works at 360 px width. | browser tests at 390 px |
-| NFR-6 Privacy | The AI key is built in but private: stored in Firestore `config/ai`, readable only by the lecturer, never typed, never on GitHub; AI never sees other students' names. | rules; TC-AI-5, TC-AI-7, TC-SRV-11 |
-| NFR-7 Cost | Free plans only (Firebase Spark, Gemini free tier, GitHub Pages). | SoW |
-| NFR-8 Portability | Any modern phone browser; Android 8+ for the app. | real-phone test |
-| NFR-9 Maintainability | Same algorithms and test names in JS and Java; one data interface (Strategy) for three stores. | class diagrams; tests |
-
-## 5. Data model (Cloud Firestore)
-
-```
-staff/{uid}                         lecturer accounts
-roster/{email}                      class list: first, last, group, staff
-users/{uid}                         email, name, role
-sessions/{sid}                      title, startedAt, endedAt, summary, headcount
-sessions/{sid}/photo/main           v, image (JPEG data URL < 1 MB), boxes[{id,x,y,w,h}], aspect
-sessions/{sid}/claims/{v_box}       uid, v          (created once = one student per face)
-sessions/{sid}/requests/{email}     v, box, status pending|ok|no, reason, faceId   ("no box on me")
-sessions/{sid}/quizzes/{qid}        polls & quizzes: title, questions[{q, options (2-6), seconds (0 = no limit)}], state{phase, index, startedAt, correct, starts, top, scores, counts, scored}
-  secret/key                        key[]           (lecturer only; -1 = no correct answer = poll)
-  answers/{uid_index}               uid, name, index, option, at (server time)
-config/schedule                     slots[{day, start, end, title}]   (lecturer only)
-  codes/{token}                     createdAt              (hidden from students)
-  attendance/{email}                email, uid, name, status, token, scannedAt
-  comments/{cid}                    text, visibility, authorUid, authorName|null, fromLecturer, createdAt
-  transcript/{index}                index, text
-config/ai                           geminiKey            (lecturer-only read; set by the admin)
-assignments/{aid}                   title, requirements, due
-  submissions/{email}               repoUrl, files[], review, grade, feedback
-```
-
-## 6. Changes from SRS version 1 (and why)
-
-| v1 said | v2 says | Reason (team decision) |
-|---|---|---|
-| Sessions start automatically by the timetable, with a notification | Back in (FR-SES-1, FR-SES-2): the lecturer types the weekly times once; no Moodle connection needed | First we used one button only; the team brought the v1 idea back. |
-| Students log in with university email | Google sign-in with the email on the class list | The Moodle list holds the students' Gmail addresses. |
-| Website login only for the lecturer; students use a mobile app | Students use the website too; the Android app is optional | The sheet asks for a web-based smartphone app (KISS). |
-| Location within ~500 m = present, otherwise Zoom | **No location; a valid scan = in class; no Zoom attendance** | Real-phone tests: Zoom's video loses the flicker, and any number shown for Zoom can be forwarded by WhatsApp. Only someone in the room can film the live code, so location adds nothing. |
-| — | The flicker code (§3.1) | A normal QR was photographed and forwarded in our own test. |
-| Push notifications on the phone | In-app notifications while open | Push needs server functions (paid plan). |
-| — | Head count from a class photo, attendance sheet, class-list import | Features of the Ex2 sheet that v1 did not cover. |
-| Head count (number of people) | Face boxes; each student taps their own face | A number cannot show WHO is missing; a face can. |
-| Polls (one question) + a separate Kahoot quiz | One feature: polls & quizzes, correct answer and time optional | The sheet asks for KISS polls; one feature keeps it simple and still interactive. |
-| Code every 30 s | Code every 5 s | Sign-in is fast now; the old reason for 30 s is gone. |
-| AI key pasted by the lecturer (Groq) | Gemini with a built-in, private key (Firestore, lecturer-only) | The lecturer should get a working system without knowing what an API key is. |
-
-## 7. Traceability to the Ex2 sheet
-
-| Ex2 feature | Requirements |
-|---|---|
-| Automatic attendance + evaluation (class photo) + online/offline spreadsheet | FR-ATT-1..17, FR-GEN-4 |
-| Comments and suggestions, real time / offline | FR-COM-1..7, FR-GEN-2 |
-| On-the-spot KISS polls | FR-POLL-1..3 (*Ask now*), extended by FR-QZ-1..5 (correct answers, time, Kahoot-style) |
-| ML summary of the class video | FR-SUM-1..3 |
-| Deep LLM review of homework with comparison to other students | FR-HW-1..4 |
-| Works in this class, real demo; simple smartphone web app | NFR-5, NFR-8; [demo script](10_DEMO_SCRIPT.md) |
+| 1. Automatic attendance and evaluation, online/offline spreadsheet | A-1 … A-18 |
+| 2. Comments and suggestions, real time or offline | C-1 … C-7 |
+| 3. On-the-spot polls (KISS) | P-1 … P-6 |
+| 4. ML summary for the class video (Zoom, Meet, Classroom) | R-1 … R-9 |
+| 5. Deep LLM review of homework, with comparison to other students | H-1 … H-9 |
+| "It should work in this class, in a real demo" | G-1, G-5; [demo script](10_DEMO_SCRIPT.md) |
+| "A simple smartphone app (web-based)" | G-1, §2 |
+| "No need to integrate with Moodle, Zoom" | Scope of Work §3; A-15 reads a file, R-1 reads a file |
