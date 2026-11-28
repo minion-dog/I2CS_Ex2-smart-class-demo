@@ -43,6 +43,8 @@ const $ = (id) => document.getElementById(id);
 const MIN_SHEET_CHARS = 40;
 /** The time of day a new deadline starts with. */
 const DEFAULT_DUE_TIME = '23:59';
+/** Soft avatar colours, picked by the name so a student keeps one colour. */
+const AVATAR_TINTS = ['#fde2d6', '#ddf0ea', '#e6e3fb', '#fff0c7', '#dcebfb', '#f7dce6'];
 
 const { store, user } = await startPage('lecturer');
 let sessions = [];
@@ -175,35 +177,6 @@ $('schedule-save').onclick = async () =>
     toast('✓ ' + t('scheduleSaved'));
 };
 
-store.watchSessions((all) =>
-{
-    // a practice lesson belongs to a student trying the demo on this device: not the lecturer's
-    const list = all.filter((s) => !s.practice);
-    sessions = list;
-    renderPastSessions();
-    forgetOldPhotos(list);
-    endLeftOpen(list);
-    const open = openLesson(list, Date.now());
-    if (current === null && open)
-    {
-        openLive(open);
-    }
-    else if (current !== null)
-    {
-        const fresh = list.find((s) => s.id === current.id);
-        if (fresh)
-        {
-            const justEnded = current.endedAt === null && fresh.endedAt !== null;
-            current = fresh;
-            showSummary(fresh.summary);
-            if (justEnded)
-            {
-                showEnded();            // ended from another device, or by itself
-            }
-            showKept();
-        }
-    }
-});
 
 /**
  * Two lessons are never open together, and a lesson nobody ended does not stay open for
@@ -540,9 +513,6 @@ function renderAttendance(list)
     attendanceNow = list;
     updatePhotoStats();
 }
-
-/** Soft avatar colours, picked by the name so a student keeps one colour. */
-const AVATAR_TINTS = ['#fde2d6', '#ddf0ea', '#e6e3fb', '#fff0c7', '#dcebfb', '#f7dce6'];
 
 /**
  * Draws the "who is here" table (newest first) and the four numbers.
@@ -1361,29 +1331,6 @@ let chosenPdf = null;            // {name, size, data (base64), text} of the fil
 let assignmentsJson = '';
 let submissionsJson = '';
 
-// The demo and local stores call back on every change of the data; the lists are redrawn
-// only when they really changed, so a deadline or a grade being typed is not wiped.
-store.watchAssignments((list) =>
-{
-    const json = JSON.stringify(list);
-    if (json === assignmentsJson)
-    {
-        return;
-    }
-    assignmentsJson = json;
-    assignments = list;
-    $('a-empty').hidden = list.length > 0;
-    fill($('a-list'), ...list.map(assignmentRow));
-    if (currentAssignment !== null)
-    {
-        const again = list.find((a) => a.id === currentAssignment.id);
-        if (again)
-        {
-            currentAssignment = again;               // the deadline may have moved: redraw on time / late
-            drawSubmissions();
-        }
-    }
-});
 
 $('a-pdf').onchange = async (ev) =>
 {
@@ -1695,3 +1642,65 @@ function requireAi()
     }
     return true;
 }
+
+// ---------------------------------------------------------------------
+//  START
+// ---------------------------------------------------------------------
+// The lessons and the assignments are watched LAST, when every part of the page above
+// exists. The demo store calls back at once, inside this call; watching earlier ran the
+// first drawing before the rest of this file was ready (a page reloaded in the middle of
+// a lesson then showed an empty list).
+
+store.watchSessions((all) =>
+{
+    // a practice lesson belongs to a student trying the demo on this device: not the lecturer's
+    const list = all.filter((s) => !s.practice);
+    sessions = list;
+    renderPastSessions();
+    forgetOldPhotos(list);
+    endLeftOpen(list);
+    const open = openLesson(list, Date.now());
+    if (current === null && open)
+    {
+        openLive(open);
+    }
+    else if (current !== null)
+    {
+        const fresh = list.find((s) => s.id === current.id);
+        if (fresh)
+        {
+            const justEnded = current.endedAt === null && fresh.endedAt !== null;
+            current = fresh;
+            showSummary(fresh.summary);
+            if (justEnded)
+            {
+                showEnded();            // ended from another device, or by itself
+            }
+            showKept();
+        }
+    }
+});
+
+// The demo and local stores call back on every change of the data; the lists are redrawn
+// only when they really changed, so a deadline or a grade being typed is not wiped.
+store.watchAssignments((list) =>
+{
+    const json = JSON.stringify(list);
+    if (json === assignmentsJson)
+    {
+        return;
+    }
+    assignmentsJson = json;
+    assignments = list;
+    $('a-empty').hidden = list.length > 0;
+    fill($('a-list'), ...list.map(assignmentRow));
+    if (currentAssignment !== null)
+    {
+        const again = list.find((a) => a.id === currentAssignment.id);
+        if (again)
+        {
+            currentAssignment = again;               // the deadline may have moved: redraw on time / late
+            drawSubmissions();
+        }
+    }
+});

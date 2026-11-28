@@ -72,3 +72,4 @@ Every decision that shaped the design: when, what, why, and what it costs us.
 | 29 Nov | Two lessons could be open together, and a forgotten lesson stayed open | One open lesson (decision 32) | The second lesson of the day could not be registered for. |
 | 29 Nov | "QR to projector" showed a code 210 px wide | The code fills the screen, and a test measures it | A style rule of the new design capped its size. We found it when we made the pictures of the manual. |
 | 29 Nov | A name on every box of the lecturer's photo | Colours with a legend; names after zooming in | 40 names covered the faces and each other. |
+| 29 Nov | A question that ended stayed on the phone, full screen, until "✕" was pressed | It closes by itself after 8 seconds; a student who comes later does not get it | Decision 30: nothing holds the student. |

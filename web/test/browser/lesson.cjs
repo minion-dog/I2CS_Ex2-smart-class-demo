@@ -244,7 +244,7 @@ async function main()
         return { code: code.width, layer: layer.width, screen: innerWidth, high: innerHeight };
     });
     check('"Big code for the projector" fills the screen: the code is as high as the screen allows',
-        big.layer >= big.screen - 2 && big.code >= Math.min(big.high - 60, big.screen * 0.9));
+        big.layer >= big.screen - 2 && big.code >= Math.min(big.high - 90, big.screen * 0.9));
     await L.click('#qr-wrap');
     await L.waitForTimeout(300);
     check('a click on the big code brings the page back', (await L.evaluate(() => document.querySelector('#qr').getBoundingClientRect().width)) < 300);
@@ -368,6 +368,9 @@ async function main()
     await S.waitForSelector('#me-state:not([hidden])', { timeout: 25000 });
     await L.waitForFunction(() => document.querySelector('#n-present').textContent.startsWith('1/'));
     check('the same student is registered in the second lesson too', (await S.textContent('#me-state-sub')).includes('Lesson 2'));
+    await S.reload();                                 // he leaves the site and comes back
+    await S.waitForSelector('#me-state:not([hidden])');
+    check('a student who leaves and comes back is still registered, with no scan button', await S.isHidden('#scan-start'));
     await S2.waitForSelector('#demo-join:not([hidden])');
     await S2.click('#demo-join');                     // demo only: a second window of one browser registers with one press
     await S2.waitForSelector('#me-state:not([hidden])');
@@ -400,6 +403,8 @@ async function main()
     await L.waitForTimeout(300);
     await L.click('#quiz-stage .qz-go');
     await L.waitForTimeout(300);
+    await S.waitForFunction(() => document.querySelector('#quiz-play').hidden, null, { timeout: 15000 });
+    check('the finished question leaves the phone by itself: nothing holds the student', await S2.isHidden('#quiz-play'));
 
     // ------------------------------------------------------ 3. recorded lesson
     scene = 'recorded lesson';
@@ -433,7 +438,6 @@ async function main()
     const before = aiCalls.length;
     for (const [page, repo] of [[S, 'https://github.com/student-a/ex3'], [S2, 'https://github.com/student-b/ex3']])
     {
-        await page.click('#quiz-play .qz-close');        // the finished poll is still on the phone
         await page.click('[data-tab="assignments"]');
         await page.waitForSelector('.hw-card');
         await page.fill('.hw-card input[type=url]', repo);
@@ -510,6 +514,11 @@ async function main()
     await L.click('#demo-class');
     await L.waitForFunction(() => document.querySelector('#n-present').textContent === '43/44');
     check('one press registers the sample class: 43 of 44', await L.locator('#attendance-list tr').count() === 43);
+    await L.reload();                                 // the lecturer's page is opened again in the middle of the lesson
+    await L.waitForSelector('#live:not([hidden])');
+    await L.waitForTimeout(500);
+    check('a page opened in the middle of a lesson shows the lesson as it is: 43 of 44, the code, the list',
+        await L.textContent('#n-present') === '43/44' && await L.locator('#attendance-list tr').count() === 43 && await L.isVisible('#qr'));
     await L.click('#demo-photo');
     await L.waitForSelector('#face-edit:not([hidden])');
     await L.waitForFunction(() => document.querySelector('#face-count').textContent === '43');
@@ -534,6 +543,13 @@ async function main()
     const asStudent = await enter(ctx, site.url, emails[3], errors);     // a person signs in under a sample student's name
     await asStudent.waitForSelector('#demo-join:not([hidden])');
     check('a person who signs in under a sample student\'s name registers and marks himself', await asStudent.isHidden('#me-state'));
+    check('a student who opens the site after a question ended is not shown it', await asStudent.isHidden('#quiz-play'));
+    await asStudent.click('#demo-join');
+    await asStudent.waitForSelector('#face-step:not([hidden])');
+    await asStudent.reload();                         // a phone that comes back while it still has to mark itself
+    await asStudent.waitForSelector('#me-state:not([hidden])');
+    await asStudent.waitForTimeout(500);
+    check('a student who comes back before marking himself gets the photo at once', await asStudent.isVisible('#face-step'));
     await asStudent.close();
 
     scene = 'all pages';

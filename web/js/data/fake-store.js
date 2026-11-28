@@ -1158,7 +1158,13 @@ export class FakeStore
             }
             catch (e)
             {
-                console.warn('demo watch:', e.message);
+                // One page part that fails must not stop the others, but the failure must be
+                // seen: it is thrown again outside this loop, so the browser (and the
+                // automatic browser tests) report it as a page error.
+                setTimeout(() =>
+                {
+                    throw e;
+                }, 0);
             }
         };
         this.listeners.add(run);

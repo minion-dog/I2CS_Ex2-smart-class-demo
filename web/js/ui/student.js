@@ -29,6 +29,16 @@ import { canCommentNow } from '../core/sheet.js';
 const OLD_CHOICE_MS = 5000;     // how long the previous (removed) choice stays shown, dashed
 const DEMO_CLASSMATES = 8;      // demo practice photo: boxes already chosen by classmates (green)
 const DEMO_ANSWER_MS = 2500;    // demo practice: a box request is answered after this long (there is no lecturer)
+const ZOOM_STEP = 0.5;          // one press on + or - of the scanner
+/** The words of each step once the student is registered: [text key, colour, key of the "open the photo" button]. */
+const STEP_LINE = Object.freeze({
+    wait: ['stepWait', '', ''],
+    mark: ['', '', ''],
+    done: ['stepDone', 'ok', 'reopenChange'],
+    asked: ['stepAsked', 'ok', 'reopenPhoto'],
+    refused: ['stepRefused', 'warn', 'reopenPhoto'],
+    told: ['stepTold', 'warn', 'reopenSearch']
+});
 
 const $ = (id) => document.getElementById(id);
 
@@ -42,6 +52,9 @@ const myRecords = new Map();     // session id -> unsubscribe
 const face = { sid: null, photo: null, record: null, taken: new Set(), stops: [], stopTaken: null, chosen: 0, request: null, placed: null,
     acted: false, viewOpen: false };
 let scanning = false;            // the camera is on
+let zoom = 1;                    // the scanner's zoom
+const fingers = new Map();       // fingers on the scanner (pinch to zoom)
+let pinchStart = null;
 const seenOpen = new Set();
 let firstSessions = true;
 const followQuiz = setupQuizPlay(store, user, $('quiz-play'), $('quiz-reopen'));
@@ -60,50 +73,6 @@ setupTabs($('tabs'), (name) =>
     }
 });
 
-store.watchSessions((list) =>
-{
-    sessions = list;
-    fillSessionPicker();
-    watchMyAttendance();
-    for (const id of newlyOpened(seenOpen, list))
-    {
-        seenOpen.add(id);
-        if (!firstSessions)
-        {
-            const started = list.find((x) => x.id === id);
-            if (!started.practice)
-            {
-                notify(t('lectureStarted') + ' ' + (started.title || ''));   // from our first SRS
-            }
-            // a page left open since the last lesson moves to the new one, so a comment
-            // written now belongs to today's lesson
-            $('session-pick').value = id;
-            openLecture(id);
-            stopFaces();
-        }
-    }
-    firstSessions = false;
-    // the open lesson: the newest one that was not ended (a second lesson on the same day is
-    // a new lesson with its own registration), and not one that was forgotten open for hours
-    const open = openLesson(list, Date.now());
-    followQuiz(open ? open.id : null);       // a quiz of the open lecture pops up by itself
-    // The photo step follows the open lesson, or the last lesson whose photo is still kept
-    // for appeals: a student who registered and could not mark himself can still do it.
-    const followed = list.find((x) => x.id === face.sid);
-    if (face.sid !== null && (!followed || !photoOpen(followed, Date.now())))
-    {
-        stopFaces();                    // that lesson's photo is gone
-    }
-    const target = open || list.find((x) => photoOpen(x, Date.now())) || null;
-    if (target && face.sid !== target.id && (face.sid === null || open))
-    {
-        followFaces(target.id);         // a new lesson (also on the same day) starts clean
-    }
-    else
-    {
-        drawScan(false);                // the lesson may have just ended
-    }
-});
 
 // ---------------------------------------------------------------------
 //  SCAN
@@ -168,8 +137,6 @@ function showGuide(g)
 }
 
 // Zoom for students at the back: the + / - buttons, or pinch with two fingers.
-let zoom = 1;
-const ZOOM_STEP = 0.5;
 
 /**
  * Sets the camera zoom and shows it.
@@ -188,8 +155,6 @@ function applyZoom(f)
 $('zoom-in').onclick = () => applyZoom(zoom + ZOOM_STEP);
 $('zoom-out').onclick = () => applyZoom(zoom - ZOOM_STEP);
 
-const fingers = new Map();
-let pinchStart = null;
 $('scanner').addEventListener('pointerdown', (ev) =>
 {
     fingers.set(ev.pointerId, ev);
@@ -437,15 +402,6 @@ function stopFaces()
     $('place-confirm').hidden = true;
 }
 
-/** The words of each step once the student is registered: [text key, colour, key of the "open the photo" button]. */
-const STEP_LINE = Object.freeze({
-    wait: ['stepWait', '', ''],
-    mark: ['', '', ''],
-    done: ['stepDone', 'ok', 'reopenChange'],
-    asked: ['stepAsked', 'ok', 'reopenPhoto'],
-    refused: ['stepRefused', 'warn', 'reopenPhoto'],
-    told: ['stepTold', 'warn', 'reopenSearch']
-});
 
 /**
  * Draws the scan page: ONE status and ONE next step.
@@ -913,3 +869,55 @@ function drawTicket(recent, rows)
     };
     $('tile-tasks').onclick = () => document.querySelector('[data-tab="assignments"]').click();
 }
+
+// ---------------------------------------------------------------------
+//  START
+// ---------------------------------------------------------------------
+// The lessons are watched LAST, when every part of the page above exists. The demo store
+// calls back at once, inside this call; watching earlier ran the first drawing before the
+// rest of this file was ready, and the page then waited for the next change to show itself.
+
+store.watchSessions((list) =>
+{
+    sessions = list;
+    fillSessionPicker();
+    watchMyAttendance();
+    for (const id of newlyOpened(seenOpen, list))
+    {
+        seenOpen.add(id);
+        if (!firstSessions)
+        {
+            const started = list.find((x) => x.id === id);
+            if (!started.practice)
+            {
+                notify(t('lectureStarted') + ' ' + (started.title || ''));   // from our first SRS
+            }
+            // a page left open since the last lesson moves to the new one, so a comment
+            // written now belongs to today's lesson
+            $('session-pick').value = id;
+            openLecture(id);
+            stopFaces();
+        }
+    }
+    firstSessions = false;
+    // the open lesson: the newest one that was not ended (a second lesson on the same day is
+    // a new lesson with its own registration), and not one that was forgotten open for hours
+    const open = openLesson(list, Date.now());
+    followQuiz(open ? open.id : null);       // a quiz of the open lecture pops up by itself
+    // The photo step follows the open lesson, or the last lesson whose photo is still kept
+    // for appeals: a student who registered and could not mark himself can still do it.
+    const followed = list.find((x) => x.id === face.sid);
+    if (face.sid !== null && (!followed || !photoOpen(followed, Date.now())))
+    {
+        stopFaces();                    // that lesson's photo is gone
+    }
+    const target = open || list.find((x) => photoOpen(x, Date.now())) || null;
+    if (target && face.sid !== target.id && (face.sid === null || open))
+    {
+        followFaces(target.id);         // a new lesson (also on the same day) starts clean
+    }
+    else
+    {
+        drawScan(false);                // the lesson may have just ended
+    }
+});
