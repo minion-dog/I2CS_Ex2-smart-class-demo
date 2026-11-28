@@ -33,7 +33,14 @@ The design stands on a few promises. Each has tests that fail if the promise bre
 | **Real phones** | The lecturer's computer and board, several phones, front and back rows. | By hand, checklist in section 6 | |
 | **Real AI** | The real service with our private key, through our own pages. | By hand | |
 
-Before every commit we run the first two commands. Each prints a short report (tests, pass, fail).
+**One command runs them all: `npm run report`** ([tools/test_report.cjs](../tools/test_report.cjs)).
+It runs the suites one after another, measures the time of each, names the tests that failed
+(so the place of a bug is known), counts the warnings that the tools printed, and adds one row to
+[the test reports](test-reports/README.md). The old rows are kept, and the report says what changed
+against the run before: more or fewer checks, a suite that started to fail, a suite that got slower.
+We run it before every commit; `-- --quick` runs the first two suites in half a minute, `-- --all`
+adds the planted bugs. GitHub runs the same command on every push
+([the workflow](../.github/workflows/tests.yml)) and shows the report on the page of the run.
 
 ## 3. The automatic agents
 
