@@ -6,9 +6,11 @@ Run:  python -m unittest server/test_server.py
 import json
 import os
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 os.environ.setdefault("SMARTCLASS_PASSWORD", "test-password")  # do not write lecturer-password.txt
 
@@ -390,6 +392,53 @@ class HttpTest(unittest.TestCase):
         self.assertEqual((code, r["error"]), (403, "already"))
         _, r = self.call("/api/state", token=lt)
         self.assertEqual(r["state"]["sub"][sid]["attendance"]["dana@demo"]["status"], "present")
+
+    def test_tc_srv_23_a_whole_class_of_automatic_students(self):
+        """TC-SRV-23: 40 automatic students at once over HTTP: sign in, register, mark themselves, comment, vote."""
+        n = 40
+        _, r = self.call("/api/signin", {"role": "lecturer", "password": srv.LECTURER_PASSWORD})
+        lt = r["token"]
+        act = lambda body, token: self.call("/api/action", body, token)
+        emails = [f"s{i}@class" for i in range(n)]
+        act({"type": "saveRoster", "entries": [
+            {"first": f"S{i}", "last": "T", "id": str(i), "email": e, "group": "1", "staff": False} for i, e in enumerate(emails)]}, lt)
+        sid = act({"type": "createSession", "title": "Full class"}, lt)[1]["result"]
+        act({"type": "publishCode", "sid": sid, "token": "board"}, lt)
+        boxes = [{"id": i + 1, "x": 0.02 * (i % 40), "y": 0.3, "w": 0.015, "h": 0.02} for i in range(n)]
+        act({"type": "savePhoto", "sid": sid, "v": 1, "aspect": 1.5, "image": "data:image/jpeg;base64,AAAA", "boxes": boxes}, lt)
+        qid = act({"type": "createQuiz", "sid": sid, "quiz": {"title": "Understood?", "questions": [
+            {"q": "Understood?", "options": ["yes", "more or less", "no"], "correct": -1, "seconds": 120}]}}, lt)[1]["result"]
+        act({"type": "setQuizState", "sid": sid, "qid": qid, "state": {
+            "phase": "question", "index": 0, "startedAt": "now", "correct": -1, "starts": [], "top": [], "scores": {}, "counts": []}}, lt)
+
+        def student(i):
+            """One automatic student: every step must succeed; a second registration and a taken box must be refused."""
+            token = self.call("/api/signin", {"email": emails[i]})[1]["token"]
+            steps = [
+                act({"type": "markMe", "sid": sid, "token": "board"}, token),
+                act({"type": "chooseFace", "sid": sid, "v": 1, "face": i + 1}, token),
+                act({"type": "addComment", "sid": sid, "text": f"question {i}", "visibility": "private", "anonymous": True}, token),
+                act({"type": "answerQuiz", "sid": sid, "qid": qid, "index": 0, "option": i % 3}, token),
+            ]
+            again = act({"type": "markMe", "sid": sid, "token": "board"}, token)
+            taken = act({"type": "chooseFace", "sid": sid, "v": 1, "face": (i + 1) % n + 1}, token)   # a classmate's box
+            return [c for c, _ in steps], again[0], taken
+
+        start = time.monotonic()
+        with ThreadPoolExecutor(max_workers=n) as pool:
+            results = list(pool.map(student, range(n)))
+        seconds = time.monotonic() - start
+        for codes, again, _ in results:
+            self.assertEqual(codes, [200, 200, 200, 200])
+            self.assertEqual(again, 403)                                  # registered once only
+        sub = self.call("/api/state", token=lt)[1]["state"]["sub"][sid]
+        self.assertEqual(len(sub["attendance"]), n)
+        self.assertEqual(len(sub["claims"]), n)                           # every box taken exactly once
+        self.assertEqual(sorted(r["face"] for r in sub["attendance"].values()), list(range(1, n + 1)))
+        self.assertEqual(len(sub["comments"]), n)
+        self.assertEqual(len(sub["quizzes"][qid]["answers"]), n)
+        self.assertLess(seconds, 20, "a whole class must be served in seconds")
+        print(f"\n  TC-SRV-23: {n} students x 6 requests in {seconds:.2f} s")
 
     def test_tc_srv_20_assignment_pdf_over_http(self):
         """TC-SRV-20: the assignment PDF is sent in pieces and read back whole, by signed-in users only."""

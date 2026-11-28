@@ -65,6 +65,11 @@ store.watchSessions((list) =>
         if (!firstSessions)
         {
             notify(t('lectureStarted') + ' ' + (list.find((x) => x.id === id).title || ''));   // from our first SRS
+            // a page left open since the last lesson moves to the new one, so a comment
+            // written now belongs to today's lesson
+            $('session-pick').value = id;
+            openLecture(id);
+            stopFaces();
         }
     }
     firstSessions = false;
