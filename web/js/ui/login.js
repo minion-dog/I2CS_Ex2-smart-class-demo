@@ -91,34 +91,12 @@ if (lanMode())
 else if (demoMode())
 {
     document.getElementById('demo-banner').hidden = false;
-    // the demo server (Start Demo.bat) runs on this PC only: phones need the local server
-    document.getElementById('phone-need-server').hidden = false;
+    // On this PC (Start Demo.bat) a phone cannot join; the card says what to run instead.
+    // On the public site that card would only confuse.
+    document.getElementById('phone-need-server').hidden = !onThisPc();
     document.getElementById('real-login').hidden = true;
     document.getElementById('demo-login').hidden = false;
-    refreshDemoStudents();
-    document.getElementById('demo-lecturer').addEventListener('click', () => store.signInAs('lecturer'));
-    document.getElementById('demo-student-go').addEventListener('click', async () =>
-    {
-        const email = document.getElementById('demo-student').value;
-        try
-        {
-            await store.signInAs(email);
-        }
-        catch (e)
-        {
-            showError(t('notOnList'));
-        }
-    });
-    document.getElementById('demo-load').addEventListener('click', async () =>
-    {
-        await store.saveRoster(SAMPLE_CLASS);
-        refreshDemoStudents();
-    });
-    document.getElementById('demo-reset').addEventListener('click', async () =>
-    {
-        await store.resetDemo();
-        refreshDemoStudents();
-    });
+    startDemoLogin();
 }
 else
 {
@@ -174,17 +152,49 @@ function startLanLogin()
     }));
 }
 
-/** Fills the demo student picker from the demo class list. */
+/** The demo sign-in: one button for the lecturer, a list of sample students, no typing. */
+function startDemoLogin()
+{
+    refreshDemoStudents();
+    document.getElementById('demo-lecturer').addEventListener('click', () => store.signInAs('lecturer'));
+    document.getElementById('demo-student-go').addEventListener('click', async () =>
+    {
+        const email = document.getElementById('demo-student').value;
+        try
+        {
+            await store.signInAs(email);
+        }
+        catch (e)
+        {
+            showError(t('notOnList'));
+        }
+    });
+    document.getElementById('demo-reset').addEventListener('click', async () =>
+    {
+        await store.resetDemo();
+        refreshDemoStudents();
+    });
+}
+
+/** Fills the demo student picker from the demo class list (the sample class, when there is none yet). */
 async function refreshDemoStudents()
 {
-    const roster = await store.listRoster();
+    let roster = await store.listRoster();
+    // A first visit: nobody has to "load a class". A browser that still holds the older,
+    // smaller sample class gets the current one (a class list somebody uploaded is kept).
+    const olderSample = roster.length < SAMPLE_CLASS.length && roster.every((r) => String(r.email).endsWith('@demo'));
+    if (!roster.some((r) => !r.staff) || olderSample)
+    {
+        await store.saveRoster(SAMPLE_CLASS);
+        roster = await store.listRoster();
+    }
     const select = document.getElementById('demo-student');
     const options = [];
     for (const r of roster)
     {
         if (!r.staff)
         {
-            options.push(el('option', { value: r.email, text: r.first + ' ' + r.last + ' (' + r.email + ')' }));
+            options.push(el('option', { value: r.email, text: r.first + ' ' + r.last }));
         }
     }
     fill(select, ...options);

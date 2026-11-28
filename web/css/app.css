@@ -322,9 +322,9 @@ table.sheet tfoot td.mismatch { color: var(--error); }
 .warn-text { color: var(--warn); font-size: .9rem; margin: .3em 0; }
 .fv-pick .fv-box.selected { border-width: 3px; border-color: #fff; box-shadow: 0 0 0 3px var(--brand); }
 .fv-watch .fv-box.free { border-color: #ffd400; }
-.fv-zoom { position: absolute; inset-block-start: 8px; inset-inline-end: 8px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.fv-zoom button { width: 44px; height: 44px; border-radius: 50%; font-size: 1.5rem; line-height: 1; padding: 0; background: rgba(0,0,0,.6); color: #fff; border: 2px solid rgba(255,255,255,.8); box-shadow: none; }
-.fv-zoom span { color: #fff; background: rgba(0,0,0,.6); border-radius: 8px; padding: 2px 8px; font-variant-numeric: tabular-nums; }
+.fv-zoom { display: flex; direction: ltr; justify-content: center; align-items: center; gap: 16px; margin-top: 10px; }
+.fv-zoom button { width: 52px; height: 52px; border-radius: 50%; font-size: 1.7rem; line-height: 1; padding: 0; background: var(--card); color: var(--text); border: 1px solid var(--line); box-shadow: none; }
+.fv-zoom span { min-width: 3.2ch; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
 .fv-box.request { border-style: dashed; border-color: #b388ff; }
 .fv-box.request.no { border-color: #ff5252; }
 .placing .fv-viewport { outline: 3px dashed #b388ff; cursor: crosshair; }
@@ -360,6 +360,17 @@ table.sheet tfoot td.mismatch { color: var(--error); }
 .login .join canvas { width: 200px; height: 200px; }
 
 /* the big "physical / Zoom" answer after a scan */
+/* the student's status after registering: one clear line, then the one thing that is left */
+.me-state { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 4px 0 12px; padding: 16px;
+    border-radius: var(--radius-card); text-align: center; background: var(--ok-soft); color: var(--ok); }
+.me-state b { font-size: 1.45rem; line-height: 1.25; }
+.me-state span { font-size: .92rem; color: var(--text); opacity: .8; }
+.next-step { margin: 0 0 12px; padding: 12px 14px; border-radius: var(--radius); background: var(--sunk); font-size: 1.02rem; line-height: 1.55; }
+.next-step.ok { background: var(--ok-soft); color: var(--ok); font-weight: 700; }
+.next-step.warn { background: var(--warn-soft); color: var(--warn); font-weight: 600; }
+.demo-box { margin-top: 18px; padding: 12px 14px; border: 1px dashed var(--line); border-radius: var(--radius); }
+.demo-box .hint { margin-top: 0; }
+.list-title { margin-top: 20px; font-size: .95rem; color: var(--muted); }
 .where { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 10px auto 0; padding: 14px 16px; border-radius: var(--radius-card); text-align: center; max-width: 420px; }
 .where b { font-size: 1.5rem; }
 .where span { font-size: .9rem; opacity: .85; }
@@ -451,3 +462,24 @@ main .grid > .card:nth-child(2) { animation-delay: .04s; }
 main .grid > .card:nth-child(3) { animation-delay: .08s; }
 main .grid > .card:nth-child(4) { animation-delay: .12s; }
 @media (prefers-reduced-motion: reduce) { main .card { animation: none; } }
+
+/* ---- the lecturer's lesson page (reviewed 28 Nov 2026: one clear next step on every screen) */
+.qr-wrap { cursor: zoom-in; }
+.qr-wrap.full { cursor: zoom-out; }
+.still-open { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.still-open .grow { flex: 1 1 240px; font-weight: 600; }
+.manual-box { padding: 12px 16px 14px; border-block: 1px solid var(--line); background: var(--sunk, rgba(0,0,0,.03)); }
+.manual-box .hint { margin: 0 0 8px; }
+.manual-box input[type=search] { width: 100%; }
+.manual-list { max-height: 260px; overflow-y: auto; margin-top: 6px; }
+.manual-list li { padding: 7px 0; }
+.manual-box .att-empty { padding: 12px 0 0; }
+table.att td:last-child { text-align: end; }
+.att-head { flex-wrap: wrap; }
+#no-session h2 { margin-bottom: 10px; }
+#photo-take { margin: 0; }
+#rec-card { grid-column: 1 / -1; }            /* the recorded lesson: transcript, numbers, summary and report in one wide card */
+/* a class of 40 must not push the rest of the page away: the list scrolls inside its card */
+.att-card .table-wrap { max-height: 372px; overflow-y: auto; }
+table.att thead th { position: sticky; inset-block-start: 0; z-index: 1; }
+.fv-watch.fv-small .fv-box span { display: none; }      /* names appear after zooming in */

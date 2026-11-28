@@ -18,6 +18,11 @@ import { putText, getText, clearTexts } from './blob-db.js';
 
 const KEY = 'smartclass-demo-v1';
 const STATUS_PRESENT = 'present';       // scanned the flicker QR
+const DEMO_AWAY = 1;                    // demo sample class: students who do not come
+const DEMO_UNMARKED = 2;                // demo sample class: students who do not mark themselves in the photo
+const DEMO_ANSWERS_AT_ONCE = 5;         // demo sample class: answers to a question arrive this many at a time
+const DEMO_ANSWER_EVERY_MS = 800;
+const DEMO_SILENT_EVERY = 6;            // demo sample class: about one student in six does not answer
 const CHANNEL = 'smartclass-demo';
 const LECTURER = Object.freeze({ uid: 'demo-lecturer', email: 'lecturer@demo', name: 'המרצה (הדגמה)' });
 
@@ -80,6 +85,7 @@ export class FakeStore
                 throw new Error('not-on-list');
             }
             this.user = { uid: 'demo-' + email, email: email, name: r.first + ' ' + r.last, role: 'student' };
+            this.sampleStepsAside(email);
         }
         sessionStorage.setItem(KEY + '-user', JSON.stringify(this.user));
         this.fireAuth();
@@ -301,25 +307,29 @@ export class FakeStore
     }
 
     /**
-     * Demo only: a practice lecture in this browser with a sample class photo, so the face
-     * step can be tried on one phone (in demo mode the real lecture is on another device and
-     * its data never reaches this phone). Some classmates already stand on faces (green).
-     * @param {string} title - lecture title
-     * @param {{image:string, aspect:number, boxes:object[]}} photo - sample photo and its boxes
-     * @param {number} classmates - how many faces are already taken
-     * @returns {Promise<string>} the practice lecture's id
+     * Demo only: a practice lesson in this browser, so one person can try the student's
+     * flow alone. The signed-in student is registered in it, a class photo is ready and
+     * some classmates already marked their boxes. An older practice lesson is ended first,
+     * so practice lessons never pile up.
+     * @param {string} title - the lesson's title
+     * @param {{image:string, boxes:object[], aspect:number}} photo - the sample class photo
+     * @param {number} classmates - how many boxes are already taken
+     * @returns {Promise<string>} the lesson's id
      */
     async demoPractice(title, photo, classmates)
     {
+        await this.demoEndPractice();
+        const me = this.user;
         const sid = await this.createSession(title);
         this.latest();
+        this.state.sessions[sid].practice = true;
         const sub = this.state.sub[sid];
         const boxes = withIds(photo.boxes);
         sub.photo = { v: 1, image: photo.image, boxes: boxes, aspect: photo.aspect, at: Date.now() };
         sub.claims = {};
         const now = Date.now();
-        sub.attendance[this.user.email] = { email: this.user.email, uid: this.user.uid, name: this.user.name, status: 'present', token: 'demo', scannedAt: now };
-        const others = Object.values(this.state.roster).filter((r) => !r.staff && r.email !== this.user.email);
+        sub.attendance[me.email] = { email: me.email, uid: me.uid, name: me.name, status: 'present', token: 'demo', scannedAt: now };
+        const others = Object.values(this.state.roster).filter((r) => !r.staff && r.email !== me.email);
         const free = boxes.map((b) => b.id);
         for (const r of others.slice(0, classmates))
         {
@@ -329,6 +339,199 @@ export class FakeStore
         }
         this.commit();
         return sid;
+    }
+
+    /** Demo only: ends the practice lessons of this browser and forgets their sample photo. */
+    async demoEndPractice()
+    {
+        this.latest();
+        for (const s of Object.values(this.state.sessions))
+        {
+            if (s.practice === true && s.endedAt === null)
+            {
+                s.endedAt = Date.now();
+                s.photoUntil = null;
+                const sub = this.state.sub[s.id];
+                delete sub.photo;
+                delete sub.claims;
+                delete sub.requests;
+            }
+        }
+        this.commit();
+    }
+
+    /**
+     * Demo only: a practice lesson has no lecturer, so the demo approves the signed-in
+     * student's own box request (the same result as the lecturer's "Approve").
+     * @param {string} sid - the practice lesson
+     */
+    async demoApproveRequest(sid)
+    {
+        this.latest();
+        const session = this.state.sessions[sid];
+        const sub = this.state.sub[sid];
+        const mine = sub && sub.requests ? sub.requests[this.user.email] : null;
+        if (!session || session.practice !== true || !mine || mine.status !== 'pending' || !sub.photo)
+        {
+            return;
+        }
+        await this.resolveBoxRequest(sid, mine, true, 'demo', null);
+    }
+
+    /**
+     * Demo only: a person signs in under a name that the sample class used in an open
+     * lesson. From now on the person acts for himself: the sample registration (and its
+     * box in the photo) is removed, so he can register and mark himself.
+     * @param {string} email - the student who signed in
+     */
+    sampleStepsAside(email)
+    {
+        this.latest();
+        let changed = false;
+        for (const lesson of Object.values(this.state.sessions))
+        {
+            const sub = this.state.sub[lesson.id];
+            const rec = sub ? sub.attendance[email] : null;
+            if (lesson.endedAt !== null || !rec || rec.sample !== true)
+            {
+                continue;
+            }
+            if (sub.claims && rec.face > 0)
+            {
+                delete sub.claims[claimId(rec.photoV, rec.face)];
+            }
+            delete sub.attendance[email];
+            changed = true;
+        }
+        if (changed)
+        {
+            this.commit();
+        }
+    }
+
+    /**
+     * Demo only: sample students register in a lesson as if they scanned the code and,
+     * when a class photo is shown, mark themselves in it, so one person can see the
+     * lecturer's page with a full class. As in a real lesson, one student stays away
+     * and two do not mark themselves.
+     * @param {string} sid - the lesson
+     * @param {boolean} add - true: register the students who are not registered yet
+     * @returns {Promise<number>} how many registered (add), or how many marked themselves
+     */
+    async demoClass(sid, add)
+    {
+        this.latest();
+        const sub = this.state.sub[sid];
+        const lesson = this.state.sessions[sid];
+        if (!sub || !lesson || lesson.endedAt !== null)
+        {
+            return 0;
+        }
+        const now = Date.now();
+        let added = 0;
+        if (add)
+        {
+            const away = Object.values(this.state.roster).filter((r) => !r.staff && !sub.attendance[r.email]);
+            for (const r of away.slice(0, Math.max(0, away.length - DEMO_AWAY)))
+            {
+                sub.attendance[r.email] = {
+                    email: r.email, uid: 'demo-' + r.email, name: r.first + ' ' + r.last,
+                    status: STATUS_PRESENT, token: 'demo', scannedAt: now - added * 700, sample: true
+                };
+                added++;
+            }
+        }
+        let marked = 0;
+        if (sub.photo)
+        {
+            const v = sub.photo.v;
+            sub.claims = sub.claims || {};
+            const free = sub.photo.boxes.map((b) => b.id).filter((id) => !sub.claims[claimId(v, id)]);
+            // only the sample students: a person who signed in in another window marks himself
+            const todo = Object.values(sub.attendance).filter((a) =>
+                a.sample === true && a.status === STATUS_PRESENT && a.photoV !== v);
+            for (const a of todo.slice(0, Math.max(0, todo.length - DEMO_UNMARKED)))
+            {
+                if (free.length === 0)
+                {
+                    break;
+                }
+                const id = free.splice(Math.floor(Math.random() * free.length), 1)[0];
+                sub.claims[claimId(v, id)] = { uid: a.uid, v: v };
+                a.face = id;
+                a.photoV = v;
+                marked++;
+            }
+        }
+        if (added + marked > 0)
+        {
+            this.commit();
+        }
+        return add ? added : marked;
+    }
+
+    /**
+     * Demo only: the sample students answer the open question, a few at a time, so the
+     * bars on the board grow as in a real lesson. Some of them do not answer.
+     * @param {string} sid - the lesson
+     * @param {string} qid - the quiz
+     * @param {number} index - the open question
+     * @param {number} options - how many answers the question has
+     */
+    demoAnswers(sid, qid, index, options)
+    {
+        const send = (rounds) =>
+        {
+            this.latest();
+            const sub = this.state.sub[sid];
+            const q = sub && sub.quizzes ? sub.quizzes[qid] : null;
+            if (!q || q.state.phase !== 'question' || q.state.index !== index)
+            {
+                return;                                     // the question was closed meanwhile
+            }
+            const silent = (a) => a.email.length % DEMO_SILENT_EVERY === 0;
+            const waiting = Object.values(sub.attendance).filter((a) =>
+                a.sample === true && !silent(a) && !q.answers[a.uid + '_' + index]);
+            for (const a of waiting.slice(0, DEMO_ANSWERS_AT_ONCE))
+            {
+                // each answer is chosen half as often as the one before it: a picture like a
+                // real class ("yes" by most, "no" by a few), not a flat one
+                let option = 0;
+                while (option < options - 1 && Math.random() < 0.45)
+                {
+                    option++;
+                }
+                q.answers[a.uid + '_' + index] = { uid: a.uid, name: a.name, index: index, option: option, at: Date.now() };
+            }
+            if (waiting.length > 0)
+            {
+                this.commit();
+            }
+            if (waiting.length > DEMO_ANSWERS_AT_ONCE && rounds > 1)
+            {
+                setTimeout(() => send(rounds - 1), DEMO_ANSWER_EVERY_MS);
+            }
+        };
+        setTimeout(() => send(12), DEMO_ANSWER_EVERY_MS);
+    }
+
+    /**
+     * Demo only: registers the signed-in student in an open lesson of this browser with no
+     * scan (a computer cannot film its own screen, so two windows of the demo use this).
+     * The real stores have no such door: there a registration needs the code from the board.
+     * @param {string} sid - the open lesson
+     * @returns {Promise<string>} 'present'
+     */
+    async demoJoin(sid)
+    {
+        this.latest();
+        const lesson = this.state.sessions[sid];
+        if (!lesson || lesson.endedAt !== null)
+        {
+            throw new Error('bad-code');
+        }
+        this.markWith(this.state.sub[sid], STATUS_PRESENT, 'demo');
+        return STATUS_PRESENT;
     }
 
     /**

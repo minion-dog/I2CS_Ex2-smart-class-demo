@@ -420,6 +420,33 @@ export function registered(attendance)
 }
 
 /**
+ * The student's ONE next step in a lesson. The page shows exactly this, so a student
+ * always knows whether he is done (decision of 28 Nov 2026: a registered student is never
+ * held on the page; a pending box request does not keep him waiting).
+ * @param {?{face?:number, photoV?:number}} record - my registration in the lesson, or null
+ * @param {?{v:number}} photo - the lesson's class photo, or null
+ * @param {?{v:number, status:string}} request - my "no box on me" request, or null
+ * @returns {string} 'scan' (not registered) | 'wait' (registered, no photo yet) |
+ *          'mark' (mark yourself in the photo) | 'asked' (my box request waits for the lecturer) |
+ *          'refused' (the request was not approved) | 'told' (I said I am not in the photo) |
+ *          'done' (marked: nothing left)
+ */
+export function nextStep(record, photo, request)
+{
+    const step = myStep(record, photo);
+    if (step !== 'pick')
+    {
+        return { scan: 'scan', nophoto: 'wait', told: 'told', done: 'done' }[step];
+    }
+    const mine = request && request.v === photo.v ? request : null;
+    if (mine && mine.status === 'pending')
+    {
+        return 'asked';
+    }
+    return mine && mine.status === 'no' ? 'refused' : 'mark';
+}
+
+/**
  * Until when a lesson's class photo is kept: the appeal time after the lesson.
  * @param {number} endedAt - when the lesson ended (ms)
  * @returns {number} the time after which the photo must be deleted (ms)

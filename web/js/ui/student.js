@@ -1,8 +1,9 @@
 // =====================================================================
 //  student.js - the student's website (phone first)
 // =====================================================================
-// Scan: camera -> flicker QR change map -> in class (physical only, no location) ->
-// attendance -> last step: tap your own face in the class photo and confirm.
+// Scan: camera -> the flickering code -> registered. From that moment the student is
+// done and may close the site: the page says so in one line. The class photo opens only
+// while he still has to mark himself in it, and closes by itself afterwards.
 // Lecture: comments (public/private, anonymous or not), polls & quizzes, summary
 // and transcript, also for past lectures.
 // Assignments (homework.js): open the PDF, let the AI check the work before
@@ -14,10 +15,10 @@ import { t } from './i18n.js';
 import { AveragingScanner } from './scanner.js';
 import { bindComments } from './comments.js';
 import { decodePayload } from '../core/payload.js';
-import { FACES, myStep, requestedBox, photoOpen } from '../core/faces.js';
+import { FACES, nextStep, requestedBox, photoOpen } from '../core/faces.js';
 import { FaceView } from './faceview.js';
 import { setupQuizPlay } from './quiz-play.js';
-import { newlyOpened } from '../core/schedule.js';
+import { newlyOpened, openLesson } from '../core/schedule.js';
 import { setupHomework } from './homework.js';
 import { canCommentNow } from '../core/sheet.js';
 
@@ -25,8 +26,9 @@ import { canCommentNow } from '../core/sheet.js';
 //  CONSTANTS & FIELDS
 // ---------------------------------------------------------------------
 
-const OLD_CHOICE_MS = 5000;
-const DEMO_CLASSMATES = 8;      // demo practice photo: faces already chosen by classmates (green)     // how long the previous (removed) choice stays shown, dashed
+const OLD_CHOICE_MS = 5000;     // how long the previous (removed) choice stays shown, dashed
+const DEMO_CLASSMATES = 8;      // demo practice photo: boxes already chosen by classmates (green)
+const DEMO_ANSWER_MS = 2500;    // demo practice: a box request is answered after this long (there is no lecturer)
 
 const $ = (id) => document.getElementById(id);
 
@@ -35,8 +37,11 @@ let sessions = [];
 let scanner = null;
 let lectureWatchers = [];
 const myRecords = new Map();     // session id -> unsubscribe
-const face = { sid: null, photo: null, record: null, taken: new Set(), stops: [], stopTaken: null, chosen: 0, told: false, request: null, placed: null,
-    acted: false };
+// The lesson the scan page is about, and my state in it. viewOpen = the student opened the
+// photo himself (to change his choice); acted = he did something in the photo on this visit.
+const face = { sid: null, photo: null, record: null, taken: new Set(), stops: [], stopTaken: null, chosen: 0, request: null, placed: null,
+    acted: false, viewOpen: false };
+let scanning = false;            // the camera is on
 const seenOpen = new Set();
 let firstSessions = true;
 const followQuiz = setupQuizPlay(store, user, $('quiz-play'), $('quiz-reopen'));
@@ -65,7 +70,11 @@ store.watchSessions((list) =>
         seenOpen.add(id);
         if (!firstSessions)
         {
-            notify(t('lectureStarted') + ' ' + (list.find((x) => x.id === id).title || ''));   // from our first SRS
+            const started = list.find((x) => x.id === id);
+            if (!started.practice)
+            {
+                notify(t('lectureStarted') + ' ' + (started.title || ''));   // from our first SRS
+            }
             // a page left open since the last lesson moves to the new one, so a comment
             // written now belongs to today's lesson
             $('session-pick').value = id;
@@ -74,7 +83,9 @@ store.watchSessions((list) =>
         }
     }
     firstSessions = false;
-    const open = list.find((x) => x.endedAt === null);
+    // the open lesson: the newest one that was not ended (a second lesson on the same day is
+    // a new lesson with its own registration), and not one that was forgotten open for hours
+    const open = openLesson(list, Date.now());
     followQuiz(open ? open.id : null);       // a quiz of the open lecture pops up by itself
     // The photo step follows the open lesson, or the last lesson whose photo is still kept
     // for appeals: a student who registered and could not mark himself can still do it.
@@ -84,13 +95,13 @@ store.watchSessions((list) =>
         stopFaces();                    // that lesson's photo is gone
     }
     const target = open || list.find((x) => photoOpen(x, Date.now())) || null;
-    if (target && face.sid === null)
+    if (target && face.sid !== target.id && (face.sid === null || open))
     {
-        followFaces(target.id);         // already scanned earlier? the photo step comes back
+        followFaces(target.id);         // a new lesson (also on the same day) starts clean
     }
     else
     {
-        drawFaceStep(false);            // the lesson may have just ended
+        drawScan(false);                // the lesson may have just ended
     }
 });
 
@@ -101,23 +112,36 @@ store.watchSessions((list) =>
 $('scan-start').onclick = async () =>
 {
     setResult(t('scanning'), '');
+    scanning = true;
     $('scanner').hidden = false;
     scanner = new AveragingScanner($('video'), onScanned, $('sees'), showGuide);
     showGuide({ rect: null, hint: 'search' });
-    $('scan-stop').hidden = false;
-    $('scan-where').hidden = true;
+    $('scan-read').hidden = true;
     zoom = 1;
     $('zoom-now').textContent = '1×';
+    drawScan(false);
     try
     {
         await scanner.start();
     }
     catch (e)
     {
-        $('scanner').hidden = true;
+        stopCamera();
         setResult(t('cameraDenied'), 'error');
     }
 };
+
+/** Turns the camera off and brings the scan button back. */
+function stopCamera()
+{
+    if (scanner)
+    {
+        scanner.stop();
+    }
+    scanning = false;
+    $('scanner').hidden = true;
+    drawScan(false);
+}
 
 /**
  * The "Google Lens"-style help: a box that lights up around the code and a hint.
@@ -203,12 +227,7 @@ for (const name of ['pointerup', 'pointercancel', 'pointerleave'])
 
 $('scan-stop').onclick = () =>
 {
-    if (scanner)
-    {
-        scanner.stop();
-    }
-    $('scanner').hidden = true;
-    $('scan-stop').hidden = true;
+    stopCamera();
     setResult('', '');
 };
 
@@ -219,8 +238,7 @@ $('scan-stop').onclick = () =>
  */
 async function onScanned(text)
 {
-    $('scanner').hidden = true;
-    $('scan-stop').hidden = true;
+    stopCamera();
     const p = decodePayload(text);
     if (p === null)
     {
@@ -238,19 +256,23 @@ async function onScanned(text)
     }
     if (store.kind === 'demo' && !sessions.some((x) => x.id === p.sessionId))
     {
-        // demo mode keeps data in each browser: the lecture is open on another device, so its
-        // photo never reaches this phone. Go on with a sample class photo to try the face step.
-        setResult(t('scanReadDemo') + ' ' + t('demoPracticeNext'), 'warn');
+        // demo mode keeps data in each browser: the lesson is open on another device, so
+        // nothing can be saved there. Say so, and open a practice lesson on this device.
         await startPractice();
+        setResult(t('scanReadDemo'), 'warn');
         return;
     }
+    if (face.sid !== p.sessionId)
+    {
+        followFaces(p.sessionId);
+    }
     await mark(() => store.markMe(p.sessionId, { token: p.token }));
-    followFaces(p.sessionId);
 }
 
 /**
- * Demo only: a practice lecture in this browser with a sample class photo, so the
- * student can choose his face, confirm and continue on one phone.
+ * Demo only: a practice lesson in this browser with a sample class photo, so one person
+ * with one phone can try the student's whole flow. A new practice lesson replaces the
+ * old one, and there is no lecturer in it: a box request is answered by the demo.
  */
 async function startPractice()
 {
@@ -258,16 +280,29 @@ async function startPractice()
     const photo = await res.json();
     const sid = await store.demoPractice(t('demoPracticeTitle'), photo, DEMO_CLASSMATES);
     followFaces(sid);
-    $('face-step').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 if (store.kind === 'demo')
 {
-    $('demo-practice-row').hidden = false;
+    $('demo-box').hidden = false;
     $('demo-practice').onclick = async () =>
     {
-        setResult(t('demoPracticeNext'), 'warn');
+        setResult('', '');
         await startPractice();
+    };
+    $('demo-practice-end').onclick = async () =>
+    {
+        await store.demoEndPractice();
+        setResult('', '');
+    };
+    $('demo-join').onclick = async () =>
+    {
+        const open = openLesson(sessions, Date.now());
+        if (open !== null)
+        {
+            followFaces(open.id);
+            await mark(() => store.demoJoin(open.id));
+        }
     };
 }
 
@@ -286,15 +321,13 @@ async function mark(send)
             throw new Error('offline');
         }
         await send();
-        setResult(t('scanOk'), 'ok');
-        showWhere();
+        setResult(t('scanOk'), 'ok');           // the page's own status line takes over at once
     }
     catch (e)
     {
         if (e.message === 'already')
         {
-            setResult(t('scanAlready'), 'ok');      // scanned before: go on to the face step
-            showWhere();
+            setResult(t('scanAlready'), 'ok');      // registered before: nothing changes
             return;
         }
         if (e.message === 'offline')
@@ -315,28 +348,21 @@ async function mark(send)
  */
 function showRead(text)
 {
-    const box = $('scan-where');
+    const box = $('scan-read');
     box.className = 'where';
     const s = String(text);
     fill(box, el('span', { class: 'muted', dir: 'ltr', text: t('scanRead') + ' ' + (s.length > 60 ? s.slice(0, 60) + '…' : s) }));
     box.hidden = false;
 }
 
-/** Shows the big "physical attendance" answer under the result. */
-function showWhere()
-{
-    const box = $('scan-where');
-    box.className = 'where present';
-    fill(box, el('b', { text: t('whereClass') }), el('span', { text: t('whyClass') }));
-    box.hidden = false;
-}
-
 // ---------------------------------------------------------------------
-//  LAST STEP: tap your own face in the class photo
+//  THE CLASS PHOTO: mark yourself
 // ---------------------------------------------------------------------
-// Decision (ours, 25 Nov 2026): one class photo; each student taps their own
-// face and confirms. One student per face. "I can't find myself" tells the
-// lecturer at once.
+// Decision (ours, 25 Nov 2026): one class photo; each student taps his own box and
+// confirms. One student per box. "I can't find myself" tells the lecturer at once.
+// Decision (ours, 28 Nov 2026, after trying it on a phone): the registration is final at
+// the scan. The photo opens only while the student has to mark himself and closes by
+// itself after he marked, asked for a box or said he is not in it; nothing holds him.
 
 /**
  * Follows the photo and my record of one lecture.
@@ -358,20 +384,21 @@ function followFaces(sid)
         {
             pickView.setPhoto(p.image, p.boxes, p.aspect);
             watchTaken();
-            face.told = false;
+            face.viewOpen = false;
         }
-        drawFaceStep(isNew);
+        drawScan(isNew);
     }));
     face.stops.push(store.watchAttendance(sid, (list) =>
     {
         face.record = list[0] || null;
-        drawFaceStep(false);
+        drawScan(false);
     }));
     face.stops.push(store.watchBoxRequests(sid, (list) =>
     {
         face.request = list[0] || null;
-        drawFaceStep(false);
+        drawScan(false);
     }));
+    drawScan(false);
 }
 
 /** Watches which faces of the current photo are taken. */
@@ -384,7 +411,7 @@ function watchTaken()
     face.stopTaken = store.watchTakenFaces(face.sid, face.photo.v, (ids) =>
     {
         face.taken = ids;
-        drawFaceStep(false);
+        drawScan(false);
     });
 }
 
@@ -400,73 +427,121 @@ function stopFaces()
         face.stopTaken();
     }
     Object.assign(face, { old: null, sid: null, photo: null, record: null, taken: new Set(), stops: [], stopTaken: null, chosen: 0, request: null, placed: null,
-        acted: false });
+        acted: false, viewOpen: false });
+    $('face-confirm').hidden = true;
+    $('place-confirm').hidden = true;
 }
 
+/** The words of each step once the student is registered: [text key, colour, key of the "open the photo" button]. */
+const STEP_LINE = Object.freeze({
+    wait: ['stepWait', '', ''],
+    mark: ['', '', ''],
+    done: ['stepDone', 'ok', 'reopenChange'],
+    asked: ['stepAsked', 'ok', 'reopenPhoto'],
+    refused: ['stepRefused', 'warn', 'reopenPhoto'],
+    told: ['stepTold', 'warn', 'reopenSearch']
+});
+
 /**
- * Shows what the student still has to do.
- * @param {boolean} newPhoto - a photo just arrived
+ * Draws the scan page: ONE status and ONE next step.
+ *   not registered -> the scan button (when a lesson is open);
+ *   registered     -> "You are registered", and what is left, if anything.
+ * @param {boolean} newPhoto - a class photo just arrived
  */
-function drawFaceStep(newPhoto)
+function drawScan(newPhoto)
 {
-    const step = myStep(face.record, face.photo);
-    const mine = face.record && face.photo && face.record.photoV === face.photo.v ? face.record.face : 0;
-    const lesson = sessions.find((x) => x.id === face.sid);
-    const after = Boolean(lesson) && lesson.endedAt !== null;      // the appeal time after the lesson
-    // after choosing, the photo stays: my face says "me", others' faces are green, and a
-    // wrong choice can be changed (the old one is removed). After the lesson only a student
-    // who still has to mark himself is asked (or one who just did, so he sees it worked).
-    $('face-step').hidden = !(step === 'pick' || (step === 'done' && (!after || face.acted)));
-    $('face-after').hidden = !(after && (step === 'pick' || step === 'told'));
+    const lesson = sessions.find((x) => x.id === face.sid) || null;
+    const open = openLesson(sessions, Date.now());
+    const after = lesson !== null && lesson.endedAt !== null;      // the appeal week after the lesson
+    const step = lesson === null ? 'scan' : nextStep(face.record, face.photo, face.request);
+    // After the lesson the student is shown only what still needs him, or what he just did.
+    const registered = step !== 'scan' && (!after || step === 'mark' || step === 'refused' || face.acted);
+    const practice = open !== null && open.practice === true;
+
+    // ---- not registered: scan (or nothing to do)
+    const canScan = !registered && !scanning && (open !== null || store.kind === 'demo');
+    $('scan-title').textContent = t(registered ? 'myStateTitle' : 'scanTitle');
+    $('scan-hint').textContent = registered ? '' : t(open !== null || store.kind === 'demo' ? 'scanHint' : 'scanNoLesson');
+    $('scan-hint').hidden = registered;
+    $('scan-start').hidden = !canScan;
+    $('scan-stop').hidden = !scanning;
+    $('demo-practice-end').hidden = !practice;
+    if (store.kind === 'demo')
+    {
+        // The lecturer's lesson may be open in another window of this browser: one press
+        // registers (a computer cannot film its own screen). Otherwise: a practice lesson.
+        const real = open !== null && !practice;
+        $('demo-box').hidden = real && registered;
+        $('demo-hint').textContent = t(real ? 'demoJoinHint' : 'demoBoxHint');
+        $('demo-join').hidden = !real || registered;
+        $('demo-practice').hidden = real;
+    }
+
+    // ---- registered: the status line and the next step
+    $('me-state').hidden = !registered;
+    const [lineKey, lineKind, reopenKey] = STEP_LINE[registered ? step : 'mark'];
+    const showLine = registered && lineKey !== '' && !(after && step === 'wait');
+    $('next-step').hidden = !showLine;
+    if (registered)
+    {
+        setResult('', '');
+        $('scan-read').hidden = true;
+        $('me-state-title').textContent = t('stateRegistered');
+        const how = face.record.status === 'manual' ? t('stateByHand') : t('ticketAt') + ' ' + when(face.record.scannedAt);
+        $('me-state-sub').textContent = lesson.title + ' · ' + how;
+        if (showLine)
+        {
+            const reason = step === 'refused' && face.request && face.request.reason ? ' (' + face.request.reason + ')' : '';
+            $('next-step').textContent = t(lineKey) + reason;
+            $('next-step').className = 'next-step ' + lineKind;
+        }
+    }
+
+    // ---- the class photo: open while he must mark himself, or when he opened it himself
+    const photoShown = registered && face.photo !== null && (step === 'mark' || face.viewOpen);
+    $('face-step').hidden = !photoShown;
+    $('face-open').hidden = !(registered && face.photo !== null && reopenKey !== '');
+    $('face-open').textContent = t(face.viewOpen ? 'closePhoto' : (reopenKey || 'reopenPhoto'));
+    $('face-after').hidden = !(after && photoShown);
     if (!$('face-after').hidden)
     {
         $('face-after').textContent = t('photoAfter').replace('{title}', lesson.title).replace('{date}', when(lesson.photoUntil));
     }
-    pickView.meLabel = t('meLabel');
-    if (step === 'pick' || step === 'done')
+    if (photoShown)
     {
-        pickView.setTaken(face.taken, mine > 0 ? mine : 0);
-        if (newPhoto && step === 'pick')
-        {
-            notify(t('newPhoto'));
-        }
+        const mine = face.record.photoV === face.photo.v && face.record.face > 0 ? face.record.face : 0;
+        $('face-title').textContent = t(step === 'mark' ? 'pickTitle' : 'pickTitleAgain');
+        pickView.meLabel = t('meLabel');
+        pickView.setTaken(face.taken, mine);
+        // a marked student can only change his box; the two "I have no box" buttons are for the others
+        $('face-none').hidden = step === 'done' || step === 'told';
+        drawMyRequest(step);
     }
-    const msg = $('face-msg');
-    if (step === 'done')
+    if (newPhoto && registered && step === 'mark')
     {
-        msg.textContent = $('face-step').hidden ? '' : t('pickDone') + ' ' + t('pickChange');
-        msg.className = 'scan-result ok';
+        notify(t('newPhoto'));
     }
-    else if (step === 'told')
-    {
-        msg.textContent = t('toldLecturer');
-        msg.className = 'scan-result warn';
-        $('face-step').hidden = false;            // they may still find themselves
-        pickView.setTaken(face.taken, 0);
-    }
-    else if (step === 'nophoto')
-    {
-        // a lesson that ended with no photo: there is nothing more to wait for
-        msg.textContent = after ? '' : t('waitPhoto');
-        msg.className = 'scan-result';
-    }
-    else
-    {
-        msg.textContent = '';
-        msg.className = 'scan-result';
-    }
-    drawMyRequest(step);
 }
 
+$('face-open').onclick = () =>
+{
+    face.viewOpen = !face.viewOpen;
+    $('face-confirm').hidden = true;
+    drawScan(false);
+    if (face.viewOpen)
+    {
+        $('face-step').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+};
+
 /**
- * Shows my own requested box and its state.
- * @param {string} step - from myStep
+ * Shows my own requested box on the photo, and its state under it.
+ * @param {string} step - from nextStep
  */
 function drawMyRequest(step)
 {
     const r = face.request && face.photo && face.request.v === face.photo.v ? face.request : null;
-    const open = r && r.status === 'pending';
-    $('face-place').hidden = Boolean(open) || step === 'done';
+    $('face-place').hidden = step === 'asked' || step === 'done';
     const old = face.old && face.old.until > Date.now() ? [Object.assign({ state: 'old', label: t('prevChoice') }, face.old.box)] : [];
     if (face.placed)
     {
@@ -484,17 +559,9 @@ function drawMyRequest(step)
     {
         pickView.setExtra([]);
     }
-    if (open)
+    if (!pickView.placing)
     {
-        $('place-status').textContent = t('reqPending');
-    }
-    else if (r && r.status === 'no')
-    {
-        $('place-status').textContent = t('reqNo') + (r.reason ? ' (' + r.reason + ')' : '') + ' · ' + t('toldLecturer');
-    }
-    else
-    {
-        $('place-status').textContent = '';
+        $('place-status').textContent = step === 'asked' ? t('reqPending') : '';
     }
 }
 
@@ -516,14 +583,14 @@ function placeMyBox(px, py)
     face.placed = requestedBox(pickView.boxes, px, py, face.photo.aspect);
     pickView.setPlacing(false);
     $('place-confirm').hidden = false;
-    drawFaceStep(false);
+    drawScan(false);
 }
 
 $('place-cancel').onclick = () =>
 {
     face.placed = null;
     $('place-confirm').hidden = true;
-    drawFaceStep(false);
+    drawScan(false);
 };
 
 $('place-send').onclick = async () =>
@@ -532,9 +599,23 @@ $('place-send').onclick = async () =>
     {
         return;
     }
+    const sid = face.sid;
     try
     {
-        await store.requestBox(face.sid, face.photo.v, face.placed);
+        await store.requestBox(sid, face.photo.v, face.placed);
+        // the request waits for the lecturer; the student does not: the photo closes
+        face.acted = true;
+        face.viewOpen = false;
+        const lesson = sessions.find((x) => x.id === sid);
+        if (store.kind === 'demo' && lesson && lesson.practice)
+        {
+            // a practice lesson has no lecturer: the demo answers, so the flow can be seen to its end
+            setTimeout(async () =>
+            {
+                await store.demoApproveRequest(sid);
+                toast(t('demoApproved'), 'ok');
+            }, DEMO_ANSWER_MS);
+        }
     }
     catch (e)
     {
@@ -542,7 +623,7 @@ $('place-send').onclick = async () =>
     }
     face.placed = null;
     $('place-confirm').hidden = true;
-    drawFaceStep(false);
+    drawScan(false);
 };
 
 /**
@@ -586,17 +667,19 @@ async function choose(id)
     {
         await store.chooseFace(face.sid, face.photo.v, id);
         face.acted = true;
+        face.viewOpen = false;                  // done: the photo closes by itself
         $('face-confirm').hidden = true;
         pickView.select(0);
         const oldBox = before > 0 && before !== id ? pickView.boxes.find((b) => b.id === before) : null;
         if (oldBox)
         {
-            // show where the old choice was for a few seconds (dashed, "previous choice")
+            // when the photo is opened again, the old choice is shown for a few seconds (dashed)
             face.old = { box: oldBox, until: Date.now() + OLD_CHOICE_MS };
             toast(t('changed'), 'ok');
-            setTimeout(() => drawFaceStep(false), OLD_CHOICE_MS + 50);
-            drawFaceStep(false);
+            setTimeout(() => drawScan(false), OLD_CHOICE_MS + 50);
         }
+        drawScan(false);
+        $('tab-scan').scrollIntoView({ behavior: 'smooth', block: 'start' });
         if (navigator.vibrate)
         {
             navigator.vibrate(id > 0 ? [60, 40, 60] : 200);
@@ -643,6 +726,7 @@ function watchMyAttendance()
             items.push(el('li', {}, [el('span', { class: 'grow', text: s.title }), el('span', { class: 'muted', text: when(s.startedAt) }), badge]));
         }
         fill($('my-attendance'), ...items);
+        $('my-attendance-title').hidden = items.length === 0;
         drawTicket(recent, rows);
     };
     for (const s of recent)
@@ -686,10 +770,10 @@ function fillSessionPicker()
     {
         pick.value = chosen;
     }
-    else if (sessions.length > 0 && sessions[0].endedAt === null)
+    else if (openLesson(sessions, Date.now()) !== null)
     {
-        pick.value = sessions[0].id;
-        openLecture(sessions[0].id);
+        pick.value = openLesson(sessions, Date.now()).id;
+        openLecture(pick.value);
     }
     const s = sessions.find((x) => x.id === pick.value);
     if (s)
@@ -697,7 +781,7 @@ function fillSessionPicker()
         showSummary(s.summary);
     }
     lockComments();                     // the lecturer may have switched live comments on or off
-    const live = sessions.find((x) => x.endedAt === null);
+    const live = openLesson(sessions, Date.now());
     setHero(live ? live.title : null, live ? when(live.startedAt) + ' · ' + t('heroLive') : '');
 }
 
@@ -775,7 +859,7 @@ function drawTicket(recent, rows)
     const came = counted.filter((s) => rows.get(s.id)).length;
     $('me-count').textContent = counted.length > 0 ? came + '/' + counted.length : '–';
     $('me-ring').style.setProperty('--p', counted.length > 0 ? String(Math.round(came * 100 / counted.length)) : '0');
-    const open = recent.find((s) => s.endedAt === null);
+    const open = openLesson(recent, Date.now());
     const mine = open ? rows.get(open.id) : null;
     const ticket = $('me-ticket');
     let state = 'none';
@@ -788,9 +872,9 @@ function drawTicket(recent, rows)
         state = 'out';
     }
     ticket.dataset.state = state;
-    $('me-title').textContent = t({ in: 'ticketIn', pending: 'ticketPending', out: 'ticketOut', none: 'ticketNone' }[state]);
-    $('me-sub').textContent = mine && mine.scannedAt ? t('ticketAt') + ' ' + when(mine.scannedAt)
-        : (counted.length > 0 ? t('ticketRing').replace('{a}', came).replace('{b}', counted.length) : '');
+    // The card below says whether I am registered now; the ticket is my attendance so far.
+    $('me-title').textContent = t({ in: 'ticketNone', pending: 'ticketPending', out: 'ticketOut', none: 'ticketNone' }[state]);
+    $('me-sub').textContent = counted.length > 0 ? t('ticketRing').replace('{a}', came).replace('{b}', counted.length) : t('ticketEmpty');
 }
 
 // the three small boxes on the lecture tab: questions, quiz, assignments

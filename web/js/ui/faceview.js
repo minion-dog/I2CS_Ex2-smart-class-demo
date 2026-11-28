@@ -6,7 +6,7 @@
 //           without a box = add one (the size of the boxes around it).
 //   'pick'  student taps their own face; taken boxes are grey.
 //   'watch' lecturer sees who chose which face (green) and free faces (yellow).
-// Zoom: + / - buttons or two-finger pinch; drag with one finger to move.
+// Zoom: the - / + buttons under the photo, or two-finger pinch; drag with one finger to move.
 // Boxes are positioned in % of the photo, so they stay on the faces at any size.
 
 import { el, fill } from './dom.js';
@@ -17,7 +17,8 @@ const VIEW = Object.freeze({
     TAP_MOVE_PX: 10,          // more movement than this = a drag, not a tap
     ZOOM_MIN: 1,
     ZOOM_MAX: 6,
-    ZOOM_STEP: 0.5
+    ZOOM_STEP: 0.5,
+    NAMES_MIN_PX: 760         // a photo drawn narrower than this hides the names on the boxes (they cover each other)
 });
 
 /**
@@ -183,12 +184,21 @@ export class FaceView
         this.stage = el('div', { class: 'fv-stage' }, [this.img, this.layer]);
         this.viewport = el('div', { class: 'fv-viewport' }, [this.stage]);
         this.zoomLabel = el('span', { dir: 'ltr', text: '1×' });
-        const zoomBar = el('div', { class: 'zoom-buttons fv-zoom' }, [
-            el('button', { type: 'button', text: '+', 'aria-label': 'zoom in', onclick: () => this.setZoom(this.zoom + VIEW.ZOOM_STEP) }),
+        // The zoom buttons sit under the photo, never on it: on a phone they used to hide
+        // the students in the corner, who then could not tap themselves.
+        const zoomBar = el('div', { class: 'fv-zoom' }, [
+            el('button', { type: 'button', text: '−', 'aria-label': 'zoom out', onclick: () => this.setZoom(this.zoom - VIEW.ZOOM_STEP) }),
             this.zoomLabel,
-            el('button', { type: 'button', text: '−', 'aria-label': 'zoom out', onclick: () => this.setZoom(this.zoom - VIEW.ZOOM_STEP) })
+            el('button', { type: 'button', text: '+', 'aria-label': 'zoom in', onclick: () => this.setZoom(this.zoom + VIEW.ZOOM_STEP) })
         ]);
-        fill(this.host, el('div', { class: 'faceview fv-' + this.mode }, [this.viewport, zoomBar]));
+        const root = el('div', { class: 'faceview fv-' + this.mode }, [this.viewport, zoomBar]);
+        fill(this.host, root);
+        // On a phone 40 names cover each other and the faces: names show once the photo is
+        // drawn wide enough (a wide screen, or after zooming in).
+        if (typeof ResizeObserver === 'function')
+        {
+            new ResizeObserver(() => root.classList.toggle('fv-small', this.stage.clientWidth < VIEW.NAMES_MIN_PX)).observe(this.stage);
+        }
         this.bindPointers();
     }
 
