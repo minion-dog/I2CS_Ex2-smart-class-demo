@@ -1,49 +1,44 @@
-# Technical tools report
+# Technical tools report: SmartClass
 
-Every tool we suggest was tried for real, not only read about. "Result" says what we saw.
+Every tool here was tried for real, not only read about. "What we saw" is the result of our own run.
+All of them are free.
 
 ## 1. Tools we use
 
-| Area | Tool (version) | Why | How we tested it | Result |
+| For | Tool | Why this one | How we tried it | What we saw |
 |---|---|---|---|---|
-| Hosting | **GitHub Pages** | Free HTTPS hosting; a phone needs HTTPS for the camera | Published the website; opened it on our phones from a QR | Works on Android and iPhone; updates live ~1 min after a push |
-| Database + login | **Firebase Auth + Cloud Firestore** (Spark, free) | Live updates, offline cache on the phone, security rules instead of a server | Project `oop-ex2` (setup steps in `docs/SETUP_HE.md`); before that, the same rules on our local server (TC-SRV) | See §3 |
-| QR drawing | **qrcode-generator 1.4.4** (MIT) | Small, no dependencies, gives the module matrix we animate | Unit tests TC-QR-1; drew 25×25 codes in alphanumeric mode | Correct codes; level Q, alphanumeric mode works |
-| QR reading (web) | **jsQR 1.4.0** (Apache-2.0) | Pure JS, reads a grey image we build ourselves | Simulation (TC-QR-5..11); browser fake camera; real phones | Reads our change map; weaker than ZXing on noisy input, fixed by stretch + blur + Otsu |
-| QR reading (Android) | **ZXing core** | Standard Java QR reader | Encoder used in `QrNoiseView`; reader in `QrAnalyzer` | Same pipeline as the web |
-| Camera (Android) | **CameraX** (`ImageAnalysis`, `CameraControl.setZoomRatio`) | Steady frame stream; the camera's own zoom | In Android Studio on our PC | First builds failed (AGP 8.9 needs a newer Android Studio); moved to AGP 8.7.3; final build on our PC is on the demo checklist |
-| Attack check | **zxing-cpp** and **OpenCV** (Python) | Strong, standard QR readers to attack our code | 150 live frames, single and merged photos | 0 / 150 frames read; no photo read |
-| Local test server | **Python 3 standard library** (`http.server`, `ssl`) | Test on real phones over Wi-Fi before Firebase; no packages | `server/test_server.py`; browser over HTTPS | 9 / 9 tests; works with a self-signed demo certificate |
-| LLM + speech to text | **Google Gemini `gemini-3.5-flash`** (free tier) | Hebrew, long context, takes audio directly; the team found it easier to set up than Groq | **Live, 25 Nov 2026, with our key, through our own code in a browser:** summary of a Hebrew lecture transcript in 8.6 s (structured, in Hebrew); homework review of a real course repository (25 files read from GitHub, requirements table + comparison) in 24 s; an audio request accepted in 2.3 s | Works. `gemini-2.5-flash` answered 404 "no longer available to new users", so we use 3.5 |
-| Faces in the class photo | **MediaPipe Face Detector** (tasks-vision 0.10.14, BlazeFace short-range) in the browser, **+ Gemini** boxes when AI is set up | Free, no upload; a box per FACE is what a student can recognise and tap | On the lecturer's 3 class photos (p1, p11, p31): first try found only the front row (7 faces). Cutting the photo into overlapping tiles at 3 sizes found the back rows (39–57) but also hands and shirts; a size-dependent confidence rule (tuned on these photos) left **30 / 42 / 39 real faces with almost no false boxes**. Faces looking down are still missed → Gemini + the lecturer's tap | Works; TC-FACE-1..9 |
-| AI key holder | **Cloudflare Workers** (free plan) | The only way a website can use a key that no browser ever sees | TC-WRK-1..4 with a fake Google | Deploy needs the team's Cloudflare sign-in |
-| Tests | **Node `node:test`**, **JUnit 4**, **Python `unittest`**, **Playwright + Chromium fake camera** | No extra packages; real browser with a scripted camera | See the testing strategy | All green |
-| Diagrams | **Mermaid** | Text diagrams that GitHub draws | Every diagram rendered with `mmdc` | All render |
+| Hosting the site | **GitHub Pages** | Free, HTTPS (a phone's camera needs HTTPS) | Published the site; opened it on our phones from a QR | Works on Android and iPhone; a change is live about a minute after a push |
+| Sign-in and database | **Firebase** (Auth + Firestore, free plan) | Live updates, sign-in with Google, rules instead of a server | Project `oop-ex2`: Google sign-in with a real account on a phone (28 Nov). Before that, the same rules on our local server (22 tests) | Sign-in works. The rules now published in the project are older than this repository: publishing them is a step of the setup guide |
+| Drawing the code | **qrcode-generator** 1.4.4 (MIT) | Small; gives the squares one by one, which we animate | TC-QR-1; codes of 25×25 squares | Correct codes |
+| Reading the code | **jsQR** 1.4.0 (Apache-2.0) | Pure JavaScript; reads a grey picture that we build | Camera simulation; a browser with a fake camera; real phones | Reads our map of changes. Weaker than other readers on noisy pictures, so we stretch, blur and threshold the map first |
+| Attacking the code | **zxing-cpp**, **OpenCV** (Python) | Strong standard readers, to play the cheater | 150 live pictures of our code; single and joined photos | 0 of 150 read; no photo read |
+| People in a photo | **MediaPipe Face Detector** (in the browser) | Free; the photo never leaves the lecturer's device | The lecturer's three class photos: first only the front row was found (7). Cutting the photo into overlapping pieces at three sizes found the back rows too | 30, 42 and 39 people boxed, almost no wrong boxes. Faces looking down are missed: the lecturer taps to add |
+| AI: text and speech | **Google Gemini** `gemini-3.5-flash` (free tier) | Hebrew, long texts, takes sound directly, one service for everything | 25 Nov, with our key, through our own pages: a summary of a Hebrew lesson; a check of a real course repository (25 files); a recording; 43 people in a photo | 8.6 s; 24 s; accepted; 43 of 43 in 12 s. An older model name answered "not available to new users" |
+| Keeping the AI key | **Cloudflare Workers** (free plan) | The only way a website can use a key that no browser sees | 7 tests with a pretend Google (TC-WRK-1 … 7) | The code is ready. It is not switched on yet: that needs our Cloudflare sign-in |
+| Reading the assignment PDF | **pdf.js** (Mozilla, Apache-2.0) | Reads the text of a PDF in the browser | A Hebrew sample sheet and the course's real Ex1 sheet | Text read correctly; a scanned PDF gives no text and the site says so |
+| A room with no internet | **Python 3** standard library (`http.server`, `ssl`) | No packages to install; one double-click | Real phones over Wi-Fi (9 Nov); 40 automatic students | Works. The automatic class found that only 5 connections could wait; fixed |
+| Tests | **Node** `node:test`, **Python** `unittest`, **Playwright** with Chromium | No packages for the main tests; a real browser with a scripted camera | See the [testing strategy](08_TESTING_STRATEGY.md) | 91 + 22 tests, 35 browser checks, 8 planted bugs caught |
+| Diagrams | **Mermaid** | Text that GitHub draws | Every diagram drawn with `mmdc` | All draw |
+| Writing the code | **Claude** (an AI assistant) | Allowed in the course; we decide, it writes | Every step is in [AI_USAGE.md](AI_USAGE.md) | We checked each result with tests and on phones |
 
-## 2. Tools we tried and did not choose
+## 2. Tools and ideas we tried and dropped
 
-| Option | What we tried | Why not |
+| What | What we tried | Why not |
 |---|---|---|
-| A normal QR that changes every few seconds | Our first idea; tested with a phone | A photo or a screenshot forwarded within seconds still works. |
-| "Noise" QR v1 (each square wrong 3 of 10 times, average = QR) | Built and tested on a real phone | Phones merge several frames (HDR / night mode), so a photo **was** readable, and scanning was slow. Replaced by the flicker code (every average is grey). |
-| Location (GPS) to decide "in class" vs. "Zoom" | Built (1 km radius) and tested | Not needed once only a live scan works; adds a permission and can be faked. |
-| A code for Zoom students (4 digits under the QR) | Built and tested | Can be forwarded by WhatsApp; Zoom's video loses the flicker. Decision: physical attendance only. |
-| Zoom participants report | Designed | Out of scope (no Zoom integration, per the sheet). |
-| Firebase Storage for homework files | Checked the plans | Needs a paid plan; text files are stored in Firestore (≤ 500 KB). |
-| **Groq** (Whisper + `gpt-oss-120b`) | Built and unit tested first | Replaced by Gemini: one free provider for both jobs, easier to set up, and the key can be stored in Firestore for the lecturer only. |
-| A key field in Settings | Built first | The lecturer should not need to know what an API key is ("works as you get it"); the key is now built in (Firestore, lecturer-only). |
-| **COCO-SSD** person count | Built first | Counts bodies, not faces; a student cannot find himself in a "person" box, and it needs a 6 MB download. Replaced by face boxes. |
-| Cloud Functions / push notifications | Checked the plans | Paid plan; in-app notifications instead. |
-| A framework (React, Kotlin) | Considered | We did not learn them; plain JS and Java keep it KISS. |
-| PowerShell web server for the demo | Built (`Start Demo.bat`) | Works on the PC only; phones need HTTPS on the network → the Python server or GitHub Pages. |
+| A normal QR that changes every few seconds | Our first idea; a phone and a friend | A photo sent on at once still registered |
+| A "noise" code (each square wrong 3 times in 10) | Built it; a real phone | A phone's night mode joined several pictures and read it; scanning was slow |
+| Location (GPS) | Built it with a 1 km circle | A permission to ask, easy to fake, proves nothing indoors |
+| Four digits for Zoom students | Built it | Digits go through WhatsApp in a second |
+| Reading the code through Zoom | A phone at home in a Zoom call | Zoom's video loses the flicker: not readable |
+| **Groq** (speech and text) | Built and tested first | Two services and a key the lecturer had to type |
+| Counting bodies (COCO-SSD) | Built first | Bodies hide each other in rows; a 6 MB download |
+| An Android app | Built most of it | Twice the code, and the assignment asks for a web app. Kept in the branch `android-app` |
+| Firebase Storage, Cloud Functions, push notifications | Read the plans | Not in the free plan |
+| A framework (React and the like) | Considered | We did not learn one; plain JavaScript is easier to explain |
 
-## 3. Notes from the live tests
+## 3. Looking at other teams
 
-- **Real phones (9 Nov):** the flicker code is unreadable by the phone's camera app (only blur),
-  and our scanner reads it. From far away the code was too small → we added auto-zoom, zoom
-  buttons, pinch, and made the squares 1.6× bigger (25×25 code). At high zoom the hand shake made
-  the map smear → the alignment now searches ±12 px (coarse to fine).
-- **Through Zoom (9 Nov):** a phone at home could not read the code from the Zoom stream at all
-  (expected: Zoom drops frames and smooths detail). This confirmed the physical-only decision.
-- **GitHub Pages on phones:** opens from a printed/displayed QR, camera permission works over HTTPS.
-- **Firebase:** project `oop-ex2` created on 15 Nov; the end-to-end check with two phones is in the demo checklist.
+We read the public repositories of 24 other teams of this exercise, for ideas only (no code was copied).
+What we took, with thanks: an editable deadline and "late by" (KfirZus); a private check before
+submitting (Tzoofe); the review goes to the student (shiral2571-alt); one-tap ready polls and a
+"comments on/off" switch (Aaronxx2); a decision log (Gashaw-ambaw); tool tests in real life (yonatanShoval).

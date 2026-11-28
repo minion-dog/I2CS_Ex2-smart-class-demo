@@ -1,53 +1,64 @@
-# Conclusion
+# Conclusion: SmartClass
 
-## What we built
-SmartClass, a teaching tool for the classroom: a phone-first website for students and lecturers
-(plus an optional Android app), on free services (Firebase, GitHub Pages, Google Gemini). It covers all
-five features of the Ex2 sheet: automatic attendance with a photo-based check and a live/offline
-**spreadsheet**, real-time and offline comments, KISS polls, an AI lecture summary, and an AI
-homework review that compares each student with the class.
+## 1. What we built
 
-## The main result: attendance that cannot be photographed
-Our **flicker code** shows a QR whose every frame is random and whose average is plain grey.
-The information is in *how fast* each square changes, which only a live film shows.
+One website for a physical lesson, with the five features of the assignment:
 
-| Measured | Result |
+| Feature | What works |
 |---|---|
-| A single photo, a merged photo of 3–90 frames, a burst of 3 | never readable |
-| Standard QR readers (ZXing, OpenCV) on live frames | 0 / 150 |
-| A forwarded photo held up to our scanner | never readable (nothing changes) |
-| Our scanner, steady or shaking | reads in under 2 s |
-| From far away (simulated) | readable at 10% of the picture height; strong shake still reads in ~1.7 s |
-| Through a Zoom stream (real test) | not readable, which is why attendance is physical only |
+| Attendance | A flickering code that a photo cannot copy; one class photo; "registered 38 · in the photo 32"; each student marks himself; an Excel sheet with a mismatch mark per lesson |
+| Comments | With a name or without, for everyone or for the lecturer, during the lesson or only after it; an Excel file |
+| Polls | One tap on a ready question; closes after two minutes; live counts on the board |
+| Recorded lesson | Zoom's text file in; a short summary for students and a one-screen report for the lecturer out; pace and filler words counted with no AI |
+| Homework | The lecturer gives a PDF and a date; the student checks his work against it before submitting, with no grade, compared with the class without names |
 
-## What changed on the way (design by testing)
-1. **Noise QR v1 → flicker code v2:** our first design averaged to the QR; a phone's HDR photo
-   read it. We redesigned so that every average is grey.
-2. **Location → no location:** once only a live scan works, location added nothing and asked for
-   a permission. The team decided: physical attendance only.
-3. **Zoom attendance → none:** Zoom's video loses the flicker, and any number shown for Zoom
-   students can be forwarded. Out of scope.
-4. **Far reading:** real phones needed the code to fill the picture. We made the squares 1.6×
-   bigger (short capital-letter text, 25×25), added auto-zoom, zoom buttons, pinch, and a wider
-   alignment for hand shake.
-5. **Test before Firebase:** a local Python server with the same rules let us test on real phones
-   early; the data layer (Strategy pattern) made that a one-file change.
+## 2. How we know it works
 
-## Limitations (honest)
-- A student in the room can **film** the code and replay it live for a friend; the code now lives
-  about 10 seconds, and the friend still has no face of their own in the class photo to confirm.
-- Faces looking down are missed by the in-browser finder; Gemini and one tap by the lecturer cover it.
-- The Android app is built in Android Studio on our PC; our cloud build environment could not reach
-  Google's servers, so its pure-Java core is what we test automatically.
-- AI (Gemini) works with a built-in key the lecturer never types; it lives in Firestore
-  (lecturer-only). The public demo site has no Firebase yet, so it has no AI; on our own PC the key
-  comes from an untracked local file.
-- No push notifications on the free plan (in-app only while open).
+| Check | Result |
+|---|---|
+| Logic tests | 91 of 91 |
+| Rules tests, including 40 automatic students at once | 22 of 22 |
+| An automatic lesson in a real browser (a lecturer and students, the camera replaced by a picture of the board) | 35 of 35 checks |
+| Eight planted bugs | 8 of 8 caught |
+| A photo, joined photos, a film sent to a friend | Never registered |
+| Real phones | The scanner reads the code; a normal camera sees blur |
 
-## What we learned
-- Design is iterative: two of our biggest decisions came from failing real-phone tests, not from
-  the first plan.
-- Writing the same algorithm in two languages with the same tests caught bugs in both.
-- Security rules are a real server: thinking "who may write what, once" up front kept the client simple.
-- AI is a strong tool when every step is checked; [`AI_USAGE.md`](AI_USAGE.md) logs what the AI did
-  and what we decided.
+Details: [testing strategy](08_TESTING_STRATEGY.md).
+
+## 3. What we planned and what we did
+
+| We planned | We did | Why |
+|---|---|---|
+| A code that changes every 30 seconds | A code that flickers and changes every 5 seconds | Our own test: a photo of a changing code still registered a friend |
+| "In class" by location, Zoom students by a number | Only students in the room; no location | Location proved nothing; a number can be forwarded; the code cannot be read through Zoom |
+| The lecturer presses "review all" on the homework | The student checks his own work before submitting | We read all the lectures again on 28 Nov: the lecturer described a self-check, and an assignment is given as a PDF and a date |
+| A summary of the lesson for students | A summary for students **and** a report for the lecturer | Lecture of 11 Nov: feature 4 is meant to improve the lecturer |
+| The class photo kept with the lesson | Deleted when the lesson ends | No stored pictures of people |
+| A website and an Android app | A website | Twice the code for no requirement |
+
+The full list, with dates and costs: [decision log](11_DECISIONS.md).
+
+## 4. Limits, said openly
+
+- **A student in the room can still help a friend cheat** by showing him the code live on a video call that keeps the flicker. The friend then has no box to mark in the class photo, and the lecturer sees "registered 38 · in the photo 37".
+- **The flicker is not pleasant to look at.** It is on the board for the attendance minute only. We did not test it with people who are sensitive to flicker; a student who should not look at it tells the lecturer and is added by hand.
+- **The count of people is not exact.** Faces that look down are missed; the lecturer taps to add them. A difference of up to 3% is not a mismatch.
+- **The full system is not switched on yet.** The public site runs in demo mode (data stays in each browser, no AI). The real mode needs three steps of ours, written in the [setup guide](SETUP_HE.md): publish the rules, switch Firebase on in the site, switch the AI Worker on.
+- **The new AI requests of 28 Nov** (summary with chapter times, the lecturer's report, the student's check) were tested with faked answers and not yet with the real AI.
+- **One course, one lecturer.** No groups, no several courses.
+- **The checker's batch check** of a whole class's repositories was asked for in a lecture and is not built.
+
+## 5. What we learned
+
+- **Read what the client said, all of it.** On 28 Nov we read every lecture again and found that two of the five features were built for the wrong user. Fixing the documents first made the code change small.
+- **Writing a use case finds bugs.** Writing "the student has no internet" showed that the phone said "registered" when it was not.
+- **Test like a cheater and like a crowd.** A photo attack changed the code's design; 40 automatic students found a limit of 5 connections.
+- **Less is easier to defend.** Removing the Android app and the lecturer's AI review made the project smaller and each part clearer.
+- **Decide who decides.** The computer counts and flags; a person decides. This made the rules simple.
+- **AI writes fast, so the checks are our job.** Every step the AI did is in [AI_USAGE.md](AI_USAGE.md), with how we checked it.
+
+## 6. If we continue
+
+1. Switch the real mode on and run one real lesson with our class.
+2. Run the same homework check over a list of repositories, for the checker.
+3. Groups (lecture and tutorial) in one course.

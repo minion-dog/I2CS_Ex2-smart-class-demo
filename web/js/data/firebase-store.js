@@ -316,21 +316,33 @@ export class FirebaseStore
     }
 
     /**
-     * Ends a lesson (lecturer): attendance closes and the class photo is deleted with
-     * "who marked which box" (claims) and the box requests; only the numbers stay.
+     * Ends a lesson (lecturer): scanning closes. The class photo stays until photoUntil,
+     * so students can still mark themselves and the lecturer can check an appeal.
      * @param {string} id - session
-     * @param {?object} headcount - from keptCount, or null when no photo was taken
+     * @param {?object} headcount - the numbers so far (keptCount), or null when no photo was taken
+     * @param {?number} photoUntil - when the photo must be deleted (ms), or null when there is none
      */
-    async endSession(id, headcount)
+    async endSession(id, headcount, photoUntil)
     {
         await this.ready;
-        const f = this.fs;
-        const fields = { endedAt: Date.now() };
+        const fields = { endedAt: Date.now(), photoUntil: photoUntil || null };
         if (headcount)
         {
             fields.headcount = headcount;
         }
-        await f.updateDoc(f.doc(this.db, 'sessions', id), fields);
+        await this.fs.updateDoc(this.fs.doc(this.db, 'sessions', id), fields);
+    }
+
+    /**
+     * Deletes a lesson's class photo (lecturer) with "who marked which box" (claims) and
+     * the box requests; only the numbers stay.
+     * @param {string} id - session
+     * @param {?object} headcount - the final numbers (keptCount), or null to keep the saved ones
+     */
+    async forgetPhoto(id, headcount)
+    {
+        await this.ready;
+        const f = this.fs;
         const refs = [f.doc(this.db, 'sessions', id, 'photo', 'main')];
         for (const name of ['claims', 'requests'])
         {
@@ -343,6 +355,12 @@ export class FirebaseStore
             refs.slice(i, i + BATCH_SIZE).forEach((ref) => batch.delete(ref));
             await batch.commit();
         }
+        const fields = { photoUntil: null };
+        if (headcount)
+        {
+            fields.headcount = headcount;
+        }
+        await f.updateDoc(f.doc(this.db, 'sessions', id), fields);
     }
 
     /**
