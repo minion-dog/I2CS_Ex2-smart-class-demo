@@ -157,7 +157,7 @@ input:focus, textarea:focus, select:focus { background: var(--card); border-colo
 .card:has(#comment-feed) input, .card:has(#comment-feed) select, #quiz-card input, #quiz-card textarea, #quiz-card select { background: var(--card); }
 .where { border-radius: 18px; }
 .scan-result:not(:empty) { border-radius: 14px; }
-.scanner, .qr-wrap canvas { border-radius: 20px; }
+.scanner, .qr-wrap:not(.full) canvas { border-radius: 20px; }
 .qr-wrap canvas { box-shadow: 0 0 0 1px var(--line); }
 .fv-viewport { border-radius: 18px; }
 .reactions .react { border-color: transparent; background: var(--card); }
@@ -277,7 +277,7 @@ table.att button.icon { min-height: 30px; width: 30px; padding: 0; border-radius
 .att-empty { margin: 0; padding: 26px 16px; text-align: center; color: var(--muted); }
 .qr-card { text-align: center; }
 .qr-card h2 { margin: 0; }
-.qr-card .qr-wrap canvas { width: 100%; max-width: 210px; margin-block-start: 8px; box-shadow: none; border-radius: 14px; }
+.qr-card .qr-wrap:not(.full) canvas { width: 100%; max-width: 210px; margin-block-start: 8px; box-shadow: none; border-radius: 14px; }
 .qr-card .qr-wrap:not(.full) .timer { font-size: .8rem; }
 .qr-card .hint { margin: 8px 0 0; font-size: .82rem; }
 .now-card h2 { margin-block-end: 6px; }

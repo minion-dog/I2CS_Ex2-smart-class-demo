@@ -18,7 +18,7 @@ const VIEW = Object.freeze({
     ZOOM_MIN: 1,
     ZOOM_MAX: 6,
     ZOOM_STEP: 0.5,
-    NAMES_MIN_PX: 760         // a photo drawn narrower than this hides the names on the boxes (they cover each other)
+    NAMES_MIN_PX: 1500        // a photo drawn narrower than this hides the names on the boxes: 40 names cover each other and the faces
 });
 
 /**
@@ -193,8 +193,8 @@ export class FaceView
         ]);
         const root = el('div', { class: 'faceview fv-' + this.mode }, [this.viewport, zoomBar]);
         fill(this.host, root);
-        // On a phone 40 names cover each other and the faces: names show once the photo is
-        // drawn wide enough (a wide screen, or after zooming in).
+        // 40 names cover each other and the faces: the colours tell who marked himself, and the
+        // names show once the photo is drawn wide enough (after zooming in).
         if (typeof ResizeObserver === 'function')
         {
             new ResizeObserver(() => root.classList.toggle('fv-small', this.stage.clientWidth < VIEW.NAMES_MIN_PX)).observe(this.stage);

@@ -457,7 +457,10 @@ body.quiz-on { overflow: hidden; }
 }
 /* cards arrive with a short rise (state, not decoration: a new page of the app) */
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
-main .card { animation: rise .32s cubic-bezier(.2,.8,.2,1) both; }
+/* "backwards", not "both": an animation that stays in effect makes its card the box that
+   position:fixed children are placed in, and the big code for the projector then filled
+   only its own card (found 29 Nov 2026 in the manual's pictures). */
+main .card { animation: rise .32s cubic-bezier(.2,.8,.2,1) backwards; }
 main .grid > .card:nth-child(2) { animation-delay: .04s; }
 main .grid > .card:nth-child(3) { animation-delay: .08s; }
 main .grid > .card:nth-child(4) { animation-delay: .12s; }

@@ -235,6 +235,19 @@ async function main()
     await L.click('#start-session');
     await L.waitForSelector('#live:not([hidden])');
     check('the code is on the screen when the lesson starts', await L.isVisible('#qr'));
+    await L.click('#fullscreen');
+    await L.waitForTimeout(500);
+    const big = await L.evaluate(() =>
+    {
+        const code = document.querySelector('#qr').getBoundingClientRect();
+        const layer = document.querySelector('#qr-wrap').getBoundingClientRect();
+        return { code: code.width, layer: layer.width, screen: innerWidth, high: innerHeight };
+    });
+    check('"Big code for the projector" fills the screen: the code is as high as the screen allows',
+        big.layer >= big.screen - 2 && big.code >= Math.min(big.high - 60, big.screen * 0.9));
+    await L.click('#qr-wrap');
+    await L.waitForTimeout(300);
+    check('a click on the big code brings the page back', (await L.evaluate(() => document.querySelector('#qr').getBoundingClientRect().width)) < 300);
     const filmer = await enter(ctx, site.url, emails[2], errors);
     await pointCameraAtBoard(filmer, true);
     await filmer.click('#scan-start');

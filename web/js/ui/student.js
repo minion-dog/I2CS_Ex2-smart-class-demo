@@ -321,7 +321,12 @@ async function mark(send)
             throw new Error('offline');
         }
         await send();
-        setResult(t('scanOk'), 'ok');           // the page's own status line takes over at once
+        // "Registered!" until the page's own status box shows it (with the local server and
+        // Firebase the record arrives a moment later); never both at once
+        if (face.record === null)
+        {
+            setResult(t('scanOk'), 'ok');
+        }
     }
     catch (e)
     {

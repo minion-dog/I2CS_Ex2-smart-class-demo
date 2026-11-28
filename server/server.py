@@ -42,12 +42,15 @@ from typing import Any
 
 HERE = Path(__file__).resolve().parent
 WEB = HERE.parent / "web"
-DATA_FILE = HERE / "data.json"
+# Where the server keeps its files. The automatic two-device test points this at a
+# temporary folder (SMARTCLASS_DATA_DIR), so a test run never touches the class's data.
+DATA_DIR = Path(os.environ.get("SMARTCLASS_DATA_DIR") or HERE)
+DATA_FILE = DATA_DIR / "data.json"
 CERT = HERE / "demo-cert.pem"
 KEY = HERE / "demo-key.pem"
-TOKENS_FILE = HERE / "tokens.json"             # sign-ins survive a restart of the server
-PDF_FILE = HERE / "pdfs.json"                  # assignment PDFs (kept out of data.json: it is sent on every poll)
-PASSWORD_FILE = HERE / "lecturer-password.txt"
+TOKENS_FILE = DATA_DIR / "tokens.json"         # sign-ins survive a restart of the server
+PDF_FILE = DATA_DIR / "pdfs.json"              # assignment PDFs (kept out of data.json: it is sent on every poll)
+PASSWORD_FILE = DATA_DIR / "lecturer-password.txt"
 PORT = 8443
 PORT_TRIES = 20                                 # 8443, 8444, ... if the port is taken
 

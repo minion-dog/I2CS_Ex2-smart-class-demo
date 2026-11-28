@@ -5,6 +5,7 @@
   "scripts": {
     "test": "node --test web/test/*.test.js",
     "test:browser": "node web/test/browser/lesson.cjs",
-    "serve": "cd web && python3 -m http.server 8000"
+    "serve": "cd web && python3 -m http.server 8000",
+    "test:devices": "node web/test/browser/two-devices.cjs"
   }
 }

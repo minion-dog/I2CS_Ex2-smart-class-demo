@@ -363,13 +363,34 @@ $('act-quiz').onclick = () =>
 $('act-record').onclick = () => $('rec-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
 $('act-export').onclick = () => document.querySelector('[data-tab="sheet"]').click();
 
-/** The code on the whole screen, for the projector; a click anywhere brings the page back. */
+/**
+ * The code on the whole screen, for the projector; a click anywhere (or Esc) brings the
+ * page back. The browser's own full screen is used where it exists, so the address bar
+ * does not take room from the code; the page's own layer is under it either way.
+ */
 function toggleBigCode()
 {
-    $('qr-wrap').classList.toggle('full');
+    const wrap = $('qr-wrap');
+    const big = !wrap.classList.contains('full');
+    wrap.classList.toggle('full', big);
+    if (big && wrap.requestFullscreen)
+    {
+        wrap.requestFullscreen().catch(() => {});
+    }
+    if (!big && document.fullscreenElement)
+    {
+        document.exitFullscreen().catch(() => {});
+    }
 }
 $('fullscreen').onclick = toggleBigCode;
 $('qr-wrap').onclick = toggleBigCode;
+document.addEventListener('fullscreenchange', () =>
+{
+    if (!document.fullscreenElement)
+    {
+        $('qr-wrap').classList.remove('full');      // left with Esc
+    }
+});
 
 // the question for the class: the list of what was asked shows only when there is something in it
 new MutationObserver(() =>
@@ -504,6 +525,10 @@ function stopQr()
     clearInterval(countdownTimer);
     qr.stop();
     $('qr-wrap').classList.remove('full');
+    if (document.fullscreenElement === $('qr-wrap'))
+    {
+        document.exitFullscreen().catch(() => {});
+    }
 }
 
 /**
