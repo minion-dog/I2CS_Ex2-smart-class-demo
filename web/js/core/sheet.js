@@ -3,18 +3,27 @@
 // =====================================================================
 // One row per student, one column per lecture, a total at the end.
 // V = in class (scanned), M = marked by the lecturer, empty = absent.
+// Under the students, three rows per lecture for the lecturer's check
+// (lecture of 28 Oct 2026: "38 registered and only 14 are seen in the
+// photos"): registered, people counted in the photo, and a mismatch mark.
+
+import { compareWithScans } from './faces.js';
 
 /** Attendance statuses as stored in Firestore. */
 export const STATUS = Object.freeze({ PRESENT: 'present', MANUAL: 'manual' });
 
 const MARK = Object.freeze({ present: 'V', manual: 'M' });
 
+/** The words of the check rows (the sheet is in Hebrew, like its column titles). */
+export const CHECK = Object.freeze({ REGISTERED: 'נרשמו', IN_PHOTO: 'בתמונה', RESULT: 'בדיקה', OK: '✓', MISMATCH: 'אי התאמה' });
+
 /**
  * Builds the table.
  * @param {object[]} roster - entries from rosterFromRows (staff rows are left out)
- * @param {{id:string,title:string,startedAt:number}[]} sessions - the lectures
+ * @param {{id:string,title:string,startedAt:number,headcount?:?{count:number}}[]} sessions - the lectures
  * @param {Object<string, Object<string, {status:string}>>} attendance - by session id, then email
- * @returns {{header:string[], rows:(string|number)[][]}} the table
+ * @returns {{header:string[], rows:(string|number)[][], summary:(string|number)[][]}} the table: rows = one
+ *          per student; summary = the three check rows (registered, in the photo, check) under them
  */
 export function buildAttendanceSheet(roster, sessions, attendance)
 {
@@ -51,7 +60,30 @@ export function buildAttendanceSheet(roster, sessions, attendance)
         row.push(total);
         rows.push(row);
     }
-    return { header: header, rows: rows };
+    return { header: header, rows: rows, summary: checkRows(ordered, attendance) };
+}
+
+/**
+ * The lecturer's check per lecture: how many registered, how many people were counted in
+ * the class photo, and whether the two fit (a lecture with no photo has no check).
+ * @param {object[]} ordered - the lectures, in the sheet's order
+ * @param {Object<string, Object<string, {status:string}>>} attendance - by session id, then email
+ * @returns {(string|number)[][]} three rows, aligned with the sheet's columns
+ */
+function checkRows(ordered, attendance)
+{
+    const registered = ['', '', '', CHECK.REGISTERED];
+    const inPhoto = ['', '', '', CHECK.IN_PHOTO];
+    const result = ['', '', '', CHECK.RESULT];
+    for (const s of ordered)
+    {
+        const n = Object.values(attendance[s.id] || {}).filter((r) => MARK[r.status]).length;
+        const counted = s.headcount && typeof s.headcount.count === 'number' ? s.headcount.count : null;
+        registered.push(n);
+        inPhoto.push(counted === null ? '' : counted);
+        result.push(counted === null ? '' : (compareWithScans(counted, n).suspicious ? CHECK.MISMATCH : CHECK.OK));
+    }
+    return [registered.concat(['']), inPhoto.concat(['']), result.concat([''])];
 }
 
 /**

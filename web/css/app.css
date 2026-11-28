@@ -298,6 +298,9 @@ table.sheet th { background: var(--sunk); position: sticky; top: 0; font-weight:
 table.sheet td { font-family: var(--mono); }
 table.sheet td.V { color: var(--present); font-weight: 700; }
 table.sheet td.M { color: var(--manual); font-weight: 700; }
+table.sheet tfoot td { background: var(--sunk); font-weight: 600; }
+table.sheet tfoot tr:first-child td { border-top: 2px solid var(--text); }
+table.sheet tfoot td.mismatch { color: var(--error); }
 
 /* ------------------------------------------------- class photo with faces */
 .faceview { position: relative; }

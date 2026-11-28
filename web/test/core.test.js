@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseCsv, rosterFromRows, normaliseEmail } from '../js/core/classlist.js';
 import { encodePayload, decodePayload, newToken, newSessionId, isCurrentCode, CODE } from '../js/core/payload.js';
-import { buildAttendanceSheet, commentsSheet, canCommentNow, STATUS } from '../js/core/sheet.js';
+import { buildAttendanceSheet, commentsSheet, canCommentNow, STATUS, CHECK } from '../js/core/sheet.js';
 import { writeXlsx, readXlsx } from '../js/core/xlsx.js';
 
 // ---------------------------------------------------------- class list
@@ -84,6 +84,26 @@ test('TC-PL-4: current and previous code are accepted, older are not', () =>
 });
 
 // --------------------------------------------------------------- sheet
+test('TC-SH-5: under the students, each lecture shows registered, people in the photo, and a mismatch mark', () =>
+{
+    const roster = Array.from({ length: 40 }, (_, i) => ({ email: 's' + i + '@x', first: 'S' + i, last: '', id: String(i), staff: false }));
+    const marks = (n) => Object.fromEntries(roster.slice(0, n).map((r, i) => [r.email, { status: i === 0 ? STATUS.MANUAL : STATUS.PRESENT }]));
+    const sessions = [
+        { id: 'a', title: 'A', startedAt: 1, headcount: { count: 32 } },      // 38 registered, 32 in the photo
+        { id: 'b', title: 'B', startedAt: 2, headcount: { count: 38 } },      // 38 and 38
+        { id: 'c', title: 'C', startedAt: 3, headcount: null },               // no photo was taken
+        { id: 'd', title: 'D', startedAt: 4, headcount: { count: 40 } }       // more people than scans: not suspicious
+    ];
+    const sheet = buildAttendanceSheet(roster, sessions, { a: marks(38), b: marks(38), c: marks(5), d: marks(30) });
+    assert.equal(sheet.rows.length, 40, 'the students\' rows are unchanged');
+    assert.deepEqual(sheet.summary, [
+        ['', '', '', CHECK.REGISTERED, 38, 38, 5, 30, ''],
+        ['', '', '', CHECK.IN_PHOTO, 32, 38, '', 40, ''],
+        ['', '', '', CHECK.RESULT, CHECK.MISMATCH, CHECK.OK, '', CHECK.OK, '']
+    ]);
+    assert.ok(sheet.summary.every((r) => r.length === sheet.header.length), 'aligned with the columns');
+});
+
 test('TC-SH-3: the lesson\'s comments as a sheet: oldest first, anonymous has no name, the lecturer is marked', () =>
 {
     const words = { time: 'time', from: 'from', visibility: 'who sees', text: 'comment', anonymous: 'anonymous', lecturer: 'lecturer' };
