@@ -57,7 +57,7 @@ export async function exportEverything(store, sessions, roster)
     const date = new Date().toISOString().slice(0, 10);
     const files = buildArchive({ date: date, roster: roster, lectures: lectures, assignments: assignments });
     const sheet = buildAttendanceSheet(roster, sessions, attendance);
-    files.push({ path: 'SmartClass-' + date + '/attendance.xlsx', data: writeXlsx('נוכחות', [sheet.header].concat(sheet.rows)) });
+    files.push({ path: 'SmartClass-' + date + '/attendance.xlsx', data: writeXlsx('נוכחות', [sheet.header].concat(sheet.rows, sheet.summary)) });
     download(makeZip(files), 'SmartClass-' + date + '.zip', 'application/zip');
 }
 

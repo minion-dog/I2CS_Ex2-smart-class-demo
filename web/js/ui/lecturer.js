@@ -15,7 +15,7 @@ import { showJoinCode } from './join.js';
 import { bindComments } from './comments.js';
 import { LectureRecorder, transcribeUpload } from './recorder.js';
 import { encodePayload, newToken, CODE } from '../core/payload.js';
-import { buildAttendanceSheet, STATUS } from '../core/sheet.js';
+import { buildAttendanceSheet, STATUS, CHECK } from '../core/sheet.js';
 import { parseCsv, rosterFromRows } from '../core/classlist.js';
 import { writeXlsx, readXlsx } from '../core/xlsx.js';
 import { initAi, aiReady, chat } from '../ai/ai.js';
@@ -865,7 +865,10 @@ async function renderSheet()
     lastSheet = buildAttendanceSheet(roster, sessions, attendance);
     const head = el('tr', {}, lastSheet.header.map((h) => el('th', { text: String(h) })));
     const rows = lastSheet.rows.map((r) => el('tr', {}, r.map((c) => el('td', { class: String(c), text: String(c) }))));
-    fill($('sheet-table'), el('thead', {}, [head]), el('tbody', {}, rows));
+    // under the students: registered / people in the photo / check, per lecture
+    const check = lastSheet.summary.map((r) => el('tr', {}, r.map((c) =>
+        el('td', { class: c === CHECK.MISMATCH ? 'mismatch' : '', text: String(c) }))));
+    fill($('sheet-table'), el('thead', {}, [head]), el('tbody', {}, rows), el('tfoot', {}, check));
 }
 
 $('sheet-refresh').onclick = renderSheet;
@@ -875,7 +878,7 @@ $('sheet-xlsx').onclick = async () =>
     {
         await renderSheet();
     }
-    const bytes = writeXlsx('נוכחות', [lastSheet.header].concat(lastSheet.rows));
+    const bytes = writeXlsx('נוכחות', [lastSheet.header].concat(lastSheet.rows, lastSheet.summary));
     download(bytes, 'attendance-' + new Date().toISOString().slice(0, 10) + '.xlsx',
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 };
