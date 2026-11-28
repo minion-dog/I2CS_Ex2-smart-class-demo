@@ -19,7 +19,9 @@ import { HW, splitParts } from '../core/assignments.js';
 const POLL_MS = 1000;                       // how often to ask the server for news
 const TOKEN_KEY = 'smartclass-lan-token';
 const QUEUE_KEY = 'smartclass-lan-queue';
-const OFFLINE_OK = new Set(['markMe', 'addComment', 'react', 'answerQuiz', 'submit']);
+// What may wait on the phone and be sent later. A scan is not here: the code lives about
+// 10 seconds, so a scan needs a live connection.
+const OFFLINE_OK = new Set(['addComment', 'react', 'answerQuiz', 'submit']);
 
 /** A Store backed by the local server. */
 export class LanStore extends FakeStore
@@ -115,17 +117,16 @@ export class LanStore extends FakeStore
     }
 
     /**
-     * Marks the signed-in student as in class (scanned the flicker QR). The server
-     * checks the code; offline it waits in the queue.
+     * Marks the signed-in student as in class (he scanned the code). The server checks
+     * the code; with no connection the scan is refused ('offline'), it never waits.
      * @param {string} sid - session
      * @param {{token:string}} rec - scan
-     * @returns {Promise<string>} 'present' | 'pending' (offline, queued)
+     * @returns {Promise<string>} 'present'
      */
     async markMe(sid, rec)
     {
         this.notMarkedYet(sid);
-        const answer = await this.act({ type: 'markMe', sid: sid, token: rec.token, at: Date.now() });
-        return answer === null ? 'pending' : answer;
+        return this.act({ type: 'markMe', sid: sid, token: rec.token, at: Date.now() });
     }
 
 
@@ -135,8 +136,7 @@ export class LanStore extends FakeStore
      */
     notMarkedYet(sid)
     {
-        const mine = ((this.state.sub[sid] || {}).attendance || {})[this.user.email];
-        if (mine && !mine.pending)
+        if (((this.state.sub[sid] || {}).attendance || {})[this.user.email])
         {
             throw new Error('already');
         }
@@ -497,14 +497,7 @@ export class LanStore extends FakeStore
     showPending(a)
     {
         const sub = this.state.sub[a.sid];
-        if (a.type === 'markMe' && sub && !sub.attendance[this.user.email])
-        {
-            sub.attendance[this.user.email] = {
-                email: this.user.email, name: this.user.name, status: 'present',
-                scannedAt: a.at, pending: true
-            };
-        }
-        else if (a.type === 'addComment' && sub)
+        if (a.type === 'addComment' && sub)
         {
             sub.comments.push({
                 id: 'pending-' + sub.comments.length, text: a.text, visibility: a.visibility, authorUid: this.user.uid,

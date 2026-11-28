@@ -263,16 +263,21 @@ if (store.kind === 'demo')
 }
 
 /**
- * Sends the scan and shows the answer.
- * @param {function():Promise<string>} send - calls the store; resolves 'present' | 'pending'
+ * Sends the scan and shows the answer. A scan needs a live connection (the code lives
+ * about 10 seconds), so with no connection the student is told at once that he is NOT
+ * registered, and what to do.
+ * @param {function():Promise<string>} send - calls the store; resolves 'present'
  */
 async function mark(send)
 {
     try
     {
-        const answer = await send();
-        const waiting = answer === 'pending' || !navigator.onLine;
-        setResult(t('scanOk') + (waiting ? ' · ' + t('scanPending') : ''), waiting ? 'warn' : 'ok');
+        if (!navigator.onLine)
+        {
+            throw new Error('offline');
+        }
+        await send();
+        setResult(t('scanOk'), 'ok');
         showWhere();
     }
     catch (e)
@@ -281,6 +286,11 @@ async function mark(send)
         {
             setResult(t('scanAlready'), 'ok');      // scanned before: go on to the face step
             showWhere();
+            return;
+        }
+        if (e.message === 'offline')
+        {
+            setResult(t('scanOffline'), 'error');
             return;
         }
         // 'bad-code': the code is older than the current + previous one (5 s each), or it is

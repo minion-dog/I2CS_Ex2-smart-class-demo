@@ -1,109 +1,107 @@
-# Statement of Work (SoW): SmartClass
+# Scope of Work: SmartClass
 
-**Course:** Introduction to Software Engineering (OOP, OOD), Ariel University · **Assignment:** Ex2, "Vibe Coding & Deep Designing: Web-based Teaching Tool"
-**Team:** Maor Kron (214790719), Noam Yaakov Ohayon (214793739) · **Deadline:** 25 November 2026 (demo in class)
+Ex2, Introduction to Software Engineering, Ariel University · Team: Maor Kron, Noam Yaakov Ohayon
+Submission: 30 November 2026 · Demo in class: 8 December 2026
 
-## 1. Background
+This page says what we build, what we do not build, and how we know it worked.
+It is written for any reader; no programming knowledge is needed.
 
-Lecturers at Ariel University use several separate tools to run a lecture: Moodle for the class list,
-paper or Google Forms for attendance, Zoom for recordings, WhatsApp for questions and separate
-forms for polls. None of them gives the lecturer one view of the class, and attendance is easy to
-fake (a photographed QR code is forwarded to friends at home).
+## 1. The problem
 
-## 2. Objectives
+In a normal lesson, in a school or a university:
 
-1. Make attendance automatic for students in the room and impossible to forward by photo.
-2. Give the lecturer a live and downloadable **attendance spreadsheet** (the main feature).
-3. Let students comment and ask questions in real time, also offline.
-4. Let the lecturer run quick (KISS) polls; the same feature can mark correct answers and a time (quiz mode).
-5. Produce an AI summary of a recorded lecture (Hebrew).
-6. Give an AI review of homework that compares each submission with the other students' work.
-7. Let the lecturer take one photo of the class; each student confirms attendance by tapping their own face in it.
+- Checking who is in the room takes time. A code on the board is photographed and sent to friends at home.
+- A shy student does not ask. The lecturer does not know that half the class is lost.
+- A quick question to the class ("did you understand?") needs another tool and five minutes.
+- A recorded lesson is long. Students do not watch it again, and nobody tells the lecturer how the lesson went.
+- A student hands in homework without knowing if it answers what was asked. The grade is a surprise.
 
-## 3. Scope
+## 2. What we build
 
-### In scope
-| Item | Description |
-|---|---|
-| Student web app | Phone-first website (no install): scan, comments, polls, homework, own attendance. |
-| Lecturer web app | Website: class list import, live lecture (flicker QR, live attendance, comments, polls & quizzes, recording and summary, class photo with face boxes), spreadsheet, homework review. |
-| Android app | Native Java app with the same features for students and lecturers (an extra, not required by the sheet). |
-| Data | Firebase Auth + Firestore (free plan) with security rules; a local Python server and an in-browser demo store for testing without Firebase. |
-| AI | Google Gemini (free tier): Hebrew transcription, summaries and reviews, with a built-in key the lecturer never types; MediaPipe face boxes for the class photo. |
-| Documents | README, tools report, SoW, SRS, use cases, components, class and sequence diagrams, testing strategy, conclusion, AI usage log. |
-| Demo | A 10-minute live demo in class on real phones. |
+**One website for the lesson.** It opens from a link on any phone or computer. Nothing is installed.
+It does five things:
 
-### Out of scope (per the sheet's guidelines)
-- Integration with Moodle, Zoom, or the university's personal-information systems (the class list is imported from the Moodle export file).
-- Attendance for students on Zoom (decision in §7).
-- Push notifications when the app is closed (needs a paid server plan).
-- Paid services of any kind.
-
-## 4. Deliverables
-
-| # | Deliverable | Where |
+| # | For the lesson | In one sentence |
 |---|---|---|
-| D1 | Repository with problem definition and scope | `README.md` |
-| D2 | Technical tools report, tested in real life | [`docs/01_TOOLS_REPORT.md`](01_TOOLS_REPORT.md) |
-| D3 | Statement of Work | this file |
-| D4 | Software Requirements Specification | [`docs/03_SRS.md`](03_SRS.md) |
-| D5 | Main use cases (client stories) | [`docs/04_USE_CASES.md`](04_USE_CASES.md) |
-| D6 | Main software components | [`docs/05_COMPONENTS.md`](05_COMPONENTS.md) |
-| D7 | Class and sequence diagrams | [`docs/06_CLASS_DIAGRAMS.md`](06_CLASS_DIAGRAMS.md), [`docs/07_SEQUENCE_DIAGRAMS.md`](07_SEQUENCE_DIAGRAMS.md) |
-| D8 | Testing strategy | [`docs/08_TESTING_STRATEGY.md`](08_TESTING_STRATEGY.md) |
-| D9 | Demo web application (KISS) | `web/` (live on GitHub Pages), `android/`, `server/` |
-| D10 | Demo in class | [`docs/10_DEMO_SCRIPT.md`](10_DEMO_SCRIPT.md) |
-| D11 | Conclusion | [`docs/09_CONCLUSION.md`](09_CONCLUSION.md) |
+| 1 | **Attendance** | Students scan a code on the board; the lecturer takes one photo of the class; the system counts the people and shows "registered 38, in the photo 32". |
+| 2 | **Comments** | A student writes a short note ("I did not understand") during or after the lesson, with a name or without. |
+| 3 | **Polls** | The lecturer asks the class a question with one tap; it closes by itself after two minutes. |
+| 4 | **Recorded lesson** | From the text file that Zoom saves with a recording: a short summary for the students and a one-screen report for the lecturer. |
+| 5 | **Homework check** | Before submitting, a student asks: "does my work answer the assignment?" and gets a list of what is met and what is missing, compared with the class. |
 
-## 5. Milestones
+Who uses it: one **lecturer** (or teacher) and the **students** of one course, in a physical lesson.
 
-| Date | Milestone | Status |
+## 3. In and out
+
+| In (we build it) | Out (we do not build it) |
+|---|---|
+| A website for the lecturer and for the students | An app to install (we tried an Android app; it is kept in a side branch, not part of this work) |
+| Attendance for students who are **in the room** | Attendance for students on Zoom |
+| Counting the people in a class photo | Recognising who is who by the face; keeping pictures of people |
+| The attendance table as an Excel file | Connecting to Moodle, Zoom or the university's systems |
+| A summary and a report from a lesson's text file (or a short recording) | Working on long video files |
+| A homework check for the **student**, with no grade | A grade from the computer; a grading table (rubric); a batch check of a whole class's repositories for the checker |
+| One course | Several courses and lecturers in one system |
+| Hebrew, with an English switch | Other languages |
+| Free services only | Anything that costs money; notifications when the site is closed |
+
+## 4. What success means
+
+The work succeeded if all of these happen in the demo in class:
+
+1. **Attendance takes under one minute:** the code is on the board, the students scan, the lecturer takes a photo, and the screen shows "registered N, in the photo M".
+2. A **photo** of the code, sent to a friend, registers nobody.
+3. The lecturer downloads the attendance table as an **Excel** file.
+4. A comment written on a phone is on the lecturer's screen within **3 seconds**.
+5. A poll starts with **one tap** and every phone in the room gets it.
+6. A 3-minute lesson gets a summary that is read in under **two minutes**, and a report for the lecturer that fits **one screen**.
+7. A student gets a check of his work in under **one minute**, with no grade.
+8. A teacher who never saw the system runs a lesson using only the [teacher's manual](MANUAL_HE.md).
+
+Minimum for a pass: items 1 to 3 (attendance is the main feature). Items 4 to 8 are what makes it a full tool.
+
+## 5. What we hand in
+
+| What | Where |
+|---|---|
+| The working website | https://minion-dog.github.io/I2CS_Ex2-smart-class-demo/ and the folder `web/` |
+| The requirements (SRS) | [03_SRS.md](03_SRS.md) |
+| The use cases | [04_USE_CASES.md](04_USE_CASES.md) |
+| The design: components, classes, sequences | [05_COMPONENTS.md](05_COMPONENTS.md), [06_CLASS_DIAGRAMS.md](06_CLASS_DIAGRAMS.md), [07_SEQUENCE_DIAGRAMS.md](07_SEQUENCE_DIAGRAMS.md) |
+| The tools we tested | [01_TOOLS_REPORT.md](01_TOOLS_REPORT.md) |
+| How we test | [08_TESTING_STRATEGY.md](08_TESTING_STRATEGY.md) |
+| Our decisions and the reasons | [11_DECISIONS.md](11_DECISIONS.md) |
+| A manual for the teacher, with pictures | [MANUAL_HE.md](MANUAL_HE.md) |
+| The demo plan and the conclusion | [10_DEMO_SCRIPT.md](10_DEMO_SCRIPT.md), [09_CONCLUSION.md](09_CONCLUSION.md) |
+
+## 6. Steps on the way
+
+| Date | Step | State |
 |---|---|---|
-| 8 Nov 2026 | SRS draft (sections 1–9) by the team; design decisions settled | Done |
-| 8 Nov 2026 | First working website (demo store) + Android project | Done |
-| 9 Nov 2026 | Real-phone test; QR redesigned (flicker code); local test server | Done |
-| 9 Nov 2026 | Website on GitHub Pages; physical-only attendance decided | Done |
-| 15 Nov 2026 | Far reading (bigger squares, zoom, shake); location removed; all documents | Done |
-| 15–20 Nov 2026 | Firebase project connected; real cross-device test with the team | In progress |
-| 20–24 Nov 2026 | Rehearse the demo in a classroom; final fixes | Planned |
-| 25 Nov 2026 | Submission (form + repository) and demo in class | Planned |
+| 8 Nov | First requirements; first website | Done |
+| 9 Nov | Test on real phones: a normal code can be photographed, so the code was redesigned | Done |
+| 15 Nov | Reading the code from the back of the room; first version of the documents | Done |
+| 25 Nov | Class photo, polls, the AI service | Done |
+| 28 Nov | All lectures read again; features 4 and 5 corrected; documents rewritten | Done |
+| 30 Nov | Submission | |
+| 8 Dec | Demo in class | |
 
-## 6. Roles
+## 7. Rules we keep
 
-| Person | Responsibilities |
-|---|---|
-| Maor Kron | Design decisions, QR attendance design and real-phone testing, GitHub and Firebase setup, demo. |
-| Noam Yaakov Ohayon | SRS sections 1–8, requirements review, submission form, demo. |
-| Claude (AI assistant) | Implementation and documents under the team's decisions; every AI step is logged in [`docs/AI_USAGE.md`](AI_USAGE.md). |
+- **No face recognition, and no stored pictures of people.** The photo is used to count. It is deleted when the lesson ends; only the numbers stay.
+- **A student is identified by the account of his own phone** (the e-mail on the class list). Nobody types a password into the site.
+- **The computer never grades.** The homework check says what is missing; the lecturer gives the grade.
+- **A student's homework check is private.** The lecturer does not see it.
+- **The lecturer's report is private.** Students do not see it.
+- **No cost.** Every service we use is free.
 
-## 7. Key decisions (made by the team)
+## 8. What already exists
 
-| Decision | Reason |
-|---|---|
-| A QR code that cannot be photographed (flicker code) | A normal QR is photographed and forwarded; ours is readable only by filming it live. |
-| Code changes every **5 s**; current + previous accepted (about 10 s) | Signing in is now fast (no Moodle step), so the old 30 s is not needed; a code sent to a friend is dead on arrival. |
-| **Class photo: each student taps their own face** | A student who is not in the photo tells the lecturer at once; one student per face; much harder to sign in for a friend. |
-| Gemini key in a Cloudflare Worker | A key in a website can always be read; in the Worker no browser ever holds it. |
-| **Attendance is physical only; no location** | Only someone in the room can film the live code; Zoom's video loses the flicker, and any on-screen number can be forwarded by WhatsApp. Location added nothing and asked for a permission. |
-| Plain HTML/CSS/JS, no framework; Android in Java | What we learned; KISS. |
-| Hebrew UI with an English switch | Our class is Hebrew speaking. |
-| Free Firebase (Spark), no server code | No cost; the security rules do the checks. |
-| Gemini free tier for AI; the key is built in (Firestore, lecturer-only), never typed by the lecturer, never on GitHub | No cost; works "as you get it" for lecturers who know nothing about API keys; students can never read the key. |
+| Tool | What it does | What is missing for our lesson |
+|---|---|---|
+| Moodle attendance | A list the lecturer fills, or a code | A code can be photographed and sent; no check against the room |
+| Kahoot, Mentimeter | Polls and quizzes | A separate site and account; no link to attendance or to the lesson |
+| Zoom's summary | A summary of a recorded meeting | Nothing for the lecturer about how the lesson went |
+| GitHub Classroom | Collects homework and runs tests | Tests must be written for every assignment; no reading of the requirements |
 
-## 8. Acceptance criteria
-
-1. A student in the room marks attendance with one scan in under 5 seconds; a photo of the code never marks anyone.
-2. The lecturer sees attendance live and downloads it as an XLSX spreadsheet.
-3. Comments, polls, summary and homework review work in the demo.
-4. The website runs on any phone browser without installation.
-5. Every document in §4 exists in the repository.
-
-## 9. Assumptions and risks
-
-| Risk | Mitigation |
-|---|---|
-| Real cameras differ from the simulation | Tested on real phones; zoom buttons, auto-zoom, and a "what the scanner sees" preview. |
-| Classroom projector too small from the back row | Bigger squares (25×25 code), full-screen code, camera zoom. |
-| A student films the code and replays it live for a friend | The code lives ~10 s, and the friend has no face in the class photo to confirm. |
-| Free-plan limits (Firestore, Gemini) | A 40-student class is far below the limits. |
-| The Android app could not be built in our cloud environment | It is built in Android Studio on our PC; the website is the main client. |
+SmartClass puts the five things in one place, and adds the one thing none of them has: the count of people in the room next to the count of registrations.

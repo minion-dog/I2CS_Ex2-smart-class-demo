@@ -16,6 +16,7 @@ import { HW, splitParts, nextCounter, randomId } from '../core/assignments.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const BATCH_SIZE = 400;      // writes per batch (Firestore allows 500)
+const MARK_WAIT_MS = 8000;   // a scan waits this long for the server; the code lives about 10 s
 
 /**
  * The role this device chose for an account that is both lecturer and on the class list.
@@ -369,35 +370,45 @@ export class FirebaseStore
 
 
     /**
-     * Marks the signed-in student as in class (scanned the flicker QR). Works
-     * offline: the write waits on the device and the rules check it when it arrives.
+     * Marks the signed-in student as in class (he scanned the code). The rules accept the
+     * record only while the code is the current one or the one before it, so a scan needs
+     * a live connection: it cannot wait on the phone and be sent later.
      * @param {string} sid - session
      * @param {{token:string}} rec - scan
      * @returns {Promise<string>} 'present'
+     * @throws {Error} 'already' (registered before), 'bad-code' (the rules refused the code),
+     *         'offline' (no answer from the server in time)
      */
     async markMe(sid, rec)
-    {
-        await this.writeMark(sid, 'present', rec.token);
-        return 'present';
-    }
-
-    /**
-     * Writes the student's own attendance record (create once; the rules check the code).
-     * @param {string} sid - session
-     * @param {string} status - 'present'
-     * @param {string} token - the scanned QR token
-     */
-    async writeMark(sid, status, token)
     {
         await this.ready;
         const f = this.fs;
         const ref = f.doc(this.db, 'sessions', sid, 'attendance', this.user.email);
-        // Not awaited on purpose: offline, the promise resolves only when the
-        // server answers. The watch on our own record shows "waiting to send".
-        f.setDoc(ref, {
-            email: this.user.email, uid: this.user.uid, name: this.user.name, status: status,
-            token: token, scannedAt: Date.now()
-        }).catch((e) => console.warn('attendance rejected:', e.code || e.message));
+        const before = await f.getDoc(ref).catch(() => null);
+        if (before && before.exists() && !before.metadata.hasPendingWrites)
+        {
+            throw new Error('already');
+        }
+        const write = f.setDoc(ref, {
+            email: this.user.email, uid: this.user.uid, name: this.user.name, status: 'present',
+            token: rec.token, scannedAt: Date.now()
+        }).then(() => 'present');
+        const late = new Promise((resolve) => setTimeout(() => resolve('late'), MARK_WAIT_MS));
+        let answer;
+        try
+        {
+            answer = await Promise.race([write, late]);
+        }
+        catch (e)
+        {
+            throw new Error(e.code === 'permission-denied' ? 'bad-code' : (e.code || e.message));
+        }
+        if (answer === 'late')
+        {
+            write.catch(() => {});              // answered later: the student's own record shows the truth
+            throw new Error('offline');
+        }
+        return answer;
     }
 
     // ----------------------------------------------------- class photo
