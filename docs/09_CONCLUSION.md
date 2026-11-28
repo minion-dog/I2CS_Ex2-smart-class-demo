@@ -18,7 +18,7 @@ One website for a physical lesson, with the five features of the assignment:
 |---|---|
 | Logic tests | 95 of 95 |
 | Rules tests, including 40 automatic students at once | 22 of 22 |
-| Automatic lessons in a real browser (a lecturer and students, the camera replaced by a picture of the board) | 54 of 54 checks |
+| Automatic lessons in a real browser (a lecturer and students, the camera replaced by a picture of the board) | 59 of 59 checks |
 | One day with two lessons on separate devices and the real local server | 18 of 18 checks |
 | Eleven planted bugs | 11 of 11 caught |
 | A photo, joined photos, a film sent to a friend | Never registered |

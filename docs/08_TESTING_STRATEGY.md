@@ -27,7 +27,7 @@ The design stands on a few promises. Each has tests that fail if the promise bre
 | **Camera simulation** | Inside the logic tests: the code is "filmed" by a simulated phone at 30 pictures a second, with sensor noise, a shaking hand and a small far code. Attacks: one photo, joined photos (3 to 90), a burst of 3, a frozen picture. | `npm test` | 12 of the 95 |
 | **Rules** | The local server's rules, one action at a time: who may do what, and what each user is sent. The same checks as `firestore.rules`. | `python -m unittest server/test_server.py` | 22 tests, about 1 s |
 | **Automatic class** | 40 automatic students over real HTTP, all at once: sign in, register, mark themselves in the photo, comment, vote. Checks that everything is right and how long it took. | part of the rules tests (TC-SRV-23) | 240 requests in about 0.5 s |
-| **Automatic lesson in a browser** | A lecturer and students in a real browser go through whole lessons on the real pages: attendance, the big code, adding by hand, photo, challenge, end of lesson, the appeal week, sheet and Excel, a second lesson on the same day, comment, poll, recorded lesson, homework, a lesson left open, the demo alone. The phone's camera is replaced by a moving picture of the board. | `npm run test:browser` (needs Playwright once) | 54 checks, about 1 minute |
+| **Automatic lesson in a browser** | A lecturer and students in a real browser go through whole lessons on the real pages: attendance, the big code, adding by hand, photo, challenge, end of lesson, the appeal week, sheet and Excel, a second lesson on the same day, comment, poll, recorded lesson, homework, a lesson left open, the demo alone. The phone's camera is replaced by a moving picture of the board. | `npm run test:browser` (needs Playwright once) | 59 checks, about 1 minute |
 | **Two devices** | The lecturer's PC and two phones are separate browsers that share only the network, with the real local server over HTTPS: one day with two lessons. | `npm run test:devices` | 18 checks, about 25 s |
 | **Planted bugs** | Eleven bugs are planted one at a time in a copy of the project; a test must catch each. | `python tools/planted_bugs.py` | 11 of 11 caught |
 | **Real phones** | The lecturer's computer and board, several phones, front and back rows. | By hand, checklist in section 6 | |
@@ -52,6 +52,8 @@ register a second time, and take a classmate's box. Expected: 40 registrations, 
 - The AI's answers are faked: a good answer for the homework check, a broken one for the lesson report (the page must still show the numbers).
 - The same student registers in a **second lesson on the same day**. A lesson is left open: after 30 minutes the page asks "the same lesson?", after 7 hours it is closed.
 - The big code is **measured**: it must be as high as the screen.
+- Both pages are **opened again in the middle of a lesson**: the lecturer's list and the student's status must be there at once.
+- A finished question must **leave the phone by itself**.
 - The demo alone: the sample class registers, marks itself in the sample photo and answers a question.
 
 **One day on separate devices (`web/test/browser/two-devices.cjs`).** The test starts the real local server with an
@@ -78,6 +80,8 @@ phone films is the one the PC really published to the server.
 | A script that walks the student's page, 28 Nov | The zoom buttons covered a corner of the class photo: a student who sat there could not tap himself. | The buttons moved under the photo. |
 | Browser lesson, 29 Nov | The lecturer's page stopped on load: a list was used one line before it was created (twice, in two new features). | Created at the top of the page's code; the browser lesson fails on any page error. |
 | Making the manual's pictures, 29 Nov | "Big code for the projector" was 210 px wide, since the new design. | Fixed; the browser lesson measures the code. |
+| Looking at the page after a reload, 29 Nov | In demo mode a page that was opened again in the middle of a lesson showed an empty list (lecturer) or drew nothing until the next change (student). The demo store had caught the page's error and only wrote a warning, so no test saw it. | The pages start to watch the data last, when all of the page exists; the store now reports such an error; the browser lesson reloads both pages in the middle of a lesson. |
+| The same look, 29 Nov | A question that had ended covered the whole phone for up to three hours, with only "✕" to leave. | The thank-you screen closes by itself after 8 seconds and is not shown to a student who comes later; the button says "Close". |
 
 ## 5. Planted bugs
 
@@ -124,10 +128,10 @@ What the tests of the main classes show:
 |---|---|
 | Logic and camera simulation (`npm test`) | 95 of 95 |
 | Rules and the automatic class (`unittest`) | 22 of 22 |
-| Automatic lesson in a browser | 54 of 54 checks |
+| Automatic lesson in a browser | 59 of 59 checks |
 | One day on two devices with the real local server | 18 of 18 checks |
 | Planted bugs | 11 of 11 caught |
-| Hebrew and English texts | the same 432 keys in both |
+| Hebrew and English texts | the same 433 keys in both |
 
 Measured:
 

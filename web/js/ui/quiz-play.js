@@ -14,7 +14,8 @@ import { QUIZ, secondsLeft, timerLabel, toMs } from '../core/quiz.js';
 
 /** Settings. */
 const PLAY = Object.freeze({
-    SHOW_END_MS: 3 * 60 * 60 * 1000,       // a finished quiz of this lecture stays until closed
+    SHOW_END_MS: 3 * 60 * 60 * 1000,       // a finished quiz of this lecture can be shown this long
+    END_CLOSES_MS: 8000,                   // the "thank you" screen closes by itself: nothing holds the student
     TICK_MS: 250,
     LIVE: ['lobby', 'question', 'reveal', 'board', 'end']
 });
@@ -38,6 +39,8 @@ export function setupQuizPlay(store, user, panel, reopen)
     let closedKey = null;
     let prevScore = 0;
     let tick = null;
+    let endTimer = null;
+    let endKey = '';
 
     const phaseKey = () => (quiz ? quiz.id + ':' + quiz.state.phase + ':' + quiz.state.index : '');
 
@@ -54,7 +57,7 @@ export function setupQuizPlay(store, user, panel, reopen)
         const st = quiz.state;
         panel.hidden = false;
         const me = st.scores && st.scores[user.uid] ? st.scores[user.uid] : { score: 0, rank: 0 };
-        const close = el('button', { class: 'qz-close', text: '✕', onclick: () => { closedKey = phaseKey(); draw(); } });
+        const close = el('button', { class: 'qz-close', text: t('close') + ' ✕', onclick: () => { closedKey = phaseKey(); draw(); } });
         if (st.phase === 'lobby')
         {
             fill(panel, close, el('div', { class: 'qz-big', dir: 'auto', text: quiz.title }), el('p', { class: 'qz-sub', text: t('quizReady') }));
@@ -62,6 +65,21 @@ export function setupQuizPlay(store, user, panel, reopen)
         }
         if (st.phase === 'end')
         {
+            // the end screen thanks the student and then gets out of his way
+            const shown = phaseKey();
+            if (endKey !== shown)                   // once per ending: a redraw must not start the wait again
+            {
+                endKey = shown;
+                clearTimeout(endTimer);
+                endTimer = setTimeout(() =>
+                {
+                    if (phaseKey() === shown && closedKey !== shown)
+                    {
+                        closedKey = shown;
+                        draw();
+                    }
+                }, PLAY.END_CLOSES_MS);
+            }
             fill(panel, close, el('div', { class: 'qz-big', dir: 'auto', text: (st.scored ? '🏆 ' : '✓ ') + quiz.title }),
                 st.scored ? el('p', { class: 'qz-result right', text: me.rank ? '#' + me.rank : '' }) : el('p', { class: 'qz-sub', text: t('quizThanks') }),
                 st.scored ? el('p', { class: 'qz-sub', text: t('quizScore') + ': ' + me.score }) : null);
@@ -188,6 +206,12 @@ export function setupQuizPlay(store, user, panel, reopen)
             const key = live.id + ':' + live.state.phase + ':' + live.state.index;
             if (key !== lastPhaseKey)
             {
+                // A question that ended before this page was opened is history: the student
+                // came for something else, and a full screen of "thank you" would be in his way.
+                if (lastPhaseKey === '' && live.state.phase === 'end')
+                {
+                    closedKey = key;
+                }
                 if (live.state.phase === 'lobby' || (live.state.phase === 'question' && !lastPhaseKey.startsWith(live.id + ':question:' + live.state.index)))
                 {
                     if (live.state.phase === 'lobby' || live.state.index === 0)
@@ -228,6 +252,7 @@ export function setupQuizPlay(store, user, panel, reopen)
         }
         stopMine = null;
         quiz = null;
+        lastPhaseKey = '';
         sid = newSid;
         stopQuizzes = sid ? store.watchQuizzes(sid, choose) : null;
         draw();

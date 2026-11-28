@@ -384,7 +384,7 @@ table.sheet tfoot td.mismatch { color: var(--error); }
 .quiz-stage { position: fixed; inset: 0; z-index: 80; background: var(--chalk); background-image: radial-gradient(rgba(255,255,255,.05) 1px, transparent 1.2px); background-size: 26px 26px; color: #f6f3e8; display: flex; flex-direction: column;
     align-items: center; justify-content: center; gap: 2vh; padding: 3vh 3vw; overflow: auto; text-align: center; }
 body.quiz-on { overflow: hidden; }
-.qz-close { position: absolute; inset-block-start: 12px; inset-inline-end: 12px; background: rgba(255,255,255,.14); color: #fff; border: 0; border-radius: 50%; width: 44px; height: 44px; font-size: 1.3rem; box-shadow: none; padding: 0; }
+.qz-close { position: absolute; inset-block-start: 12px; inset-inline-end: 12px; background: rgba(255,255,255,.14); color: #fff; border: 0; border-radius: 22px; min-width: 44px; height: 44px; font-size: 1rem; font-weight: 600; box-shadow: none; padding: 0 16px; }
 .qz-big { font-size: clamp(1.6rem, 5vw, 4rem); font-weight: 800; }
 .qz-sub { font-size: clamp(1rem, 2.5vw, 1.8rem); opacity: .9; margin: 0; }
 .qz-top { display: flex; justify-content: space-between; align-items: center; width: 100%; font-size: clamp(1rem, 2.2vw, 1.6rem); font-weight: 700; }
@@ -486,3 +486,7 @@ table.att td:last-child { text-align: end; }
 .att-card .table-wrap { max-height: 372px; overflow-y: auto; }
 table.att thead th { position: sticky; inset-block-start: 0; z-index: 1; }
 .fv-watch.fv-small .fv-box span { display: none; }      /* names appear after zooming in */
+/* the big code: how to get back is written under it */
+.qr-exit { display: none; margin: 0; color: #555; font-size: .95rem; }
+.qr-wrap.full .qr-exit { display: block; }
+.qr-wrap.full canvas { width: min(calc(100vh - 76px), 98vw); }

@@ -397,7 +397,7 @@ async function runStage(store, sid, quiz0, stage, latest, getPlayers)
      */
     function frame(nodes)
     {
-        fill(stage, el('button', { class: 'qz-close', text: '✕', 'aria-label': t('close'), onclick: close }), ...nodes);
+        fill(stage, el('button', { class: 'qz-close', text: t('close') + ' ✕', onclick: close }), ...nodes);
     }
 
     if (isQuickPoll(quiz0, key))
