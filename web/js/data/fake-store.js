@@ -177,6 +177,27 @@ export class FakeStore
     }
 
     /**
+     * Ends a lesson (lecturer): attendance closes and the class photo is deleted with
+     * "who marked which box"; only the numbers stay.
+     * @param {string} id - session
+     * @param {?object} headcount - from keptCount, or null when no photo was taken
+     */
+    async endSession(id, headcount)
+    {
+        const s = this.state.sessions[id];
+        s.endedAt = Date.now();
+        if (headcount)
+        {
+            s.headcount = headcount;
+        }
+        const sub = this.state.sub[id];
+        delete sub.photo;
+        delete sub.claims;
+        delete sub.requests;
+        this.commit();
+    }
+
+    /**
      * Watches all sessions, newest first.
      * @param {function(object[]):void} cb - receives the list
      * @returns {function():void} unsubscribe

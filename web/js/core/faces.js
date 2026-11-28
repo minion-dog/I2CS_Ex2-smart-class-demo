@@ -12,6 +12,8 @@
 // The photo has a version: a new photo = new version, and students choose
 // again. A student's record keeps {face: box id, photoV: version};
 // face = NOT_FOUND means "I am not in the photo".
+// The photo lives only while the lesson is open: when the lecturer ends the
+// lesson it is deleted and only numbers stay (keptCount).
 
 /** Tuning constants. */
 export const FACES = Object.freeze({
@@ -402,6 +404,61 @@ export function compareWithScans(people, scannedInClass)
         return { state: 'morePeople', diff: -extra, suspicious: false, extra: 0 };
     }
     return { state: 'match', diff: Math.abs(extra), suspicious: false, extra: Math.max(0, extra) };
+}
+
+/**
+ * How many students are registered as in class: those who scanned and those the lecturer
+ * added by hand (a student with no phone is still a person in the photo).
+ * @param {{status:string}[]} attendance - the lesson's records
+ * @returns {number} the "registered" side of "registered 38, in the photo 32"
+ */
+export function registered(attendance)
+{
+    return attendance.filter((r) => r.status === 'present' || r.status === 'manual').length;
+}
+
+/**
+ * What is kept of the class photo when the lesson ends: numbers only.
+ * Decision (ours, 28 Nov 2026, after the lectures of 8 and 15 Nov: "I do not want to keep
+ * a database of people's pictures"): the photo and "who marked which box" are deleted when
+ * the lecturer ends the lesson. Each student's record still says whether he marked himself.
+ * @param {{v:number, boxes:object[]}} photo - the lesson's last photo
+ * @param {{status:string, face?:number, photoV?:number}[]} attendance - the lesson's records
+ * @param {number} now - the time (ms)
+ * @returns {{v:number, count:number, inPerson:number, confirmed:number, notFound:number, at:number}}
+ *          v = the photo's version; count = people in the photo; inPerson = students registered
+ *          as in class; confirmed = marked themselves; notFound = said "I am not in the photo"
+ */
+export function keptCount(photo, attendance, now)
+{
+    const st = photoStats(photo.boxes, attendance, photo.v);
+    return {
+        v: photo.v,
+        count: st.faces,
+        inPerson: registered(attendance),
+        confirmed: st.confirmed,
+        notFound: st.notFound,
+        at: now
+    };
+}
+
+/**
+ * Did this student mark himself in the lesson's (last) photo?
+ * @param {{face?:number, photoV?:number}} record - attendance record
+ * @param {number} version - the photo's version (0 = no photo was taken)
+ * @returns {string} 'yes' | 'not-found' ("I am not in the photo") | '' (did not answer, or no photo)
+ */
+export function markedInPhoto(record, version)
+{
+    if (!version || !record || record.photoV !== version)
+    {
+        return '';
+    }
+    if (record.face === FACES.NOT_FOUND)
+    {
+        return 'not-found';
+    }
+    return Number.isInteger(record.face) && record.face > 0 ? 'yes' : '';
 }
 
 /**

@@ -74,6 +74,10 @@ store.watchSessions((list) =>
     {
         followFaces(open.id);           // already scanned earlier? the face step comes back
     }
+    else if (face.sid !== null)
+    {
+        drawFaceStep(false);            // the lesson may have just ended
+    }
 });
 
 // ---------------------------------------------------------------------
@@ -409,7 +413,9 @@ function drawFaceStep(newPhoto)
     }
     else if (step === 'nophoto')
     {
-        msg.textContent = t('waitPhoto');
+        // after the lesson ended the photo is deleted: there is nothing more to wait for
+        const s = sessions.find((x) => x.id === face.sid);
+        msg.textContent = s && s.endedAt !== null ? '' : t('waitPhoto');
         msg.className = 'scan-result';
     }
     else
@@ -598,7 +604,7 @@ function watchMyAttendance()
             let badge = el('span', { class: 'muted', text: s.endedAt === null ? '●' : t('absent') });
             if (r)
             {
-                const label = { present: t('inClass'), zoom: t('onZoom'), manual: t('manual') }[r.status];
+                const label = { present: t('inClass'), manual: t('manual') }[r.status];
                 badge = el('span', { class: 'badge ' + (r.pending ? 'pending' : r.status), text: r.pending ? '⏳ ' + label : label });
             }
             items.push(el('li', {}, [el('span', { class: 'grow', text: s.title }), el('span', { class: 'muted', text: when(s.startedAt) }), badge]));

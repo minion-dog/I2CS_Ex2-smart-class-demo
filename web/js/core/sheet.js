@@ -2,12 +2,12 @@
 //  sheet.js - the attendance spreadsheet (the sheet's main feature)
 // =====================================================================
 // One row per student, one column per lecture, a total at the end.
-// V = in class, Z = Zoom, M = marked by the lecturer, empty = absent.
+// V = in class (scanned), M = marked by the lecturer, empty = absent.
 
 /** Attendance statuses as stored in Firestore. */
-export const STATUS = Object.freeze({ PRESENT: 'present', ZOOM: 'zoom', MANUAL: 'manual' });
+export const STATUS = Object.freeze({ PRESENT: 'present', MANUAL: 'manual' });
 
-const MARK = Object.freeze({ present: 'V', zoom: 'Z', manual: 'M' });
+const MARK = Object.freeze({ present: 'V', manual: 'M' });
 
 /**
  * Builds the table.

@@ -1,7 +1,8 @@
 // Tests of "download everything" (web/js/core/archive.js) and the zip writer.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { safeName, csv, buildArchive, dataUrlBytes } from '../js/core/archive.js';
+import { safeName, csv, buildArchive } from '../js/core/archive.js';
+import { base64ToBytes } from '../js/core/assignments.js';
 import { makeZip } from '../js/core/xlsx.js';
 import { readZip } from './zip-helper.js';
 
@@ -32,7 +33,17 @@ test('TC-ZIP-2: one folder per lecture and per assignment, with every part', () 
             quizzes: [{ title: 'Week 1', questions: [{ q: 'Q', options: ['a', 'b'], seconds: 20 }], key: [1],
                 state: { starts: [0] }, answers: [{ uid: 'u', name: 'Dana', index: 0, option: 1, at: 0 }] }],
             transcript: [{ index: 1, text: 'part two' }, { index: 0, text: 'part one' }],
-            photo: { v: 1, image: 'data:image/jpeg;base64,AAEC', boxes: [{ id: 2, x: 0.1, y: 0.2, w: 0.03, h: 0.04 }] }
+            photo: { v: 1, image: 'data:image/jpeg;base64,AAEC', boxes: [{ id: 2, x: 0.1, y: 0.2, w: 0.03, h: 0.04 }] },
+            coach: { stats: { minutes: 3.2, wpm: 87, fillersPerMin: 3.8, repeatsPerMin: 0.3, questions: 2 },
+                report: { summary: 'Bubble sort.', good: ['clear example'], improve: [], unclear: ['1:27 why squared'], promises: [], language: [] } }
+        }, {
+            // an ended lesson: its photo was deleted, only the numbers were kept
+            session: { id: 's2', title: 'Week 2', startedAt: T0 + 7 * 86400000, endedAt: T0 + 7 * 86400000 + 5400000,
+                headcount: { v: 2, count: 32, inPerson: 38, confirmed: 30, notFound: 1, at: 1 } },
+            attendance: { 'dana@x': { email: 'dana@x', name: 'Dana', status: 'present', scannedAt: T0, face: 5, photoV: 2 },
+                'omer@x': { email: 'omer@x', name: 'Omer', status: 'present', scannedAt: T0, face: -2, photoV: 2 },
+                'lea@x': { email: 'lea@x', name: 'Lea', status: 'present', scannedAt: T0, face: 3, photoV: 1 } },
+            comments: [], quizzes: [], transcript: [], photo: null, coach: null
         }],
         assignments: [{ assignment: { title: 'Ex2', requirements: 'Do it', dueAt: T0 + 3600000, pdf: { name: 'Ex 2 / sheet.pdf', size: 3, parts: 1 } },
             pdf: 'AAEC',
@@ -44,10 +55,14 @@ test('TC-ZIP-2: one folder per lecture and per assignment, with every part', () 
     });
     const paths = files.map((f) => f.path);
     const L = 'SmartClass-2026-11-25/lectures/01 2026-11-04 Intro _ week 1/';
-    for (const p of ['attendance.csv', 'comments.csv', 'polls-and-quizzes.csv', 'quiz-Week 1.csv', 'transcript.txt', 'summary.md', 'class-photo.jpg', 'faces.csv'])
+    for (const p of ['attendance.csv', 'photo-count.csv', 'comments.csv', 'polls-and-quizzes.csv', 'quiz-Week 1.csv', 'transcript.txt', 'summary.md',
+        'lecturer-report.md'])
     {
         assert.ok(paths.includes(L + p), 'missing ' + p);
     }
+    // No pictures of people leave the system: not the photo, not who stands in which box.
+    assert.ok(!paths.some((p) => /\.jpe?g$|faces/i.test(p)), 'the class photo and the boxes are never exported');
+    assert.ok(!files.some((f) => typeof f.data === 'string' && f.data.includes('data:image')), 'no image data inside any text file');
     const A = 'SmartClass-2026-11-25/assignments/Ex2/';
     for (const p of ['requirements.md', 'Ex 2 _ sheet.pdf', 'grades.csv', 'dana@x/link.txt', 'dana@x/feedback.md', 'dana@x/files/__Main.java'])
     {
@@ -56,11 +71,17 @@ test('TC-ZIP-2: one folder per lecture and per assignment, with every part', () 
     assert.ok(!paths.some((p) => p.includes('review')), 'the students\' AI checks are private: not in the archive');
     const get = (p) => files.find((f) => f.path === p).data;
     assert.equal(get(L + 'transcript.txt'), 'part one\r\n\r\npart two', 'transcript in order');
-    assert.match(get(L + 'attendance.csv'), /#2/);
-    assert.match(get(L + 'faces.csv'), /dana@x/);
+    assert.match(get(L + 'attendance.csv'), /dana@x,Dana,present,2026-11-04 10:05,yes/, 'marked herself: yes (no box number)');
+    assert.match(get(L + 'photo-count.csv'), /\r\n1,1,1,0\r\n/, 'open lesson: counted from the photo');
+    const L2 = 'SmartClass-2026-11-25/lectures/02 2026-11-11 Week 2/';
+    assert.match(get(L2 + 'photo-count.csv'), /\r\n38,32,30,1\r\n/, 'ended lesson: the numbers that were kept');
+    const att2 = get(L2 + 'attendance.csv');
+    assert.match(att2, /dana@x,Dana,present,[^,]*,yes/);
+    assert.match(att2, /omer@x,Omer,present,[^,]*,not in photo/);
+    assert.match(att2, /lea@x,Lea,present,[^,]*,\r\n/, 'marked only on an older photo: not counted');
+    assert.match(get(L + 'lecturer-report.md'), /words per minute: 87[\s\S]*## Unclear moments\r\n- 1:27 why squared/);
     assert.match(get(L + 'quiz-Week 1.csv'), /1,Dana,1000,1,b ✓/);
     assert.match(get(L + 'polls-and-quizzes.csv'), /Week 1,Q,b,1,✓/);
-    assert.deepEqual([...get(L + 'class-photo.jpg')], [0, 1, 2]);
     assert.deepEqual([...get(A + 'Ex 2 _ sheet.pdf')], [0, 1, 2], 'the lecturer\'s PDF, byte for byte');
     assert.match(get(A + 'requirements.md'), /Due: 2026-11-04 11:05/);
     const grades = get(A + 'grades.csv');
@@ -73,7 +94,7 @@ test('TC-ZIP-2: one folder per lecture and per assignment, with every part', () 
 
 test('TC-ZIP-3: the zip opens and keeps the files byte for byte', async () =>
 {
-    const zip = makeZip([{ path: 'a/שלום.txt', data: 'שלום' }, { path: 'b.bin', data: dataUrlBytes('data:x;base64,AAEC/w==') }]);
+    const zip = makeZip([{ path: 'a/שלום.txt', data: 'שלום' }, { path: 'b.bin', data: base64ToBytes('AAEC/w==') }]);
     const entries = await readZip(zip);
     assert.equal(new TextDecoder().decode(entries['a/שלום.txt']), 'שלום');
     assert.deepEqual([...entries['b.bin']], [0, 1, 2, 255]);

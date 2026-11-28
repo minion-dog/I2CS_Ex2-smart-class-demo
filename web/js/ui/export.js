@@ -41,7 +41,8 @@ export async function exportEverything(store, sessions, roster)
         }
         lectures.push({
             session: s, attendance: attendance[s.id] || {}, comments: comments || [],
-            quizzes: quizzes || [], transcript: transcript || [], photo: photo || null
+            quizzes: quizzes || [], transcript: transcript || [], photo: photo || null,
+            coach: await store.loadCoach(s.id).catch(() => null)       // the lecturer's own report, when one was made
         });
     }
     const assignments = [];
@@ -69,7 +70,7 @@ export async function exportEverything(store, sessions, roster)
 export async function exportComments(store, session)
 {
     const comments = (await once((cb) => store.watchComments(session.id, cb))) || [];
-    const words = { time: t('colTime'), from: t('colFrom'), visibility: t('colWhoSees'), text: t('colComment'),
+    const words = { time: t('colWhen'), from: t('colFrom'), visibility: t('colWhoSees'), text: t('colComment'),
         anonymous: t('anonymous'), lecturer: t('lecturerName') };
     const sheet = commentsSheet(comments.map((c) => ({ ...c, visibility: t(c.visibility === 'private' ? 'private' : 'public') })), words, when);
     // a plain-letters file name with the lesson's date: names in Hebrew are not kept by every browser

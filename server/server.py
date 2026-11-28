@@ -235,6 +235,19 @@ def apply_action(state: dict[str, Any], user: dict[str, Any], a: dict[str, Any])
             if k in a["fields"]:
                 s[k] = a["fields"][k]
         return None
+    if kind == "endSession":
+        # Ending a lesson deletes the class photo, who marked which box and the box
+        # requests: only the numbers stay (no stored pictures of people).
+        require(lecturer, "lecturer only")
+        s = state["sessions"][a["sid"]]
+        s["endedAt"] = now_ms()
+        head = a.get("headcount")
+        if isinstance(head, dict):
+            s["headcount"] = {k: int(head.get(k, 0)) for k in ("v", "count", "inPerson", "confirmed", "notFound", "at")}
+        sub = state["sub"][a["sid"]]
+        for k in ("photo", "claims", "requests"):
+            sub.pop(k, None)
+        return None
     if kind == "publishCode":
         require(lecturer, "lecturer only")
         token = str(a["token"])
@@ -374,7 +387,7 @@ def apply_action(state: dict[str, Any], user: dict[str, Any], a: dict[str, Any])
         if a.get("status") is None:
             att.pop(email, None)
         else:
-            require(a["status"] in ("present", "zoom", "manual"), "bad status")
+            require(a["status"] in ("present", "manual"), "bad status")
             old = att.get(email, {"email": email, "name": email})
             att[email] = {**old, "status": a["status"], "scannedAt": now_ms()}
         return None

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     FACES, iou, mergeBoxes, trustLocal, requestedBox, checkCrop, parseCheck, parseGeminiBoxes, tiles, hitTest, boxAt, withIds,
-    claimsOf, myStep, photoStats, claimId, compareWithScans, storedSize
+    claimsOf, myStep, photoStats, claimId, compareWithScans, storedSize, keptCount, markedInPhoto
 } from '../js/core/faces.js';
 
 const box = (x, y, w, h, score) => ({ x: x, y: y, w: w, h: h, score: score });
@@ -139,4 +139,21 @@ test('TC-FACE-10: a student places his own box (also at the edge); Gemini gets a
     assert.deepEqual(parseCheck('```json\n{"person": true, "reason": "a head, cut off"}\n```'), { person: true, reason: 'a head, cut off' });
     assert.equal(parseCheck('{"person": "maybe"}'), null);
     assert.equal(parseCheck('no json'), null);
+});
+
+test('TC-FACE-11: when the lesson ends only numbers are kept of the photo, and each record still says "marked himself"', () =>
+{
+    const photo = { v: 2, image: 'data:image/jpeg;base64,AAAA', boxes: withIds([box(0.1, 0.1, 0.04, 0.05), box(0.2, 0.1, 0.04, 0.05), box(0.3, 0.1, 0.04, 0.05)]) };
+    const attendance = [
+        { email: 'a@x', status: 'present', face: 1, photoV: 2 },             // marked herself
+        { email: 'b@x', status: 'present', face: FACES.NOT_FOUND, photoV: 2 }, // "I am not in the photo"
+        { email: 'c@x', status: 'present', face: 2, photoV: 1 },             // marked only on the older photo
+        { email: 'd@x', status: 'present' },                                 // scanned, did not answer
+        { email: 'e@x', status: 'manual' }                                   // added by hand: also a person in the room
+    ];
+    const kept = keptCount(photo, attendance, 123);
+    assert.deepEqual(kept, { v: 2, count: 3, inPerson: 5, confirmed: 1, notFound: 1, at: 123 });
+    assert.ok(!JSON.stringify(kept).includes('data:image') && kept.boxes === undefined, 'no picture and no boxes in what is kept');
+    assert.deepEqual(attendance.map((r) => markedInPhoto(r, kept.v)), ['yes', 'not-found', '', '', '']);
+    assert.equal(markedInPhoto(attendance[0], 0), '', 'a lesson with no photo');
 });

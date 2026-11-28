@@ -315,6 +315,36 @@ export class FirebaseStore
     }
 
     /**
+     * Ends a lesson (lecturer): attendance closes and the class photo is deleted with
+     * "who marked which box" (claims) and the box requests; only the numbers stay.
+     * @param {string} id - session
+     * @param {?object} headcount - from keptCount, or null when no photo was taken
+     */
+    async endSession(id, headcount)
+    {
+        await this.ready;
+        const f = this.fs;
+        const fields = { endedAt: Date.now() };
+        if (headcount)
+        {
+            fields.headcount = headcount;
+        }
+        await f.updateDoc(f.doc(this.db, 'sessions', id), fields);
+        const refs = [f.doc(this.db, 'sessions', id, 'photo', 'main')];
+        for (const name of ['claims', 'requests'])
+        {
+            const snap = await f.getDocs(f.collection(this.db, 'sessions', id, name));
+            snap.docs.forEach((d) => refs.push(d.ref));
+        }
+        for (let i = 0; i < refs.length; i += BATCH_SIZE)
+        {
+            const batch = f.writeBatch(this.db);
+            refs.slice(i, i + BATCH_SIZE).forEach((ref) => batch.delete(ref));
+            await batch.commit();
+        }
+    }
+
+    /**
      * Watches all sessions, newest first.
      * @param {function(object[]):void} cb - receives the list
      * @returns {function():void} unsubscribe
