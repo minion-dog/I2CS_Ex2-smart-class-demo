@@ -1,0 +1,29 @@
+# On every push: all the test suites run, and a short report (how many passed, how long it
+# took, what failed) is shown on the page of the run. The same command on a PC: npm run report
+name: tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      # the same version of the browser tool as on our computer, so a run here means the same
+      - name: The browser for the two browser suites
+        run: npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+      - name: Every suite, and the short report
+        run: node tools/test_report.cjs --ci
