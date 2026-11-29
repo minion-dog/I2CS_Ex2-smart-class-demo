@@ -44,6 +44,15 @@
                 <p class="hint" data-i18n="tryDemoHint"></p>
             </div>
 
+            <!-- An account that is not on the class list asks to join; the lecturer adds it with
+                 one press, and this page opens the student's page by itself (29 Nov 2026). -->
+            <div id="join-box" hidden>
+                <p class="join-who" id="join-who" dir="ltr"></p>
+                <button id="join-ask" class="big" data-i18n="joinAsk"></button>
+                <p class="hint" id="join-status" role="status"></p>
+                <button id="join-other" class="big secondary" data-i18n="joinOther"></button>
+            </div>
+
             <div id="lan-login" hidden>
                 <form id="lan-student-form">
                     <label for="lan-email" data-i18n="lanStudentEmail"></label>

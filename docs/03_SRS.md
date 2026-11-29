@@ -66,6 +66,7 @@ a summary and report of the recorded lesson, and a homework check before submitt
 | A-21 | let the lecturer choose a **gentle flicker** for the code (white against grey instead of black), kept on his computer; black unless he chooses. | N | TC-QR-13; browser |
 | A-22 | register **one student per phone in a lesson**: refuse a second account that scans from a phone that already registered another student in this lesson, and say why; free the phone when the lecturer removes the student; never refuse a scan because the check could not be made in 1.5 s. | I | TC-STF-4..7; the real store's story (emulator) |
 | A-23 | let the lecturer add, in the lesson, a **new student who is not on the class list** by his name and the e-mail of his Google account: one press puts him on the class list and marks him present; he can be taken out of the lesson and off the list right there. | C | browser (attendance) |
+| A-24 | let an account that is not on the class list **ask to join**; show the request to the lecturer on every tab with the name and e-mail from Google; one press adds the student to the class list, and the student's page goes on by itself; after a refusal the account may ask again. | I | TC-STF-8; the real store's story; real mode in browsers |
 
 ### 3.2 Comments
 

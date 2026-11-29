@@ -11,6 +11,7 @@
     "test:update": "node web/test/browser/update.cjs",
     "test:reach": "node web/test/browser/reach.cjs",
     "test:real": "node web/test/rules/real-store.mjs",
+    "test:real-browser": "node web/test/browser/real-mode.cjs",
     "test:rules": "firebase emulators:exec --only firestore --project demo-smartclass \"node web/test/rules/real-store.mjs\""
   }
 }

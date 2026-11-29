@@ -131,6 +131,13 @@ const SUITES = [
         failed: (o) => namesOf(o, /^\s*FAILED: (.+)$/gm)
     },
     {
+        // the live site's real mode (the real store) on several devices, Google replaced by stand-ins
+        key: 'realmode', name: 'Real mode', when: 'full', missing: hasPlaywright() ? null : NEED_PW,
+        cmd: process.execPath, args: ['web/test/browser/real-mode.cjs'], cwd: ROOT,
+        total: (o) => numberOf(o, /^# real-mode checks (\d+)/m), pass: (o) => numberOf(o, /^# real-mode checks \d+ · pass (\d+)/m),
+        failed: (o) => namesOf(o, /^\s*FAILED: (.+)$/gm)
+    },
+    {
         key: 'reach', name: 'Phone screen', when: 'full', missing: hasPlaywright() ? null : NEED_PW,
         cmd: process.execPath, args: ['web/test/browser/reach.cjs'], cwd: ROOT,
         total: (o) => numberOf(o, /^# reach checks (\d+)/m), pass: (o) => numberOf(o, /^# reach checks \d+ · pass (\d+)/m),
