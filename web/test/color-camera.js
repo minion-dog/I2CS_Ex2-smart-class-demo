@@ -12,7 +12,8 @@
 //   * keeps colour at half the resolution in each direction (YUV 4:2:0, the format in
 //     which phones send video to the browser), so a small coloured square loses its colour
 //     before it loses its brightness;
-//   * adds noise: to brightness per pixel, to colour per 2x2 block.
+//   * adds noise: to brightness per pixel, to colour per 2x2 block;
+//   * can draw the still frame around the code (decision 54) and turn the board (a turning hand).
 // What it does not know: how a real projector shows yellow, and a phone's own colour
 // processing (some phones wash out colours near white). Real phones decide.
 //
@@ -79,8 +80,9 @@ export function colourCamera(opts, rng)
 
     /**
      * Films one frame: what the scanner gets, an RGBA square of side x side pixels.
-     * @param {{plan:object, look:{dark:number[], light:number[]}, box:{x:number, y:number, s:number}}} scene -
-     *        the code, its colours, and where it is in the camera picture (camera pixels)
+     * @param {{plan:object, look:{dark:number[], light:number[]}, box:{x:number, y:number, s:number}, frame?:boolean, angle?:number}} scene -
+     *        the code, its colours, where it is in the camera picture (camera pixels); frame: the
+     *        board draws the still frame around it; angle: the board is turned by this much (radians)
      * @param {number} t - time in ms
      * @param {{x:number, y:number, s:number}} crop - the part of the camera picture the scanner analyses
      * @param {{x:number, y:number}} shake - how far the scene moved on the sensor (the hand)
@@ -95,9 +97,19 @@ export function colourCamera(opts, rng)
         const b = plan.frame(Math.floor((t + CAMERA.EXPOSURE_MS) / NOISE.PHASE_MS));
         const dark = scene.look.dark.map(toLight);
         const light = scene.look.light.map(toLight);
-        // a square is light in both phases (0), in one (1), or dark in both (2); 3 = the room
+        // a square is light in both phases (0), in one (1), or dark in both (2); 3 = the room; 4 = the frame's black ring
         const tone = [0, 1, 2].map((k) => code([0, 1, 2].map((c) => ((2 - k) * light[c] + k * dark[c]) / 2 + ambient)));
         tone.push(code([CAMERA.ROOM, CAMERA.ROOM, CAMERA.ROOM]));
+        tone.push(code([ambient, ambient, ambient]));
+        const f = NOISE.FRAME;
+        const ringIn = f.GAP;                          // the ring, in squares outside the code: GAP .. GAP + RING
+        const ringOut = f.GAP + f.RING;
+        const edge = f.GAP + f.RING + f.MARGIN;
+        const turn = scene.angle || 0;
+        const cosA = Math.cos(-turn);
+        const sinA = Math.sin(-turn);
+        const mx = scene.box.x + scene.box.s / 2;
+        const my = scene.box.y + scene.box.s / 2;
         // the camera pixels under the crop, starting on an even pixel (the 2x2 colour blocks)
         const x0 = Math.floor(crop.x / 2) * 2;
         const y0 = Math.floor(crop.y / 2) * 2;
@@ -106,11 +118,27 @@ export function colourCamera(opts, rng)
         const kind = new Uint8Array(w * h);
         for (let py = 0; py < h; py++)
         {
-            const r = Math.floor((y0 + py + 0.5 + shake.y - scene.box.y) / scene.box.s * n);
             for (let px = 0; px < w; px++)
             {
-                const c = Math.floor((x0 + px + 0.5 + shake.x - scene.box.x) / scene.box.s * n);
-                kind[py * w + px] = r >= 0 && r < n && c >= 0 && c < n ? a[r * n + c] + b[r * n + c] : 3;
+                // the camera pixel, turned back onto the board
+                const dx = x0 + px + 0.5 + shake.x - mx;
+                const dy = y0 + py + 0.5 + shake.y - my;
+                const sx = mx + dx * cosA - dy * sinA;
+                const sy = my + dx * sinA + dy * cosA;
+                const r = Math.floor((sy - scene.box.y) / scene.box.s * n);
+                const c = Math.floor((sx - scene.box.x) / scene.box.s * n);
+                let k = 3;
+                if (r >= 0 && r < n && c >= 0 && c < n)
+                {
+                    k = a[r * n + c] + b[r * n + c];
+                }
+                else if (scene.frame && r >= -edge && r < n + edge && c >= -edge && c < n + edge)
+                {
+                    // squares outside the code: the ring is black, the margins have the light colour
+                    const out = Math.max(-r, r - n + 1, -c, c - n + 1);
+                    k = out > ringIn && out <= ringOut ? 4 : 0;
+                }
+                kind[py * w + px] = k;
             }
         }
         const rgb = new Uint8ClampedArray(w * h * 3);
