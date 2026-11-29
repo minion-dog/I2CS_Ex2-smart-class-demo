@@ -207,7 +207,7 @@ async function closePhoto(page)
  * @param {object} page - a student's page
  * @param {boolean} live - true = the code flickers and changes as on the board;
  *        false = one frozen frame of it (a photo of the board held to the camera)
- * @param {boolean} [gentle] - true = the board shows the gentle flicker (white against grey)
+ * @param {boolean} [gentle] - true = the board shows the gentle flicker (yellow against white)
  * @returns {Promise<void>}
  */
 async function pointCameraAtBoard(page, live, gentle = false)
@@ -505,27 +505,29 @@ async function main()
     // a second lesson on the same day: a student of the first lesson registers again
     await S.waitForSelector('#scan-start:not([hidden])');
     check('a second lesson on the same day: the student is offered to register again', await S.isHidden('#me-state'));
-    // in this lesson the lecturer chose the gentle flicker: the code is white and grey, not white and black
+    // in this lesson the lecturer chose the gentle flicker: the code is yellow and white, not black and white
     await L.check('#qr-gentle');
     await L.waitForTimeout(200);
-    const darkest = await L.evaluate(() =>
+    const colours = await L.evaluate(() =>
     {
         const c = document.querySelector('#qr');
         const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
-        let low = 255;
+        let red = 255;
+        let blue = 255;
         for (let i = 0; i < d.length; i += 4)
         {
-            low = Math.min(low, d[i]);
+            red = Math.min(red, d[i]);
+            blue = Math.min(blue, d[i + 2]);
         }
-        return low;
+        return { red: red, blue: blue };
     });
     await pointCameraAtBoard(S, true, true);
     await S.click('#scan-start');
     await registered(S, 25000);
     await L.waitForFunction(() => document.querySelector('#n-present').textContent.startsWith('1/'));
     check('the same student is registered in the second lesson too', (await S.textContent('#me-state-sub')).includes('Lesson 2'));
-    check('the gentle flicker: the code has no black (grey 128 and white), the hint is shown, and a student who films it is registered',
-        darkest === 128 && await L.isVisible('#qr-gentle-hint') && await S.evaluate(() => !document.querySelector('#me-state').hidden));
+    check('the gentle flicker: the code is yellow and white (no black, no grey: red never below 246, blue down to 0), the hint is shown, and a student who films it is registered',
+        colours.red >= 246 && colours.blue === 0 && await L.isVisible('#qr-gentle-hint') && await S.evaluate(() => !document.querySelector('#me-state').hidden));
     await L.uncheck('#qr-gentle');
     await S.reload();                                 // he leaves the site and comes back
     await registered(S);

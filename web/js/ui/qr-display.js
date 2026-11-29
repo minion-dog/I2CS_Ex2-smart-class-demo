@@ -10,13 +10,13 @@ import { matrixFromText, FlickerSchedule, NOISE } from '../core/noisyqr.js';
 const PIXELS_PER_SQUARE = 8;
 
 /**
- * A grey level as a colour for the canvas.
- * @param {number} v - 0 (black) to 255 (white)
- * @returns {string} for example "rgb(128,128,128)"
+ * A colour for the canvas.
+ * @param {number[]} rgb - [red, green, blue], 0..255
+ * @returns {string} for example "rgb(255,255,0)"
  */
-function grey(v)
+function colour(rgb)
 {
-    return 'rgb(' + v + ',' + v + ',' + v + ')';
+    return 'rgb(' + rgb.join(',') + ')';
 }
 
 /** Shows a QR text as a flicker code on a canvas. */
@@ -35,17 +35,18 @@ export class NoisyQrDisplay
         this.plan = null;
         this.lastPhase = -1;
         this.running = false;
-        this.dark = grey(NOISE.DARK);
+        this.look = NOISE.LOOKS.black;
     }
 
     /**
-     * Chooses the colours of the code: white against black, or (gentle) white against grey.
+     * Chooses the colours of the code: white against black, or (the gentle switch) white
+     * against yellow. The scanner reads both by itself (core/scan-engine.js).
      * @param {boolean} on - true for the gentle flicker
      */
     setGentle(on)
     {
-        this.dark = grey(on ? NOISE.GENTLE_DARK : NOISE.DARK);
-        this.lastPhase = -1;           // the next tick draws with the new colour
+        this.look = on ? NOISE.LOOKS.yellow : NOISE.LOOKS.black;
+        this.lastPhase = -1;           // the next tick draws with the new colours
     }
 
     /**
@@ -105,9 +106,9 @@ export class NoisyQrDisplay
         const squares = this.plan.frame(phase);
         const n = this.plan.total;
         const ctx = this.ctx;
-        ctx.fillStyle = grey(NOISE.LIGHT);
+        ctx.fillStyle = colour(this.look.light);
         ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-        ctx.fillStyle = this.dark;
+        ctx.fillStyle = colour(this.look.dark);
         for (let r = 0; r < n; r++)
         {
             for (let c = 0; c < n; c++)

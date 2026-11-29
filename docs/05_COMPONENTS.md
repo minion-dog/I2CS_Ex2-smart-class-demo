@@ -41,7 +41,7 @@ flowchart TB
 | Component | What it is responsible for | In | Out | Files |
 |---|---|---|---|---|
 | **Pages** | What the user sees and taps. No rules of their own. | taps, camera frames, files | calls to the logic and the data layer | `web/*.html`, `web/js/ui/` |
-| **The code** | What each square of the code shows in each moment, and how a film of it is read. A photo gives nothing. | text of the code; grey camera frames | squares to draw; the text read | `core/noisyqr.js`, `core/payload.js`, `core/scan-engine.js`, `core/guide.js` |
+| **The code** | What each square of the code shows in each moment, and how a film of it is read. A photo gives nothing. | text of the code; camera frames (the engine looks at their brightness and at their blue) | squares to draw; the text read | `core/noisyqr.js`, `core/payload.js`, `core/scan-engine.js`, `core/guide.js` |
 | **Class photo** | Boxes on people, registered against counted, who may take which box, the one next step of a student, how long the photo is kept (a week) and what stays after it (numbers only). | boxes, registrations | counts, mismatch, the student's next step | `core/faces.js` |
 | **Lesson times** | A lesson opens by itself at its weekly time; one lesson is open at a time; a lesson that nobody ended is closed after 6 hours. | the timetable, the lessons, the clock | the lesson to open, the lessons to end | `core/schedule.js` |
 | **Sheet + Excel** | The attendance table, the check rows, the comments table; writing `.xlsx` and `.zip` with no library. | class list, lessons, registrations | rows; file bytes | `core/sheet.js`, `core/xlsx.js`, `core/archive.js`, `core/classlist.js` |

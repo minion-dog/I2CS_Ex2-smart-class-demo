@@ -54,6 +54,8 @@ BUGS = [
      'asg.pop("reviews", None)', 'asg.get("reviews", None)', "py"),
     ("a student who must scan lands on his course page", "web/js/core/course.js",
      "return lessonOpen && (step === 'scan' || step === 'mark') ? 'lesson' : 'course';", "return 'course';", "js"),
+    ("the scanner looks at brightness only (the yellow code is not read)", "web/js/core/scan-engine.js",
+     "constructor(side, read, channels = [CHANNELS.LUMA, CHANNELS.BLUE])", "constructor(side, read, channels = [CHANNELS.LUMA])", "js"),
 ]
 
 

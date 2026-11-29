@@ -166,7 +166,7 @@ server/     the local class server (Python standard library) and its tests
 worker/     the AI Worker (Cloudflare): keeps the AI key away from every browser
 tools/      test_report.cjs (runs every suite, keeps the report), planted_bugs.py,
             manual_screenshots.cjs (makes the pictures of the manual),
-            flicker_measure.mjs (what a gentler flicker costs the scanner), make_qr.cjs
+            flicker_measure.mjs (in which colours the board can flicker), make_qr.cjs
 docs/       the documents above; docs/manual holds the manual's pictures, docs/test-reports the test reports,
             docs/slides the four slides of the demo, docs/qr the two plain QR pictures
 .github/    the workflow that runs the tests on every push
@@ -194,7 +194,10 @@ Branches: `main` is the work. `android-app` holds an Android app we started and 
 - **The count of people is not exact.** Faces that look down are missed; the lecturer taps to add them.
   A difference of up to 3% is not a mismatch.
 - **The flicker is not pleasant to look at.** It is on the board for the attendance minute only, and the
-  lecturer can switch to a gentler one (white and grey). We measured the price: the grey reads as fast in a
-  normal room and from less far in a dim one, so black stays the default ([decision 36](docs/11_DECISIONS.md)).
+  lecturer can switch to a gentler one: yellow and white, equally bright, so it is not a flash by WCAG 2.3.1;
+  the scanner reads the yellow as black in the blue colour of the picture (Maor's idea,
+  [decision 51](docs/11_DECISIONS.md)). Our first gentle switch was grey; real phones did not read it, and the
+  measurement with a colour camera showed why (an over-exposed screen turns grey white). Black stays the
+  default until real phones in a real class read the yellow.
 - **One course, one lecturer.** The checker's batch check of a whole class's repositories is not built.
 - **The AI's new requests** (28 Nov) were tested with faked answers, not yet again with the real AI.

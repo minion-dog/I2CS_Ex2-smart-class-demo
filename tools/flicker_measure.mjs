@@ -1,107 +1,89 @@
 // =====================================================================
-//  flicker_measure.mjs - what does a gentler flicker cost the scanner?
+//  flicker_measure.mjs - in which colours can the board flicker?
 // =====================================================================
-// The code on the board is white against black. A second AI that reviewed our design
-// suggested white against grey (#9E9E9E), so the flicker is easier on the eyes. Before
-// changing a colour we measured: this script films codes of five darkness levels with
-// the simulated phone camera of web/test/noisyqr.test.js and prints, for each, how many
-// runs were read and how long it took.
+// The code on the board flickers white against black. Black is not gentle on the eyes,
+// so the lecturer has a switch. It showed white against grey 128 (decision 36); on real
+// phones that code was not read, and the flicker still hurt. Maor's idea (29 Nov 2026):
+// a bright colour the phone can find, and a scanner that reads that colour as black.
+// Yellow is almost as bright as white, but has no blue: in the blue colour of the camera
+// picture it is as dark as black (decision 51).
 //
-//   node tools/flicker_measure.mjs near          the code fills the picture     (about 1 minute)
-//   node tools/flicker_measure.mjs far 0.15      the code is 15% of the picture (about 5 minutes)
+// This script films each colour with the colour camera of web/test/color-camera.js
+// (light adds up, the phone may over-expose a bright screen, colour at half the
+// resolution, noise) and reads it with the real scan engine (core/scan-engine.js), which
+// looks at brightness and at blue and chooses. For each colour it prints how many runs were
+// read, how long it took, and in which picture.
 //
-// The results of 29 Nov 2026 are in docs/08_TESTING_STRATEGY.md, and decision 36 follows from them.
-// What a simulation cannot show: a real phone facing a bright screen can over-expose, and
-// then white and a light grey look the same to it. That needs real phones.
+//   node tools/flicker_measure.mjs near          the code fills the picture     (about 2 minutes)
+//   node tools/flicker_measure.mjs far 0.15      the code is 15% of the picture (about 10 minutes)
+//   node tools/flicker_measure.mjs eyes          how bright each colour is (the WCAG flash test)
+//
+// The results of 29 Nov 2026 are in docs/08_TESTING_STRATEGY.md; decisions 36 and 51 follow from them.
 
 import { createRequire } from 'node:module';
-import { matrixFromText, FlickerSchedule, ChangeMap, seededRandom, NOISE } from '../web/js/core/noisyqr.js';
+import { matrixFromText, FlickerSchedule, seededRandom, NOISE } from '../web/js/core/noisyqr.js';
+import { ScanEngine, CHANNELS } from '../web/js/core/scan-engine.js';
+import { colourCamera, luminance } from '../web/test/color-camera.js';
 
 const require = createRequire(import.meta.url);
 const qrcode = require('../web/vendor/qrcode.js');
 const jsQR = require('../web/vendor/jsQR.js');
 
 const TEXT = 'SC2/K7Q2M9X4TB/8F3KQ2M9X4TB7Z';     // the real format of our code: 25x25 squares
-const DARKS = [0, 96, 128, 158, 190];              // 0 = black (today); 128 = the gentle switch; 158 = #9E9E9E
+const LOOKS = [
+    ['black', NOISE.LOOKS.black],
+    ['grey 128 (the old switch)', { dark: [128, 128, 128], light: [255, 255, 255] }],
+    ['yellow (the new switch)', NOISE.LOOKS.yellow]
+];
+// the real scanner looks at both pictures; one picture alone shows what each one can do
+const READERS = [
+    ['the scanner', [CHANNELS.LUMA, CHANNELS.BLUE]],
+    ['brightness only', [CHANNELS.LUMA]],
+    ['blue only', [CHANNELS.BLUE]]
+];
 const SCALE = 8;                                   // camera pixels per square, near
-const ROOM = 40;                                   // grey room around the screen, in pixels
+const ROOM = 40;                                   // room around the screen, in pixels
 const CAMERA_MS = 1000 / 30;
-const EXPOSURE_MS = 16;
 const NEAR_SECONDS = 3;
 const FAR_SECONDS = 4;
 const NEAR_RUNS = 12;
 const FAR_RUNS = 6;
 // Far: a 720p camera; the scanner analyses a square of the picture and zooms in on what changes.
-// BLACK and WHITE are what a camera sees of a screen's black and white from far (as in the tests).
-const FAR = { W: 1280, H: 720, SIDE: 400, MIN_CROP: 200, FILL: 1.35, ZOOM_WHEN: 0.6, BLACK: 25, WHITE: 230 };
+const FAR = { W: 1280, H: 720, SIDE: 400, MIN_CROP: 200, FILL: 1.35, ZOOM_WHEN: 0.6 };
 
 /**
- * Reads a grey picture with a standard QR reader.
- * @param {Uint8ClampedArray} grey - one value per pixel
- * @param {number} side - width = height
+ * Reads an RGBA picture like the real scanner (jsQR, no inverted try).
+ * @param {Uint8ClampedArray} rgba - pixels
+ * @param {number} w - width
+ * @param {number} h - height
  * @returns {string|null} the text, or null
  */
-function decode(grey, side)
+function read(rgba, w, h)
 {
-    const rgba = new Uint8ClampedArray(side * side * 4);
-    for (let i = 0; i < side * side; i++)
-    {
-        rgba[i * 4] = grey[i];
-        rgba[i * 4 + 1] = grey[i];
-        rgba[i * 4 + 2] = grey[i];
-        rgba[i * 4 + 3] = 255;
-    }
-    const r = jsQR(rgba, side, side, { inversionAttempts: 'attemptBoth' });
-    return r ? r.data : null;
+    const r = jsQR(rgba, w, h, { inversionAttempts: 'dontInvert' });
+    return r && r.data ? r.data : null;
 }
 
 /**
- * One camera frame of a code that fills the picture.
- * @param {FlickerSchedule} plan - the code
- * @param {number} t - time in ms
- * @param {function():number} rng - random numbers
- * @param {{x:number, y:number}} shake - where the hand is now
- * @param {number} dark - the grey level of a "black" square
- * @param {number} noise - the width of the sensor noise, in grey levels
- * @returns {Uint8ClampedArray} the frame
- */
-function nearFrame(plan, t, rng, shake, dark, noise)
-{
-    const a = plan.frame(Math.floor(t / NOISE.PHASE_MS));
-    const b = plan.frame(Math.floor((t + EXPOSURE_MS) / NOISE.PHASE_MS));
-    const n = plan.total;
-    const side = n * SCALE;
-    const full = side + 2 * ROOM;
-    const out = new Uint8ClampedArray(full * full).fill(120);
-    for (let y = 0; y < side; y++)
-    {
-        for (let x = 0; x < side; x++)
-        {
-            const sx = Math.min(side - 1, Math.max(0, x + shake.x));
-            const sy = Math.min(side - 1, Math.max(0, y + shake.y));
-            const i = Math.floor(sy / SCALE) * n + Math.floor(sx / SCALE);
-            out[(y + ROOM) * full + (x + ROOM)] = ((a[i] ? dark : NOISE.LIGHT) + (b[i] ? dark : NOISE.LIGHT)) / 2 + (rng() - 0.5) * noise;
-        }
-    }
-    return out;
-}
-
-/**
- * Films a near code until our scanner reads it.
+ * Films a code that fills the picture until the engine reads it.
  * @param {number} seed - which run
- * @param {number} dark - the grey level of a "black" square
- * @param {number} noise - sensor noise
+ * @param {object} look - the board's colours
+ * @param {string[]} channels - the pictures the engine looks at
+ * @param {object} cam - camera settings (colourCamera)
  * @param {number} shakeStep - how often the hand moves a pixel (0 = steady)
- * @returns {number|null} seconds until it was read, or null
+ * @returns {{time:number, channel:string}|null} when it was read and in which picture, or null
  */
-function nearRun(seed, dark, noise, shakeStep)
+function nearRun(seed, look, channels, cam, shakeStep)
 {
     const plan = new FlickerSchedule(matrixFromText(qrcode, TEXT), seed * 7919);
     const rng = seededRandom(seed);
+    const camera = colourCamera(cam, rng);
     const t0 = rng() * 10000;
-    const shake = { x: 0, y: 0 };
     const side = plan.total * SCALE + 2 * ROOM;
-    const map = new ChangeMap(side * side, NOISE.FRAMES);
+    const scene = { plan: plan, look: look, box: { x: ROOM, y: ROOM, s: plan.total * SCALE } };
+    const crop = { x: 0, y: 0, s: side };
+    const engine = new ScanEngine(side, read, channels);
+    const shake = { x: 0, y: 0 };
     for (let k = 0; k < NEAR_SECONDS * 30; k++)
     {
         if (shakeStep > 0 && rng() < shakeStep)
@@ -109,97 +91,58 @@ function nearRun(seed, dark, noise, shakeStep)
             shake.x += rng() < 0.5 ? -1 : 1;
             shake.y += rng() < 0.5 ? -1 : 1;
         }
-        map.push(nearFrame(plan, t0 + k * CAMERA_MS, rng, shake, dark, noise));
-        if (map.count() >= NOISE.FRAMES && k % 3 === 0 && decode(map.image(side), side) === TEXT)
+        const out = engine.handle({ rgba: camera.shoot(scene, t0 + k * CAMERA_MS, crop, shake, side), gen: 1, reset: k === 0, decode: k % 3 === 0 });
+        if (out !== null && out.ready && out.box !== null && out.text === TEXT)
         {
-            return (k + 1) / 30;
+            return { time: (k + 1) / 30, channel: out.channel };
         }
     }
     return null;
 }
 
 /**
- * One analysed frame of a code that is small in the camera picture.
- * @param {FlickerSchedule} plan - the code
- * @param {{x:number, y:number, s:number}} box - where the code is in the camera picture
- * @param {number} t - time in ms
- * @param {{x:number, y:number, s:number}} crop - the part of the picture the scanner analyses
- * @param {{x:number, y:number}} shake - where the hand is now
- * @param {function():number} rng - random numbers
- * @param {number} low - what the camera sees of a "black" square
- * @param {number} noise - sensor noise
- * @returns {Uint8ClampedArray} the frame, SIDE x SIDE
- */
-function farFrame(plan, box, t, crop, shake, rng, low, noise)
-{
-    const n = plan.total;
-    const a = plan.frame(Math.floor(t / NOISE.PHASE_MS));
-    const b = plan.frame(Math.floor((t + EXPOSURE_MS) / NOISE.PHASE_MS));
-    const g = new Uint8ClampedArray(FAR.SIDE * FAR.SIDE);
-    for (let y = 0; y < FAR.SIDE; y++)
-    {
-        for (let x = 0; x < FAR.SIDE; x++)
-        {
-            let acc = 0;
-            for (const [sx, sy] of [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]])
-            {
-                const vx = crop.x + (x + sx) * crop.s / FAR.SIDE + shake.x;
-                const vy = crop.y + (y + sy) * crop.s / FAR.SIDE + shake.y;
-                const c = Math.floor((vx - box.x) / box.s * n);
-                const r = Math.floor((vy - box.y) / box.s * n);
-                let v = 60;                                   // the dark room around the screen
-                if (r >= 0 && r < n && c >= 0 && c < n)
-                {
-                    v = ((a[r * n + c] ? low : FAR.WHITE) + (b[r * n + c] ? low : FAR.WHITE)) / 2;
-                }
-                acc += v;
-            }
-            g[y * FAR.SIDE + x] = acc / 4 + (rng() - 0.5) * noise;
-        }
-    }
-    return g;
-}
-
-/**
- * Films a far code, zooming in like the real scanner, until it is read.
+ * Films a code that is small in the camera picture, zooming in like the real scanner, until it is read.
  * @param {number} frac - the code's height as a part of the picture's height
  * @param {number} seed - which run
+ * @param {object} look - the board's colours
+ * @param {string[]} channels - the pictures the engine looks at
+ * @param {object} cam - camera settings (colourCamera)
  * @param {number} shakeStep - hand movement per frame, in camera pixels
- * @param {number} dark - the grey level of a "black" square on the screen
- * @param {number} noise - sensor noise
- * @returns {number|null} seconds until it was read, or null
+ * @returns {{time:number, channel:string}|null} when it was read and in which picture, or null
  */
-function farRun(frac, seed, shakeStep, dark, noise)
+function farRun(frac, seed, look, channels, cam, shakeStep)
 {
-    const low = FAR.BLACK + (FAR.WHITE - FAR.BLACK) * dark / 255;
     const plan = new FlickerSchedule(matrixFromText(qrcode, TEXT), seed * 131);
     const rng = seededRandom(seed);
+    const camera = colourCamera(cam, rng);
     const s = frac * FAR.H;
-    const box = { x: (FAR.W - s) / 2 + 40, y: (FAR.H - s) / 2 - 25, s: s };
-    const map = new ChangeMap(FAR.SIDE * FAR.SIDE, NOISE.FRAMES);
+    const scene = { plan: plan, look: look, box: { x: (FAR.W - s) / 2 + 40, y: (FAR.H - s) / 2 - 25, s: s } };
+    const engine = new ScanEngine(FAR.SIDE, read, channels);
     let crop = { x: (FAR.W - FAR.H) / 2, y: 0, s: FAR.H };
+    let reset = true;
     const shake = { x: 0, y: 0 };
     for (let k = 0; k < FAR_SECONDS * 30; k++)
     {
         shake.x += (rng() - 0.5) * shakeStep;
         shake.y += (rng() - 0.5) * shakeStep;
-        map.push(farFrame(plan, box, k * CAMERA_MS, crop, shake, rng, low, noise));
-        if (map.count() >= NOISE.FRAMES && k % 3 === 0)
+        const out = engine.handle({ rgba: camera.shoot(scene, k * CAMERA_MS, crop, shake, FAR.SIDE), gen: 1, reset: reset, decode: k % 3 === 0 });
+        reset = false;
+        if (out === null || !out.ready || out.box === null)
         {
-            if (decode(map.image(FAR.SIDE), FAR.SIDE) === TEXT)
+            continue;
+        }
+        if (out.text === TEXT)
+        {
+            return { time: (k + 1) / 30, channel: out.channel };
+        }
+        if (out.box.size < FAR.ZOOM_WHEN * FAR.SIDE)
+        {
+            const per = crop.s / FAR.SIDE;
+            const side = Math.max(FAR.MIN_CROP, out.box.size * FAR.FILL * per);
+            if (side <= 0.8 * crop.s)
             {
-                return (k + 1) / 30;
-            }
-            const found = map.activeBox();
-            if (found !== null && found.size < FAR.ZOOM_WHEN * FAR.SIDE)
-            {
-                const per = crop.s / FAR.SIDE;
-                const side = Math.max(FAR.MIN_CROP, found.size * FAR.FILL * per);
-                if (side <= 0.8 * crop.s)
-                {
-                    crop = { x: crop.x + found.cx * per - side / 2, y: crop.y + found.cy * per - side / 2, s: side };
-                    map.reset();
-                }
+                crop = { x: crop.x + out.box.cx * per - side / 2, y: crop.y + out.box.cy * per - side / 2, s: side };
+                reset = true;
             }
         }
     }
@@ -207,19 +150,21 @@ function farRun(frac, seed, shakeStep, dark, noise)
 }
 
 /**
- * A line of the report: how many runs were read, the median time and the slowest.
- * @param {(number|null)[]} times - seconds per run, null = not read
+ * A line of the report: how many runs were read, the median time, the slowest, and in which picture.
+ * @param {({time:number, channel:string}|null)[]} runs - per run
  * @returns {string} text
  */
-function summary(times)
+function summary(runs)
 {
-    const read = times.filter((t) => t !== null).sort((x, y) => x - y);
+    const read = runs.filter((r) => r !== null).sort((x, y) => x.time - y.time);
     if (read.length === 0)
     {
-        return '0/' + times.length;
+        return '0/' + runs.length;
     }
-    return read.length + '/' + times.length + '  median ' + read[Math.floor(read.length / 2)].toFixed(2)
-        + ' s  slowest ' + read[read.length - 1].toFixed(2) + ' s';
+    const blue = read.filter((r) => r.channel === CHANNELS.BLUE).length;
+    const where = blue === 0 ? 'brightness' : blue === read.length ? 'blue' : blue + ' in blue';
+    return read.length + '/' + runs.length + '  median ' + read[Math.floor(read.length / 2)].time.toFixed(2)
+        + ' s  slowest ' + read[read.length - 1].time.toFixed(2) + ' s  (read in ' + where + ')';
 }
 
 /**
@@ -233,30 +178,62 @@ function seeds(n, from = 1)
     return Array.from({ length: n }, (_, i) => from + i);
 }
 
-const what = process.argv[2] || 'near';
-if (what === 'near')
+/**
+ * Prints one block of the report: every colour with the scanner, and the single pictures where they tell something.
+ * @param {string} title - the case
+ * @param {function(object, string[]):string} run - runs one colour with one reader, returns its summary
+ */
+function block(title, run)
 {
-    const cases = [['a steady hand', 24, 0], ['a shaking hand', 24, 0.3], ['a shaking hand, a noisy camera (x2, a dim room)', 48, 0.3],
-        ['a shaking hand, a very noisy camera (x3)', 72, 0.3]];
-    for (const [label, noise, shake] of cases)
+    console.log(title);
+    for (const [name, look] of LOOKS)
     {
-        console.log('NEAR · ' + label + ' (read within ' + NEAR_SECONDS + ' s)');
-        for (const dark of DARKS)
+        for (const [reader, channels] of READERS)
         {
-            console.log('   white against ' + String(dark).padStart(3) + ':  ' + summary(seeds(NEAR_RUNS, shake ? 101 : 1).map((s) => nearRun(s, dark, noise, shake))));
+            // one picture alone: brightness for yellow (why blue is needed), blue for black (what blue costs it)
+            const useful = reader === 'the scanner' || (reader === 'brightness only' && look === NOISE.LOOKS.yellow)
+                || (reader === 'blue only' && look === NOISE.LOOKS.black);
+            if (useful)
+            {
+                console.log('   ' + (name + ', ' + reader).padEnd(44) + ' ' + run(look, channels));
+            }
         }
+    }
+}
+
+const what = process.argv[2] || 'near';
+if (what === 'eyes')
+{
+    // WCAG 2.3.1: a "general flash" is a change of 10% or more of the brightest white,
+    // where the darker of the two is below 0.80 (relative luminance)
+    for (const [name, look] of LOOKS)
+    {
+        const d = luminance(look.dark);
+        const l = luminance(look.light);
+        const flash = Math.abs(l - d) >= 0.1 && Math.min(l, d) < 0.8;
+        console.log(name.padEnd(28) + ' dark ' + d.toFixed(3) + '  light ' + l.toFixed(3) + '  step ' + (100 * Math.abs(l - d)).toFixed(1)
+            + '%  a flash by WCAG 2.3.1: ' + (flash ? 'yes' : 'no'));
+    }
+}
+else if (what === 'near')
+{
+    const cases = [['a steady hand', { lumaNoise: 24, chromaNoise: 12 }, 0], ['a shaking hand', { lumaNoise: 24, chromaNoise: 12 }, 0.3],
+        ['a shaking hand, a noisy camera (x2, a dim room)', { lumaNoise: 48, chromaNoise: 24 }, 0.3]];
+    for (const [label, cam, shake] of cases)
+    {
+        block('NEAR · ' + label + ' (read within ' + NEAR_SECONDS + ' s)',
+            (look, channels) => summary(seeds(NEAR_RUNS, shake ? 101 : 1).map((s) => nearRun(s, look, channels, cam, shake))));
     }
 }
 else
 {
     const frac = Number(process.argv[3] || 0.15);
-    const cases = [['a normal hand', 16, 1.2], ['a strongly shaking hand (8 px)', 16, 8], ['a normal hand, a noisy camera (x2, a dim room)', 32, 1.2]];
-    for (const [label, noise, shake] of cases)
+    const cases = [['a lit room', { lumaNoise: 16, chromaNoise: 8 }],
+        ['a dark room: the phone over-exposes the screen x4', { lumaNoise: 16, chromaNoise: 8, overExpose: 4 }],
+        ['a dark room, over-exposed x4, a noisy camera (x2)', { lumaNoise: 32, chromaNoise: 16, overExpose: 4 }]];
+    for (const [label, cam] of cases)
     {
-        console.log('FAR · the code is ' + Math.round(frac * 100) + '% of the picture · ' + label + ' (read within ' + FAR_SECONDS + ' s)');
-        for (const dark of DARKS)
-        {
-            console.log('   white against ' + String(dark).padStart(3) + ':  ' + summary(seeds(FAR_RUNS).map((s) => farRun(frac, s, shake, dark, noise))));
-        }
+        block('FAR · the code is ' + Math.round(frac * 100) + '% of the picture · ' + label + ' (read within ' + FAR_SECONDS + ' s)',
+            (look, channels) => summary(seeds(FAR_RUNS).map((s) => farRun(frac, s, look, channels, cam, 1.2))));
     }
 }

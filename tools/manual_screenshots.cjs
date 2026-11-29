@@ -343,6 +343,13 @@ async function main()
     await L.waitForTimeout(400);
     await shot(L, '05-code-on-board');
     await L.click('#qr-wrap');
+    // the gentle switch: the same code in yellow and white (decision 51)
+    await L.check('#qr-gentle');
+    await L.click('#fullscreen');
+    await L.waitForTimeout(400);
+    await shot(L, '05b-gentle-yellow');
+    await L.click('#qr-wrap');
+    await L.uncheck('#qr-gentle');
 
     // a phone that scans: the camera is a picture of a board with a code that is not valid,
     // so the picture shows the scanner at work and nothing is registered by it
