@@ -407,7 +407,11 @@ const STRINGS = {
         photoLegend: 'ריבוע ירוק: סטודנט סימן את עצמו. צהוב: עוד לא סומן. לחיצה על ריבוע מראה מי סימן אותו; אחרי הגדלה (+) מופיעים השמות.',
         qrExit: 'לחיצה בכל מקום מחזירה את הדף',
         qrGentle: 'הבהוב עדין (נעים יותר לעיניים)',
-        qrGentleHint: 'הקוד מהבהב עכשיו בלבן ואפור במקום לבן ושחור. מהשורות האחרונות או בחדר חשוך קשה יותר לקרוא אותו: אם טלפונים מתקשים, מבטלים את הסימון.'
+        qrGentleHint: 'הקוד מהבהב עכשיו בלבן ואפור במקום לבן ושחור. מהשורות האחרונות או בחדר חשוך קשה יותר לקרוא אותו: אם טלפונים מתקשים, מבטלים את הסימון.',
+        demoClassOff: 'הדגמה: הסרת הסטודנטים לדוגמה',
+        demoClassCleared: 'הדגמה: {n} הסטודנטים לדוגמה הוסרו מהשיעור.',
+        demoAgain: 'התחלת ההדגמה מחדש',
+        demoAgainAsk: 'למחוק את כל מה שההדגמה שמרה בדפדפן הזה (שיעורים, נוכחות, מטלות) ולהתחיל מחדש?'
     },
     en: {
         appName: 'SmartClass',
@@ -810,7 +814,11 @@ const STRINGS = {
         photoLegend: 'A green box: a student marked himself. Yellow: not marked yet. A click on a box shows who marked it; after zooming in (+) the names appear.',
         qrExit: 'Click anywhere to bring the page back',
         qrGentle: 'Gentle flicker (easier on the eyes)',
-        qrGentleHint: 'The code now flickers in white and grey instead of white and black. From the last rows or in a dark room it is harder to read: if phones struggle, clear this box.'
+        qrGentleHint: 'The code now flickers in white and grey instead of white and black. From the last rows or in a dark room it is harder to read: if phones struggle, clear this box.',
+        demoClassOff: 'Demo: remove the sample students',
+        demoClassCleared: 'Demo: the {n} sample students were removed from the lesson.',
+        demoAgain: 'Start the demo over',
+        demoAgainAsk: 'Delete everything the demo saved in this browser (lessons, attendance, assignments) and start over?'
     }
 };
 

@@ -585,6 +585,40 @@ async function main()
     await asStudent.waitForTimeout(500);
     check('a student who comes back before marking himself gets the photo at once', await asStudent.isVisible('#face-step'));
     await asStudent.close();
+    // The controls are on the spot (found on a real phone, 29 Nov): on a phone-size screen the
+    // "remove" button of a row was pushed out of the screen, and the demo had no way back.
+    await L.evaluate(() =>
+    {
+        const x = document.querySelector('#quiz-stage:not([hidden]) .qz-close');
+        if (x)
+        {
+            x.click();
+        }
+    });
+    await L.setViewportSize({ width: 360, height: 760 });
+    await L.waitForTimeout(300);
+    const place = await L.evaluate(() =>
+    {
+        const button = document.querySelector('#attendance-list tr button');
+        button.scrollIntoView({ block: 'center' });
+        const r = button.getBoundingClientRect();
+        return { left: r.left, right: r.right, screen: innerWidth };
+    });
+    check('on a phone-size screen the "remove" button of a row is inside the screen', place.left >= 0 && place.right <= place.screen);
+    await L.setViewportSize({ width: 1280, height: 900 });
+    await L.evaluate(() => window.scrollTo(0, 0));
+    await L.click('#demo-class');                     // now it says "remove the sample students"
+    await L.waitForFunction(() => document.querySelectorAll('#attendance-list tr').length === 1);
+    check('one press takes the sample students out of the lesson; the person who signed in stays',
+        (await L.textContent('#n-present')).startsWith('1/') && (await L.textContent('#attendance-list')).includes(await L.evaluate((e) =>
+        {
+            const r = JSON.parse(localStorage.getItem('smartclass-demo-v1')).roster[e];
+            return r.first;
+        }, emails[3])));
+    await L.click('#demo-again');                     // "start the demo over" is on every page (the question is accepted)
+    await L.waitForSelector('#demo-student option', { state: 'attached' });
+    const kept = await L.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('smartclass-demo-v1')).sessions).length);
+    check('"start the demo over" on the lecturer\'s page empties the demo and opens the sign-in page', kept === 0);
 
     scene = 'all pages';
     check('no page raised an error', errors.length === 0);

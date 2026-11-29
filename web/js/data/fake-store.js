@@ -471,6 +471,45 @@ export class FakeStore
     }
 
     /**
+     * Demo only: takes the sample students out of a lesson, with their marks in the class
+     * photo, so one person can try something else in the same lesson. A person who signed
+     * in (in another window) stays registered.
+     * @param {string} sid - the lesson
+     * @returns {Promise<number>} how many were removed
+     */
+    async demoClassClear(sid)
+    {
+        this.latest();
+        const sub = this.state.sub[sid];
+        if (!sub)
+        {
+            return 0;
+        }
+        let removed = 0;
+        for (const [email, a] of Object.entries(sub.attendance))
+        {
+            if (a.sample !== true)
+            {
+                continue;
+            }
+            for (const [id, claim] of Object.entries(sub.claims || {}))
+            {
+                if (claim.uid === a.uid)
+                {
+                    delete sub.claims[id];
+                }
+            }
+            delete sub.attendance[email];
+            removed++;
+        }
+        if (removed > 0)
+        {
+            this.commit();
+        }
+        return removed;
+    }
+
+    /**
      * Demo only: the sample students answer the open question, a few at a time, so the
      * bars on the board grow as in a real lesson. Some of them do not answer.
      * @param {string} sid - the lesson
@@ -635,7 +674,7 @@ export class FakeStore
         return this.watch(() =>
         {
             const all = Object.values((this.state.sub[sid] && this.state.sub[sid].requests) || {});
-            return this.user && this.user.role === 'lecturer' ? all : all.filter((r) => r.email === this.user.email);
+            return this.user && this.user.role === 'lecturer' ? all : all.filter((r) => this.user && r.email === this.user.email);
         }, cb);
     }
 
@@ -904,7 +943,7 @@ export class FakeStore
         {
             const q = this.state.sub[sid] && this.state.sub[sid].quizzes && this.state.sub[sid].quizzes[qid];
             const all = Object.values((q && q.answers) || {});
-            return this.user.role === 'lecturer' ? all : all.filter((a) => a.uid === this.user.uid);
+            return this.user && this.user.role === 'lecturer' ? all : all.filter((a) => this.user && a.uid === this.user.uid);
         }, cb);
     }
 
@@ -930,7 +969,7 @@ export class FakeStore
      */
     watchTranscript(sid, cb)
     {
-        return this.watch(() => Object.values(this.state.sub[sid].transcript).sort(byIndex), cb);
+        return this.watch(() => Object.values((this.state.sub[sid] && this.state.sub[sid].transcript) || {}).sort(byIndex), cb);
     }
 
     /**
@@ -1262,7 +1301,7 @@ export class FakeStore
      */
     visibleSubmissions(aid)
     {
-        const all = Object.values(this.state.assignments[aid].submissions);
+        const all = Object.values((this.state.assignments[aid] || {}).submissions || {});
         if (this.user && this.user.role === 'lecturer')
         {
             return all;

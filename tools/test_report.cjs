@@ -4,7 +4,7 @@
 // The lecturer's request (lectures of 28 Oct and 4 Nov 2026): "every commit runs the tests,
 // measures the run time and prints a very short report; keep the old reports and compare".
 //
-//   npm run report               logic + local server + the two browser suites   (about 2 minutes)
+//   npm run report               logic + local server + the four browser suites  (about 3 minutes)
 //   npm run report -- --quick    logic + local server only                         (about 30 seconds)
 //   npm run report -- --all      everything, and the planted bugs                  (about 5 minutes)
 //   npm run report -- --ci       prints the report only (GitHub runs this on every push)
@@ -121,6 +121,18 @@ const SUITES = [
         missing: !hasPlaywright() ? NEED_PW : (PY === null ? NEED_PY : null),
         cmd: process.execPath, args: ['web/test/browser/two-devices.cjs'], cwd: ROOT,
         total: (o) => numberOf(o, /^# two-device checks (\d+)/m), pass: (o) => numberOf(o, /^# two-device checks \d+ · pass (\d+)/m),
+        failed: (o) => namesOf(o, /^\s*FAILED: (.+)$/gm)
+    },
+    {
+        key: 'reach', name: 'Phone screen', when: 'full', missing: hasPlaywright() ? null : NEED_PW,
+        cmd: process.execPath, args: ['web/test/browser/reach.cjs'], cwd: ROOT,
+        total: (o) => numberOf(o, /^# reach checks (\d+)/m), pass: (o) => numberOf(o, /^# reach checks \d+ · pass (\d+)/m),
+        failed: (o) => namesOf(o, /^\s*FAILED: (.+)$/gm)
+    },
+    {
+        key: 'update', name: 'Update', when: 'full', missing: hasPlaywright() ? null : NEED_PW,
+        cmd: process.execPath, args: ['web/test/browser/update.cjs'], cwd: ROOT,
+        total: (o) => numberOf(o, /^# update checks (\d+)/m), pass: (o) => numberOf(o, /^# update checks \d+ · pass (\d+)/m),
         failed: (o) => namesOf(o, /^\s*FAILED: (.+)$/gm)
     },
     {

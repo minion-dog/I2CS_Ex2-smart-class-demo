@@ -27,14 +27,16 @@ The design stands on a few promises. Each has tests that fail if the promise bre
 | **Camera simulation** | Inside the logic tests: the code is "filmed" by a simulated phone at 30 pictures a second, with sensor noise, a shaking hand and a small far code. Attacks: one photo, joined photos (3 to 90), a burst of 3, a frozen picture. The gentle colours (white against grey) are filmed and attacked too. | `npm test` | 13 of the 96 |
 | **Rules** | The local server's rules, one action at a time: who may do what, and what each user is sent. The same checks as `firestore.rules`. | `python -m unittest server/test_server.py` | 22 tests, about 1 s |
 | **Automatic class** | 40 automatic students over real HTTP, all at once: sign in, register, mark themselves in the photo, comment, vote. Checks that everything is right and how long it took. | part of the rules tests (TC-SRV-23) | 240 requests in about 0.5 s |
-| **Automatic lesson in a browser** | A lecturer and students in a real browser go through whole lessons on the real pages: attendance, the big code, adding by hand, photo, challenge, end of lesson, the appeal week, sheet and Excel, a second lesson on the same day (with the gentle flicker), comment, poll, recorded lesson, homework, a lesson left open, the demo alone. The phone's camera is replaced by a moving picture of the board. | `npm run test:browser` (needs Playwright once) | 61 checks, about 1 minute |
+| **Automatic lesson in a browser** | A lecturer and students in a real browser go through whole lessons on the real pages: attendance, the big code, adding by hand, photo, challenge, end of lesson, the appeal week, sheet and Excel, a second lesson on the same day (with the gentle flicker), comment, poll, recorded lesson, homework, a lesson left open, the demo alone. The phone's camera is replaced by a moving picture of the board. | `npm run test:browser` (needs Playwright once) | 64 checks, about 1 minute |
 | **Two devices** | The lecturer's PC and two phones are separate browsers that share only the network, with the real local server over HTTPS: one day with two lessons. | `npm run test:devices` | 18 checks, about 25 s |
+| **Phone screen** | On screens 360 and 390 px wide, through the sign-in page, the lecturer's lesson with a full class, the photo, a question, every tab, and the student's pages: every control that is shown is whole on the screen with no sideways scroll, a tap in its middle reaches it, and a button is at least 30 px high. | `npm run test:reach` | 29 checks, about 1 minute |
+| **Update** | One browser profile uses version A of the site; the server (https, "keep 10 minutes", like GitHub) switches to version B; the visitor refreshes. Three visitors: no service worker, yesterday's, today's. The page must work again by itself. | `npm run test:update` | 4 checks, about 20 s |
 | **Planted bugs** | Eleven bugs are planted one at a time in a copy of the project; a test must catch each. | `python tools/planted_bugs.py` | 11 of 11 caught |
 | **Real phones** | The lecturer's computer and board, several phones, front and back rows. | By hand, checklist in section 6 | |
 | **Real AI** | The real service with our private key, through our own pages. | By hand | |
 
 **One command runs them all: `npm run report`** ([tools/test_report.cjs](../tools/test_report.cjs)).
-It runs the suites one after another, measures the time of each, names the tests that failed
+It runs the suites one after another (logic, server, browser lessons, two devices, phone screen, update), measures the time of each, names the tests that failed
 (so the place of a bug is known), counts the warnings that the tools printed, and adds one row to
 [the test reports](test-reports/README.md). The old rows are kept, and the report says what changed
 against the run before: more or fewer checks, a suite that started to fail, a suite that got slower.
@@ -89,6 +91,8 @@ phone films is the one the PC really published to the server.
 | Making the manual's pictures, 29 Nov | "Big code for the projector" was 210 px wide, since the new design. | Fixed; the browser lesson measures the code. |
 | Looking at the page after a reload, 29 Nov | In demo mode a page that was opened again in the middle of a lesson showed an empty list (lecturer) or drew nothing until the next change (student). The demo store had caught the page's error and only wrote a warning, so no test saw it. | The pages start to watch the data last, when all of the page exists; the store now reports such an error; the browser lesson reloads both pages in the middle of a lesson. |
 | The same look, 29 Nov | A question that had ended covered the whole phone for up to three hours, with only "✕" to leave. | The thank-you screen closes by itself after 8 seconds and is not shown to a student who comes later; the button says "Close". |
+| **The live site, two minutes after we published, 29 Nov** | **No button worked** on the lecturer's page: start, end, the timer, save. GitHub lets a browser keep each file for 10 minutes; a browser that held files of the old version mixed them with the new ones, and the page's script stopped. All our tests start with a clean browser, so none saw it. | The service worker asks the server about every file on every load; a new version takes over at once; a page that started mixed loads itself again once (decision 37). A new suite, `npm run test:update`, plays exactly this: one browser, version A, then version B. It fails when any of the three parts is taken out. |
+| The same morning, on a phone | The "remove" button of a row in the attendance list was pushed out of a phone's screen. The demo had no way back: 43 sample students could only be removed one by one, and "reset" was on the sign-in page only. | On a narrow screen the hour gives its place to the button, long status words break into two lines, and the "remove" column stays at the screen's edge. In the demo one button takes the sample students out, and "start the demo over" is on every page. A new suite, `npm run test:reach`, checks on two phone widths that every shown control is whole on the screen and can be tapped. Its first run found the same button pushed out again after the class photo was saved, when the status words get longer. |
 
 ## 5. Planted bugs
 
@@ -135,10 +139,12 @@ What the tests of the main classes show:
 |---|---|
 | Logic and camera simulation (`npm test`) | 96 of 96 |
 | Rules and the automatic class (`unittest`) | 22 of 22 |
-| Automatic lesson in a browser | 61 of 61 checks |
+| Automatic lesson in a browser | 64 of 64 checks |
+| Every control can be reached on a phone-size screen | 29 of 29 checks |
+| Update of the site in a browser that holds the old version | 4 of 4 checks |
 | One day on two devices with the real local server | 18 of 18 checks |
 | Planted bugs | 11 of 11 caught |
-| Hebrew and English texts | the same 435 keys in both |
+| Hebrew and English texts | the same 439 keys in both |
 
 Measured:
 

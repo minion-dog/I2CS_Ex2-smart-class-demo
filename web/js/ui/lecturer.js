@@ -601,6 +601,7 @@ function drawAttendanceRows()
     const students = roster.filter((r) => !r.staff).length;
     $('n-present').textContent = registered(attendanceNow) + (students > 0 ? '/' + students : '');
     $('n-manual').textContent = counts.manual;
+    $('demo-class').textContent = t(attendanceNow.some((r) => r.sample === true) ? 'demoClassOff' : 'demoClass');
     drawManual();
 }
 
@@ -690,6 +691,13 @@ $('demo-class').onclick = async () =>
 {
     if (current === null)
     {
+        return;
+    }
+    // the button says what it will do: with sample students in the lesson it takes them out
+    if (attendanceNow.some((r) => r.sample === true))
+    {
+        const out = await store.demoClassClear(current.id);
+        toast(t('demoClassCleared').replace('{n}', out));
         return;
     }
     const n = await store.demoClass(current.id, true);

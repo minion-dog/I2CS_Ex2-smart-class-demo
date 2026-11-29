@@ -127,7 +127,8 @@ a summary and report of the recorded lesson, and a homework check before submitt
 | G-5 | serve a class of **40 students** who act in the same seconds. | C | TC-SRV-23 (40 students, 240 requests, under 1 second) |
 | G-6 | cost nothing: only free plans. | C | [tools report](01_TOOLS_REPORT.md) |
 | G-7 | give every screen one clear next step, with words on every button; ask before an action that cannot be taken back (ending a lesson, removing a registration, deleting the photo). | I | browser; the pictures of the [manual](MANUAL_HE.md) |
-| G-8 | let one person try the whole system alone (demo mode): a sample class that registers, a sample class photo, sample answers to a question, and a practice lesson for a student. Demo data never leaves the browser. | N | browser (the demo alone) |
+| G-8 | let one person try the whole system alone (demo mode): a sample class that registers, a sample class photo, sample answers to a question, and a practice lesson for a student. The sample students leave a lesson in one press, and "start the demo over" is on every page. Demo data never leaves the browser. | N | browser (the demo alone) |
+| G-9 | after an update of the site, give a browser that holds files of the old version one version only: a page that started mixed loads itself again, at most once, with no action from the user. | C | update suite |
 
 ## 4. What is stored
 
