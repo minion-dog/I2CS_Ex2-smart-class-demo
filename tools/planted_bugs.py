@@ -56,9 +56,11 @@ BUGS = [
     ("a student who must scan lands on his course page", "web/js/core/course.js",
      "return lessonOpen && (step === 'scan' || step === 'mark') ? 'lesson' : 'course';", "return 'course';", "js"),
     ("the scanner looks at brightness only (the yellow code is not read)", "web/js/core/scan-engine.js",
-     "constructor(side, read, channels = [CHANNELS.LUMA, CHANNELS.BLUE])", "constructor(side, read, channels = [CHANNELS.LUMA])", "js"),
+     "constructor(side, read, channels = [CHANNELS.LUMA, CHANNELS.BLUE, CHANNELS.BLUE_INVERTED])", "constructor(side, read, channels = [CHANNELS.LUMA])", "js"),
     ("the scanner never leaves its first picture (an edge in brightness holds it)", "web/js/core/scan-engine.js",
      "if (this.misses >= CHANNELS.SWITCH_AFTER && found.length > 1)", "if (false)", "js"),
+    ("the scanner never sees blue (the blue code is not read)", "web/js/core/scan-engine.js",
+     "else if (rgba[i + 2] - luma >= CHANNELS.COLOUR_GAP)", "else if (false)", "js"),
 ]
 
 

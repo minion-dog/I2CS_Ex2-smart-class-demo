@@ -221,7 +221,7 @@ classDiagram
 
 - **Lecturer side:** `FlickerSchedule` decides the colour of every square in every moment (30 a second). A dark square of the code keeps its colour for 8 moments; a light square changes every moment. Every single picture is random dots, and every average is grey.
 - **Student side:** `ChangeMap` measures how much each point changes over about 25 pictures. Points that change a lot are light squares; the map of changes is the code. A photo has no change, so it has no map.
-- `ScanEngine` runs on a second thread, so the camera picture on the phone does not freeze.
+- `ScanEngine` runs on a second thread, so the camera picture on the phone does not freeze. It keeps a change map of the brightness, and, once the camera sees strong yellow or strong blue, a small one of the blue colour (yellow is dark there) or of the blue turned around (blue is dark there); it reads the code from the strongest (decisions 51 to 53).
 
 ## 4. The logic modules
 
@@ -230,7 +230,7 @@ Plain functions, no screen and no network. Each is tested with no browser.
 | Module | Main functions | Tests |
 |---|---|---|
 | `core/noisyqr.js` | `FlickerSchedule`, `ChangeMap`, `matrixFromText` | TC-QR-1 … 11 |
-| `core/scan-engine.js` | `ScanEngine` | TC-QR-12 |
+| `core/scan-engine.js` | `ScanEngine` | TC-QR-12 … 16 |
 | `core/payload.js` | `encodePayload`, `decodePayload`, `isCurrentCode` | TC-PL-1 … 4 |
 | `core/guide.js` | `boxOnScreen`, `hintFor`, `smooth` | TC-GD-1 … 3 |
 | `core/faces.js` | `mergeBoxes`, `hitTest`, `nextStep`, `photoStats`, `compareWithScans`, `keptCount`, `keepPhotoUntil`, `photosToForget`, `markedInPhoto` | TC-FACE-1 … 13 |

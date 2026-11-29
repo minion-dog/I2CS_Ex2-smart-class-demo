@@ -1,7 +1,7 @@
 // Tests for the "QR you can't photograph" v2 (core/noisyqr.js): the flicker code.
 // A simulated hand-held 30 fps camera films the screen (exposure blends phases,
-// sensor noise, hand shake). TC-QR-1..15; TC-QR-13 to 15 film the yellow code with a
-// camera that sees colour (color-camera.js). Run: npm test
+// sensor noise, hand shake). TC-QR-1..16; TC-QR-13 to 15 film the yellow code, TC-QR-16 the
+// blue one, with a camera that sees colour (color-camera.js). Run: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -677,4 +677,56 @@ test('TC-QR-15: a room that flickers in brightness does not hold the scanner, an
     const runs = tried.join('').match(/L+|B+/g);
     assert.ok(runs.length >= 3, 'the pictures alternate: ' + tried.join(''));
     assert.ok(runs.slice(0, -1).every((r) => r.length === CHANNELS.SWITCH_AFTER), 'every ' + CHANNELS.SWITCH_AFTER + ' failures: ' + tried.join(''));
+});
+
+test('TC-QR-16: the blue code (the gentle switch) is read in the blue picture turned around, near and from the back; a photo of it shows nothing in any colour; it is no flash; brightness alone cannot read it', () =>
+{
+    // decision 53: blue squares on a softer blue (Maor's pick; blue read "the other way around"
+    // was a friend's idea)
+    const blue = NOISE.LOOKS.blue;
+    let near = 0;
+    for (let seed = 1; seed <= 3; seed++)
+    {
+        for (const shake of [0, 0.3])
+        {
+            const { frames, side } = filmColour(seed + (shake ? 100 : 0), THREE_SECONDS, shake, blue);
+            const r = engineReads(frames, side);
+            near += r.text === TEXT && r.channel === CHANNELS.BLUE_INVERTED ? 1 : 0;
+        }
+    }
+    assert.ok(near >= 5, 'near, within 3 s, in the blue picture turned around: ' + near + '/6');
+    // further back: the code is a quarter of a 720p picture (at 15% a 720p phone needs the zoom;
+    // 1080p, which the scanner asks for, reads it there: 08_TESTING_STRATEGY.md)
+    for (const seed of [1, 2])
+    {
+        const r = farColour(0.25, seed, blue, { lumaNoise: 16, chromaNoise: 8 });
+        assert.equal(r.text, TEXT, 'further back, seed ' + seed);
+        assert.equal(r.channel, CHANNELS.BLUE_INVERTED);
+    }
+    // brightness alone cannot read it: the two blues are equally bright
+    for (const seed of [4, 5])
+    {
+        const f = filmColour(seed, THREE_SECONDS, 0, blue);
+        assert.equal(engineReads(f.frames, f.side, [CHANNELS.LUMA]).text, null, 'brightness only, seed ' + seed);
+    }
+    // the photo attacks of TC-QR-2 and TC-QR-3, in red, green, blue and brightness
+    for (let seed = 1; seed <= 3; seed++)
+    {
+        const one = filmColour(seed, 1, 0, blue);
+        for (let c = 0; c < 4; c++)
+        {
+            assert.equal(attackerReads(colourPlane(one.frames[0], c), one.side), false, 'one photo, seed ' + seed + ', colour ' + c);
+        }
+    }
+    for (const k of [3, 10, 30])
+    {
+        const many = filmColour(k * 13 + 1, k, 0, blue);
+        for (let c = 0; c < 4; c++)
+        {
+            const merged = mergedPhoto(many.frames.map((f) => colourPlane(f, c)));
+            assert.equal(attackerReads(merged, many.side), false, k + ' joined photos, colour ' + c);
+        }
+    }
+    // not a flash by WCAG 2.3.1: the two blues are equally bright (and both dark)
+    assert.ok(Math.abs(luminance(blue.light) - luminance(blue.dark)) < 0.1, 'blue: no flash');
 });

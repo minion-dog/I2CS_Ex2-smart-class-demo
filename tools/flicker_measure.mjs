@@ -13,18 +13,24 @@
 // in". Beige squares, his first idea for a softer colour, have blue in them, so a phone that
 // over-exposes the screen loses them, as it lost the grey.
 //
+// Then a friend's idea: blue squares, read by the scanner "the other way around" (decision 53).
+// Blue keeps the screen dark. Of the blue pairs Maor chose blue on a softer blue by eye (G).
+//
 // This script films each colour with the colour camera of web/test/color-camera.js
 // (light adds up, the phone may over-expose a bright screen, colour at half the
 // resolution, noise) and reads it with the real scan engine (core/scan-engine.js), which
-// looks at brightness and at blue and chooses. For each colour it prints how many runs were
-// read, how long it took, and in which picture.
+// looks at brightness, at blue (yellow is dark there) and at blue turned around (blue is dark
+// there) and chooses. For each colour it prints how many runs were read, how long it took, and
+// in which picture (l brightness, b blue, i blue turned around).
 //
 //   node tools/flicker_measure.mjs near          the code fills the picture     (about 3 minutes)
 //   node tools/flicker_measure.mjs far 0.15      the code is 15% of the picture (about 10 minutes)
-//   node tools/flicker_measure.mjs pairs         the five pairs Maor compared   (about 10 minutes)
+//   node tools/flicker_measure.mjs pairs         the pairs Maor compared        (about 15 minutes)
+//   node tools/flicker_measure.mjs pairs D G     only these pairs
 //   node tools/flicker_measure.mjs eyes          how bright each colour is (the WCAG flash test)
+//   add --1080 for a 1080p camera from the back (the scanner asks phones for 1080p; default 720p)
 //
-// The results of 29 Nov 2026 are in docs/08_TESTING_STRATEGY.md; decisions 36 and 51 follow from them.
+// The results of 29 Nov 2026 are in docs/08_TESTING_STRATEGY.md; decisions 36, 51, 52 and 53 follow from them.
 
 import { createRequire } from 'node:module';
 import { matrixFromText, FlickerSchedule, seededRandom, NOISE } from '../web/js/core/noisyqr.js';
@@ -41,21 +47,26 @@ const LOOKS = [
     ['black', NOISE.LOOKS.black],
     ['grey 128 (the first switch)', { dark: [128, 128, 128], light: [255, 255, 255] }],
     ['yellow on white (the second)', YELLOW_ON_WHITE],
-    ['yellow on pale yellow (the switch)', NOISE.LOOKS.yellow]
+    ['yellow on pale yellow (the yellow switch)', NOISE.LOOKS.yellow],
+    ['blue on soft blue (the switch)', NOISE.LOOKS.blue]
 ];
 // the five pairs of the "Flicker Colour Picker" page
 const PAIRS = [
     ['A black on white', NOISE.LOOKS.black],
     ['B yellow on white', YELLOW_ON_WHITE],
     ['C yellow on cream', { dark: [255, 255, 0], light: [255, 248, 200] }],
-    ['D yellow on pale yellow (chosen)', NOISE.LOOKS.yellow],
-    ['E beige squares on white', { dark: [232, 214, 170], light: [255, 255, 255] }]
+    ['D yellow on pale yellow (chosen first)', NOISE.LOOKS.yellow],
+    ['E beige squares on white', { dark: [232, 214, 170], light: [255, 255, 255] }],
+    ['F blue on dark grey', { dark: [0, 0, 255], light: [76, 76, 76] }],
+    ['G blue on soft blue (chosen)', NOISE.LOOKS.blue],
+    ['H blue on black', { dark: [0, 0, 255], light: [0, 0, 0] }]
 ];
 // the real scanner looks at both pictures; one picture alone shows what each one can do
 const READERS = [
-    ['the scanner', [CHANNELS.LUMA, CHANNELS.BLUE]],
+    ['the scanner', [CHANNELS.LUMA, CHANNELS.BLUE, CHANNELS.BLUE_INVERTED]],
     ['brightness only', [CHANNELS.LUMA]],
-    ['blue only', [CHANNELS.BLUE]]
+    ['blue only', [CHANNELS.BLUE]],
+    ['blue turned around only', [CHANNELS.BLUE_INVERTED]]
 ];
 const SCALE = 8;                                   // camera pixels per square, near
 const ROOM = 40;                                   // room around the screen, in pixels
@@ -64,8 +75,10 @@ const NEAR_SECONDS = 3;
 const FAR_SECONDS = 4;
 const NEAR_RUNS = 12;
 const FAR_RUNS = 6;
-// Far: a 720p camera; the scanner analyses a square of the picture and zooms in on what changes.
-const FAR = { W: 1280, H: 720, SIDE: 400, MIN_CROP: 200, FILL: 1.35, ZOOM_WHEN: 0.6 };
+// Far: a 720p camera (--1080: 1080p); the scanner analyses a square of the picture and zooms in on what changes.
+const FAR = process.argv.includes('--1080')
+    ? { W: 1920, H: 1080, SIDE: 400, MIN_CROP: 200, FILL: 1.35, ZOOM_WHEN: 0.6 }
+    : { W: 1280, H: 720, SIDE: 400, MIN_CROP: 200, FILL: 1.35, ZOOM_WHEN: 0.6 };
 
 /**
  * Reads an RGBA picture like the real scanner (jsQR, no inverted try).
@@ -177,8 +190,13 @@ function summary(runs)
     {
         return '0/' + runs.length;
     }
-    const blue = read.filter((r) => r.channel === CHANNELS.BLUE).length;
-    const where = blue === 0 ? 'brightness' : blue === read.length ? 'blue' : blue + ' in blue';
+    const names = { [CHANNELS.LUMA]: 'brightness', [CHANNELS.BLUE]: 'blue', [CHANNELS.BLUE_INVERTED]: 'blue turned around' };
+    const counts = {};
+    for (const r of read)
+    {
+        counts[r.channel] = (counts[r.channel] || 0) + 1;
+    }
+    const where = Object.entries(counts).map(([c, n]) => (n === read.length ? '' : n + ' in ') + names[c]).join(', ');
     return read.length + '/' + runs.length + '  median ' + read[Math.floor(read.length / 2)].time.toFixed(2)
         + ' s  slowest ' + read[read.length - 1].time.toFixed(2) + ' s  (read in ' + where + ')';
 }
@@ -227,14 +245,16 @@ if (what === 'pairs')
     const LIT = { lumaNoise: 16, chromaNoise: 8 };
     const DARK = { lumaNoise: 16, chromaNoise: 8, overExpose: 4 };
     const DARK_NOISY = { lumaNoise: 32, chromaNoise: 16, overExpose: 4 };
-    const scanner = [CHANNELS.LUMA, CHANNELS.BLUE];
-    for (const [name, look] of PAIRS)
+    const scanner = [CHANNELS.LUMA, CHANNELS.BLUE, CHANNELS.BLUE_INVERTED];
+    const only = process.argv.slice(3).filter((a) => /^[A-Z]$/.test(a));
+    console.log('the back of the room: a ' + (FAR.H === 1080 ? '1080p' : '720p') + ' camera');
+    for (const [name, look] of PAIRS.filter(([n]) => only.length === 0 || only.includes(n[0])))
     {
         const d = luminance(look.dark);
         const l = luminance(look.light);
         const blue = Math.abs(toLight(look.light[2]) - toLight(look.dark[2]));
         console.log(name + ' · brightness step ' + (100 * Math.abs(l - d)).toFixed(1) + '% · colour (blue) jump '
-            + (100 * blue).toFixed(0) + '% of yellow on white');
+            + (100 * blue).toFixed(0) + '% of yellow on white · the screen sends ' + (50 * (d + l)).toFixed(0) + '% of white\'s light');
         console.log('   near                          ' + summary(seeds(6).map((s) => nearRun(s, look, scanner, NEAR, 0))));
         console.log('   near, dim room, shaking hand  ' + summary(seeds(6, 101).map((s) => nearRun(s, look, scanner, DIM, 0.3))));
         console.log('   back of the room (15%)        ' + summary(seeds(6).map((s) => farRun(0.15, s, look, scanner, LIT, 1.2))));
