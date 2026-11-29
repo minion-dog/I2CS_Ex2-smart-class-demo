@@ -207,7 +207,7 @@ async function closePhoto(page)
  * @param {object} page - a student's page
  * @param {boolean} live - true = the code flickers and changes as on the board;
  *        false = one frozen frame of it (a photo of the board held to the camera)
- * @param {boolean} [gentle] - true = the board shows the gentle flicker (yellow against white)
+ * @param {boolean} [gentle] - true = the board shows the gentle flicker (yellow on pale yellow)
  * @returns {Promise<void>}
  */
 async function pointCameraAtBoard(page, live, gentle = false)
@@ -505,7 +505,7 @@ async function main()
     // a second lesson on the same day: a student of the first lesson registers again
     await S.waitForSelector('#scan-start:not([hidden])');
     check('a second lesson on the same day: the student is offered to register again', await S.isHidden('#me-state'));
-    // in this lesson the lecturer chose the gentle flicker: the code is yellow and white, not black and white
+    // in this lesson the lecturer chose the gentle flicker: the code is yellow on pale yellow, not black and white
     await L.check('#qr-gentle');
     await L.waitForTimeout(200);
     const colours = await L.evaluate(() =>
@@ -526,7 +526,7 @@ async function main()
     await registered(S, 25000);
     await L.waitForFunction(() => document.querySelector('#n-present').textContent.startsWith('1/'));
     check('the same student is registered in the second lesson too', (await S.textContent('#me-state-sub')).includes('Lesson 2'));
-    check('the gentle flicker: the code is yellow and white (no black, no grey: red never below 246, blue down to 0), the hint is shown, and a student who films it is registered',
+    check('the gentle flicker: the code is yellow on pale yellow (no black, no grey: red never below 246, blue down to 0), the hint is shown, and a student who films it is registered',
         colours.red >= 246 && colours.blue === 0 && await L.isVisible('#qr-gentle-hint') && await S.evaluate(() => !document.querySelector('#me-state').hidden));
     await L.uncheck('#qr-gentle');
     await S.reload();                                 // he leaves the site and comes back

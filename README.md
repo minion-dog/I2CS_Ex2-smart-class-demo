@@ -137,7 +137,7 @@ More: [components](docs/05_COMPONENTS.md), [decisions](docs/11_DECISIONS.md).
 
 | Suite | Command | Result (29 Nov 2026) |
 |---|---|---|
-| Logic, with a simulated phone camera and photo attacks | `npm test` | 123 of 123 |
+| Logic, with a simulated phone camera and photo attacks | `npm test` | 124 of 124 |
 | Rules of the local server, with 40 automatic students at once | `cd server && python -m unittest` | 23 of 23 |
 | **The real store and Firebase's rules:** a whole lesson with eight Google accounts, and every cheat straight against the database, on Google's own Firestore emulator (GitHub runs it on every push) | `npm run test:rules` (here without the emulator: `npm run test:real`, 128 checks) | 236 checks on GitHub |
 | Automatic lessons in a real browser (a lecturer and students; the camera is a moving picture of the board; the real sign-in page) | `npm run test:browser` | 76 of 76 checks |
@@ -146,7 +146,7 @@ More: [components](docs/05_COMPONENTS.md), [decisions](docs/11_DECISIONS.md).
 | **The class photo pop-up, the student's course page, the AI's review** (no ID, e-mail or phone reaches the AI) | `npm run test:course` | 31 of 31 checks |
 | Phone-size screens: every control that is shown can be reached | `npm run test:reach` | 33 of 33 checks |
 | An update: a browser that holds the old version gets the new one | `npm run test:update` | 4 of 4 checks |
-| Planted bugs: a test must catch each | `python tools/planted_bugs.py` | 17 of 17 caught |
+| Planted bugs: a test must catch each | `python tools/planted_bugs.py` | 18 of 18 caught |
 
 **One command runs them and keeps a short report:** `npm run report` (add `-- --all` for the planted bugs).
 It measures the time of each suite, names the tests that failed, and adds a row to
@@ -194,10 +194,10 @@ Branches: `main` is the work. `android-app` holds an Android app we started and 
 - **The count of people is not exact.** Faces that look down are missed; the lecturer taps to add them.
   A difference of up to 3% is not a mismatch.
 - **The flicker is not pleasant to look at.** It is on the board for the attendance minute only, and the
-  lecturer can switch to a gentler one: yellow and white, equally bright, so it is not a flash by WCAG 2.3.1;
+  lecturer can switch to a gentler one: yellow squares on a pale yellow ground, equally bright, so it is not a flash by WCAG 2.3.1;
   the scanner reads the yellow as black in the blue colour of the picture (Maor's idea,
   [decision 51](docs/11_DECISIONS.md)). Our first gentle switch was grey; real phones did not read it, and the
   measurement with a colour camera showed why (an over-exposed screen turns grey white). Black stays the
-  default until real phones in a real class read the yellow.
+  default until real phones in a real class read the gentle code.
 - **One course, one lecturer.** The checker's batch check of a whole class's repositories is not built.
 - **The AI's new requests** (28 Nov) were tested with faked answers, not yet again with the real AI.

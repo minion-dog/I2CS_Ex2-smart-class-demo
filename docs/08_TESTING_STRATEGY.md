@@ -30,7 +30,7 @@ The design stands on a few promises. Each has tests that fail if the promise bre
 
 | Level | What runs | How to run | Size |
 |---|---|---|---|
-| **Logic** | The pure functions of `web/js/core`, the prompts, the AI Worker. No browser, no network, no packages. | `npm test` | 123 tests, about 30 s |
+| **Logic** | The pure functions of `web/js/core`, the prompts, the AI Worker. No browser, no network, no packages. | `npm test` | 124 tests, about 45 s |
 | **Camera simulation** | Inside the logic tests: the code is "filmed" by a simulated phone at 30 pictures a second, with sensor noise, a shaking hand and a small far code. Attacks: one photo, joined photos (3 to 90), a burst of 3, a frozen picture. The yellow code (the gentle switch) is filmed by a camera that sees colour (light adds up, a phone that over-exposes the screen, colour at half the resolution) and attacked in red, green, blue and brightness. | `npm test` | 14 of the 124 |
 | **Rules** | The local server's rules, one action at a time: who may do what, and what each user is sent. The same checks as `firestore.rules`. | `python -m unittest server/test_server.py` | 23 tests, about 1 s |
 | **The real store and Firebase's rules** | A whole lesson with eight Google accounts (two lecturers, four students, a visitor, an address that is not verified) through the real store's own methods: the lecturers list, the class list, asking to join the class, the code and the scan, one phone per student, the class photo, comments and emojis, a question, the recorded lesson, homework with a PDF in pieces and five AI checks, the course page (the course's name, a recording link, a submission with a PDF, the AI's review kept for the student), the end of the lesson. Then what a cheater tries straight against the database. On GitHub it runs on **Google's own Firestore emulator with our `firestore.rules`**; on our computers on a pretend database in memory (`pretend-firestore.mjs`: Firestore's own limits, no rules), so the store's code runs on every commit. | `npm run test:real` (here); `npm run test:rules` (with the emulator: Java 21 and `firebase-tools`) | 128 checks here; 236 with the emulator |
@@ -41,7 +41,7 @@ The design stands on a few promises. Each has tests that fail if the promise bre
 | **Two devices** | The lecturer's PC and two phones are separate browsers that share only the network, with the real local server over HTTPS: one day with two lessons, the class photo in its pop-up, the course page. | `npm run test:devices` | 19 checks, about 25 s |
 | **Phone screen** | On screens 360 and 390 px wide, through the sign-in page, the lecturer's lesson with a full class, the photo, a question, every tab, and the student's pages: every control that is shown is whole on the screen with no sideways scroll, a tap in its middle reaches it, and a button is at least 30 px high. | `npm run test:reach` | 33 checks, about 1 minute |
 | **Update** | One browser profile uses version A of the site; the server (https, "keep 10 minutes", like GitHub) switches to version B; the visitor refreshes. Three visitors: no service worker, yesterday's, today's. The page must work again by itself. | `npm run test:update` | 4 checks, about 20 s |
-| **Planted bugs** | Seventeen bugs are planted one at a time in a copy of the project; a test must catch each. | `python tools/planted_bugs.py` | 17 of 17 caught |
+| **Planted bugs** | Eighteen bugs are planted one at a time in a copy of the project; a test must catch each. | `python tools/planted_bugs.py` | 18 of 18 caught |
 | **Real phones** | The lecturer's computer and board, several phones, front and back rows. | By hand, checklist in section 6 | |
 | **Real AI** | The real service with our private key, through our own pages. | By hand | |
 
@@ -163,7 +163,7 @@ What the tests of the main classes show:
 
 | Suite | Result |
 |---|---|
-| Logic and camera simulation (`npm test`) | 123 of 123 |
+| Logic and camera simulation (`npm test`) | 124 of 124 |
 | Rules and the automatic class (`unittest`) | 23 of 23 |
 | The real store (a pretend database here) | 128 of 128 checks |
 | The real store and Firebase's rules (Google's emulator, on GitHub) | 236 checks on the push of this version (212 of 212 before the course page) |
@@ -173,7 +173,7 @@ What the tests of the main classes show:
 | Update of the site in a browser that holds the old version | 4 of 4 checks |
 | One day on two devices with the real local server | 19 of 19 checks |
 | The real mode on four devices (Google replaced by stand-ins) | 18 of 18 checks |
-| Planted bugs | 17 of 17 caught |
+| Planted bugs | 18 of 18 caught |
 | Hebrew and English texts | the same 556 keys in both |
 
 Measured:
@@ -212,7 +212,7 @@ a dark room over-exposes the bright screen (x4), colour is kept at half the reso
 video), and there is noise per camera pixel. The real scan engine reads it (brightness and blue, it
 chooses). A 720p camera; a cell is "runs read · median time", and where it was read.
 
-| The seat | Black | Grey 128 (the old switch) | Yellow (the new switch) | Yellow, brightness only |
+| The seat | Black | Grey 128 (the first switch) | Yellow on white (the second) | Yellow on white, brightness only |
 |---|---|---|---|---|
 | Near, a steady hand | 12/12 · 0.8 s (brightness) | 12/12 · 0.8 s | 12/12 · 0.8 s (blue) | 0/12 |
 | Near, a shaking hand | 12/12 · 0.8 s | 12/12 · 0.8 s | 12/12 · 0.9 s (blue) | 1/12 |
@@ -237,6 +237,27 @@ What we took from it:
   the pixels that 15% gets here, and the zoom (+) adds more. The camera does not know how a real
   projector shows yellow (some brighten white, which makes yellow look darker: a softer flicker than
   black, not none). Real phones in a real class decide; until then black stays the default.
+
+**The third measurement: five pairs side by side (29 Nov, decision 51).** Yellow on white was still too
+strong to the eye (Maor). Beige squares were his first idea for a softer colour, but a beige square keeps
+some blue, and an over-exposed phone turns that blue white. A page ("Flicker Colour Picker") played five
+pairs side by side, and `node tools/flicker_measure.mjs pairs` measured them: the colour camera, the real
+engine, 6 runs a cell, read within 3 s near and 4 s from the back. Maor chose D: "yellow and pale yellow
+almost blend in".
+
+| Pair | To the eye: brightness step · colour jump | Near | Near, a dim room, a shaking hand | The back (15%) | The back, a dark room (over-exposed x4) | The back, dark, a noisy camera |
+|---|---|---|---|---|---|---|
+| A black on white | 100% (a flash) · none | 6/6 · 0.8 s | 6/6 · 0.8 s | 5/6 · 1.7 s | 5/6 · 1.7 s | 5/6 · 1.7 s |
+| B yellow on white | 0.1% · 100% | 6/6 · 0.8 s | 6/6 · 1.0 s | 6/6 · 1.7 s | 6/6 · 1.8 s | 6/6 · 1.7 s |
+| C yellow on cream | 0.2% · 58% | 6/6 · 0.8 s | 6/6 · 1.4 s | 6/6 · 1.7 s | 6/6 · 1.8 s | 6/6 · 1.7 s |
+| **D yellow on pale yellow (chosen)** | 0.0% · 35% | 6/6 · 0.8 s | **4/6 · 1.8 s** | 6/6 · 1.8 s | 6/6 · 1.8 s | 6/6 · 1.7 s |
+| E beige squares on white | 32% (a flash) · 60% | 6/6 · 0.8 s | 6/6 · 1.3 s | 6/6 · 1.7 s | **0/6** | **0/6** |
+
+The colour jump is how much blue comes and goes, as a part of yellow on white. What we took from it:
+the softer the ground, the less blue changes, for the eye and for the camera alike, so the pale ground
+pays where nothing is over-exposed: near, in a dim room, 4 of 6 within 3 s. In a dark room the phone
+clips the ground's blue to white anyway, and what counts is that the squares have none: every yellow
+pair reads there, the beige does not. If real phones struggle near, yellow on cream (C) is the step back.
 
 ## 8. Checks by hand, and what is not covered
 
