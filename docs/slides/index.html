@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SmartClass · ארבעה שקפים</title>
+    <!--
+        The four slides of the class demo (docs/10_DEMO_SCRIPT.md, part 3). We show first and
+        talk after, so the slides hold little text. One file, no build step:
+            next:      →  ↓  Space  Enter  PageDown, or a click
+            previous:  ←  ↑  Backspace  PageUp
+        The numbers of slide 3 are the last row of docs/test-reports/README.md (29 Nov 2026).
+        The colours and the fonts are the site's own (web/css/themes.css, web/vendor/fonts).
+    -->
+    <style>
+        @font-face { font-family: "Rubik"; font-weight: 600; src: url(../../web/vendor/fonts/rubik-hebrew-600.woff2) format("woff2"); unicode-range: U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F; }
+        @font-face { font-family: "Rubik"; font-weight: 600; src: url(../../web/vendor/fonts/rubik-latin-600.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+2190-21FF, U+2212; }
+        @font-face { font-family: "Rubik"; font-weight: 800; src: url(../../web/vendor/fonts/rubik-hebrew-800.woff2) format("woff2"); unicode-range: U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F; }
+        @font-face { font-family: "Rubik"; font-weight: 800; src: url(../../web/vendor/fonts/rubik-latin-800.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+2190-21FF, U+2212; }
+        @font-face { font-family: "Heebo"; font-weight: 400; src: url(../../web/vendor/fonts/heebo-hebrew-400.woff2) format("woff2"); unicode-range: U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F; }
+        @font-face { font-family: "Heebo"; font-weight: 400; src: url(../../web/vendor/fonts/heebo-latin-400.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+2190-21FF, U+2212; }
+        @font-face { font-family: "Heebo"; font-weight: 500; src: url(../../web/vendor/fonts/heebo-hebrew-500.woff2) format("woff2"); unicode-range: U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F; }
+        @font-face { font-family: "Heebo"; font-weight: 500; src: url(../../web/vendor/fonts/heebo-latin-500.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+2190-21FF, U+2212; }
+        @font-face { font-family: "Heebo"; font-weight: 700; src: url(../../web/vendor/fonts/heebo-hebrew-700.woff2) format("woff2"); unicode-range: U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F; }
+        @font-face { font-family: "Heebo"; font-weight: 700; src: url(../../web/vendor/fonts/heebo-latin-700.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+2190-21FF, U+2212; }
+
+        :root {
+            --course: #0f7b6c; --course-ink: #ffffff;
+            --brand: #5b4bdb;
+            --text: #1b1f2a; --muted: #5d6472; --line: #e6e8ee; --bg: #ffffff; --side: #f6f5fb;
+            --t-violet: #eeebff; --t-green: #e3f6ea; --t-blue: #e6f2fd; --t-sun: #fff2d9; --t-rose: #fde8ee;
+            --ok: #17784a;
+        }
+        * { box-sizing: border-box; }
+        html { scroll-snap-type: y mandatory; scroll-behavior: smooth; }
+        body { margin: 0; background: #0b1f1c; font-family: "Heebo", Arial, sans-serif; color: var(--text); }
+
+        /* One slide fills the screen. The stage inside keeps 16:9 and sets the size of the
+           letters from its own width, so every projector shows the same picture. */
+        .slide { height: 100vh; scroll-snap-align: start; display: grid; place-items: center; overflow: hidden; }
+        .stage { position: relative; width: min(100vw, 177.78vh); height: min(56.25vw, 100vh); font-size: calc(min(100vw, 177.78vh) / 64);
+            background: var(--bg); overflow: hidden; display: flex; flex-direction: column; padding: 2.8em 4em 3.6em; }
+        h1, h2, p { margin: 0; }
+        h2 { font-family: "Rubik", "Heebo", sans-serif; font-weight: 800; font-size: 2.35em; line-height: 1.15; }
+        .kicker { font-size: 1.05em; font-weight: 500; color: var(--muted); margin-block-end: .5em; }
+        .foot { position: absolute; bottom: 1.3em; left: 4em; font-size: .8em; color: var(--muted); }
+        .ltr { direction: ltr; unicode-bidi: isolate; }
+
+        /* 1: the name */
+        .first .stage { background: var(--course); color: var(--course-ink); padding: 4em 4.4em; isolation: isolate; }
+        .first .stage::after { content: ""; position: absolute; z-index: -1; inset-inline-end: -9em; inset-block-start: -10em; width: 30em; height: 30em;
+            border-radius: 50%; border: 3.6em solid rgba(255, 255, 255, .08); }
+        .first .stage::before { content: ""; position: absolute; z-index: -1; inset-inline-end: 14em; inset-block-end: -8em; width: 16em; height: 16em;
+            border-radius: 50%; background: rgba(255, 255, 255, .06); }
+        .first .kicker { color: rgba(255, 255, 255, .82); }
+        .first .row { flex: 1; display: flex; align-items: center; gap: 3.5em; }
+        .first .words { flex: 1; min-width: 0; }
+        .first h1 { font-family: "Rubik", "Heebo", sans-serif; font-weight: 800; font-size: 5.1em; line-height: 1; letter-spacing: -.01em; direction: ltr; text-align: right; }
+        .first .line { font-size: 1.9em; font-weight: 500; line-height: 1.35; margin-block-start: .7em; max-width: 19em; }
+        .first .claim { display: inline-block; margin-block-start: 1.3em; padding: .45em 1em; border-radius: 99em; background: #fff; color: var(--course);
+            font-weight: 700; font-size: 1.25em; }
+        .first .names { margin-block-start: 2em; font-size: 1.15em; opacity: .9; }
+        .qr { background: #fff; border-radius: 1.6em; padding: 1.1em; text-align: center; color: var(--text); flex: none; }
+        .qr img { display: block; width: 15.5em; height: 15.5em; margin: 0 auto; }
+        .qr b { display: block; font-size: 1.15em; margin-block-start: .3em; }
+        .qr span { display: block; font-size: .78em; color: var(--muted); }
+
+        /* 2: how it is built */
+        .build { flex: 1; display: grid; grid-template-columns: 1fr 15.5em; gap: 1.6em; margin-block-start: 1.1em; min-height: 0; }
+        .layers { display: grid; grid-template-rows: auto auto auto auto; gap: .55em; align-content: center; }
+        .layer { border-radius: 1.1em; padding: .65em 1.2em; }
+        .layer b { font-size: 1.2em; }
+        .layer small { display: block; font-size: .9em; color: var(--muted); margin-block-start: .15em; line-height: 1.4; }
+        .pages { display: grid; grid-template-columns: 1fr 1fr; gap: .8em; }
+        .pages .layer { background: var(--t-violet); }
+        .logic { background: var(--t-green); }
+        .door { background: var(--side); border: .12em dashed #c9c5e8; text-align: center; padding-block: .55em; }
+        .stores { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8em; }
+        .stores .layer { background: var(--t-blue); }
+        .arrow { text-align: center; font-size: 1em; line-height: 1; color: var(--muted); margin-block: -.15em; }
+        .ai { align-self: center; background: var(--t-sun); border-radius: 1.1em; padding: 1.1em 1.2em; }
+        .ai b { font-size: 1.2em; display: block; }
+        .ai small { display: block; font-size: .9em; color: var(--muted); margin-block-start: .3em; line-height: 1.45; }
+        .ai .key { margin-block-start: .8em; padding: .5em .7em; background: #fff; border-radius: .7em; font-size: .9em; font-weight: 700; color: var(--text); }
+
+        /* 3: how we know it works */
+        .numbers { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: .8em; margin-block-start: 1.1em; align-content: center; }
+        .num { border-radius: 1.3em; padding: .75em 1.3em .9em; }
+        .num b { display: block; font-family: "Rubik", "Heebo", sans-serif; font-weight: 800; font-size: 3.2em; line-height: 1.05; direction: ltr; text-align: right; }
+        .num span { display: block; font-size: 1.08em; font-weight: 500; margin-block-start: .2em; line-height: 1.35; }
+        .num small { display: block; font-size: .86em; color: var(--muted); margin-block-start: .2em; }
+        .n1 { background: var(--t-violet); } .n2 { background: var(--t-green); } .n3 { background: var(--t-sun); }
+        .n4 { background: var(--t-blue); } .n5 { background: var(--t-rose); } .n6 { background: var(--t-green); }
+        .proof { margin-block-start: .8em; font-size: 1.15em; font-weight: 700; color: var(--ok); }
+
+        /* 4: questions */
+        .last .row { flex: 1; display: flex; align-items: center; gap: 3.5em; }
+        .last .words { flex: 1; }
+        .last h2 { font-size: 4.6em; }
+        .last ul { margin: 1.1em 0 0; padding: 0; list-style: none; font-size: 1.35em; line-height: 1.9; }
+        .last li::before { content: "✓"; color: var(--ok); font-weight: 700; margin-inline-end: .6em; }
+        .last .qr { border: .12em solid var(--line); }
+        .last .link { margin-block-start: 1.4em; font-size: 1.05em; color: var(--muted); text-align: right; }
+
+        /* the small controls (not printed) */
+        .nav { position: fixed; inset-block-end: 14px; inset-inline-start: 14px; display: flex; gap: 6px; align-items: center; z-index: 5;
+            background: rgba(20, 24, 32, .72); color: #fff; border-radius: 99px; padding: 4px 6px; font: 500 13px "Heebo", Arial, sans-serif; opacity: .35; transition: opacity .2s; }
+        .nav:hover, .nav:focus-within { opacity: 1; }
+        .nav button { all: unset; cursor: pointer; width: 32px; height: 32px; border-radius: 50%; text-align: center; font-size: 16px; }
+        .nav button:hover, .nav button:focus-visible { background: rgba(255, 255, 255, .22); }
+        .nav span { min-width: 40px; text-align: center; direction: ltr; }
+
+        @media print {
+            @page { size: 13.333in 7.5in; margin: 0; }
+            html { scroll-snap-type: none; }
+            body { background: #fff; }
+            .slide { height: 7.5in; break-after: page; }
+            .stage { width: 13.333in; height: 7.5in; font-size: calc(13.333in / 64); }
+            .nav { display: none; }
+        }
+        @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+    </style>
+</head>
+<body>
+    <!-- 1. The name, one line, a QR to the site -->
+    <section class="slide first" aria-label="שקף 1 מתוך 4">
+        <div class="stage">
+            <p class="kicker">מבוא להנדסת תוכנה · אוניברסיטת אריאל · מטלה 2</p>
+            <div class="row">
+                <div class="words">
+                    <h1>SmartClass</h1>
+                    <p class="line">אתר אחד לשיעור: נוכחות, הערות, שאלה לכיתה, סיכום שיעור ובדיקת מטלה.</p>
+                    <p class="claim">קוד נוכחות שצילום שלו לא עובד</p>
+                    <p class="names">מאור קרון · נועם יעקב אוחיון</p>
+                </div>
+                <div class="qr">
+                    <img src="../qr/smartclass-site-qr.svg" alt="קוד QR לאתר SmartClass">
+                    <b>סרקו ונסו עכשיו</b>
+                    <span class="ltr">minion-dog.github.io/I2CS_Ex2-smart-class-demo</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 2. The block diagram (docs/05_COMPONENTS.md) -->
+    <section class="slide" aria-label="שקף 2 מתוך 4">
+        <div class="stage">
+            <p class="kicker">איך זה בנוי</p>
+            <h2>דפים, לוגיקה ונתונים: שלושה חלקים נפרדים</h2>
+            <div class="build">
+                <div class="layers">
+                    <div class="pages">
+                        <div class="layer"><b>דף המרצה</b><small>מחשב, מקרן או טלפון</small></div>
+                        <div class="layer"><b>דף הסטודנט</b><small>הטלפון, בלי התקנה</small></div>
+                    </div>
+                    <div class="arrow" aria-hidden="true">▼</div>
+                    <div class="layer logic"><b>לוגיקה</b><small>הקוד המהבהב · ספירת אנשים בתמונה · גיליון נוכחות · שאלות · מספרי השיעור · כללי המטלה.<br>בלי מסך ובלי רשת, ולכן נבדקת לבד: 96 בדיקות.</small></div>
+                    <div class="arrow" aria-hidden="true">▼</div>
+                    <div class="layer door"><b>ממשק נתונים אחד</b></div>
+                    <div class="stores">
+                        <div class="layer"><b>Firebase</b><small>הקורס האמיתי. הכללים הם השרת</small></div>
+                        <div class="layer"><b>שרת מקומי</b><small>כיתה בלי אינטרנט</small></div>
+                        <div class="layer"><b>הדגמה</b><small>בדפדפן, בלי חשבון</small></div>
+                    </div>
+                </div>
+                <div class="ai">
+                    <b>AI</b>
+                    <small>סיכום לסטודנטים, דוח למרצה, בדיקת מטלה לפני ההגשה.<br><span class="ltr">Google Gemini</span>, בחינם.</small>
+                    <p class="key">המפתח נשמר ב-Worker. אף דפדפן לא רואה אותו.</p>
+                </div>
+            </div>
+            <div class="foot ltr">2 / 4</div>
+        </div>
+    </section>
+
+    <!-- 3. The numbers of the tests -->
+    <section class="slide" aria-label="שקף 3 מתוך 4">
+        <div class="stage">
+            <p class="kicker">איך אנחנו יודעים שזה עובד</p>
+            <h2>כל הבדיקות רצות בפקודה אחת</h2>
+            <div class="numbers">
+                <div class="num n1"><b>96</b><span>בדיקות לוגיקה</span><small>כולל מצלמת טלפון מדומה שמצלמת את הקוד</small></div>
+                <div class="num n2"><b>22</b><span>בדיקות כללים בשרת</span><small>מי רשאי לעשות מה</small></div>
+                <div class="num n3"><b>40</b><span>סטודנטים אוטומטיים באותן שניות</span><small>240 בקשות בחצי שנייה</small></div>
+                <div class="num n4"><b>61</b><span>בדיקות בשיעורים שלמים בדפדפן אמיתי</span><small>מרצה וסטודנטים, על הדפים עצמם</small></div>
+                <div class="num n5"><b>18</b><span>בדיקות ביום שלם על מכשירים נפרדים</span><small>שני שיעורים, מחשב ושני טלפונים</small></div>
+                <div class="num n6"><b>11 / 11</b><span>באגים ששתלנו בכוונה נתפסו</span><small>וכל בדיקה אומרת איפה הבאג</small></div>
+            </div>
+            <p class="proof">צילום של הקוד, צילום ממוזג או רצף תמונות: אף פעם לא נרשם.</p>
+            <div class="foot ltr">3 / 4</div>
+        </div>
+    </section>
+
+    <!-- 4. Questions, a QR to the repository -->
+    <section class="slide last" aria-label="שקף 4 מתוך 4">
+        <div class="stage">
+            <p class="kicker">הכול פתוח בריפו</p>
+            <div class="row">
+                <div class="words">
+                    <h2>שאלות?</h2>
+                    <ul>
+                        <li>המסמכים של המטלה, קצרים ובנקודות</li>
+                        <li>מדריך למרצה, עם תמונות מהאתר</li>
+                        <li>יומן החלטות: מה, למה, ומה המחיר</li>
+                        <li>הבדיקות ודוח הבדיקות</li>
+                    </ul>
+                    <p class="link ltr">github.com/minion-dog/I2CS_Ex2-smart-class-demo</p>
+                </div>
+                <div class="qr">
+                    <img src="../qr/smartclass-repo-qr.svg" alt="קוד QR לריפו ב-GitHub">
+                    <b>הריפו ב-GitHub</b>
+                </div>
+            </div>
+            <div class="foot ltr">4 / 4</div>
+        </div>
+    </section>
+
+    <div class="nav" aria-label="מעבר בין שקפים">
+        <button type="button" id="prev" aria-label="השקף הקודם">▲</button>
+        <span id="where">1 / 4</span>
+        <button type="button" id="next" aria-label="השקף הבא">▼</button>
+    </div>
+
+    <script>
+        // Moving between the slides: the keys of a presentation remote, the two small buttons, or a click.
+        const slides = Array.from(document.querySelectorAll('.slide'));
+        let at = 0;
+
+        /**
+         * Shows a slide.
+         * @param {number} i - which one, counted from 0
+         */
+        function show(i)
+        {
+            at = Math.max(0, Math.min(slides.length - 1, i));
+            slides[at].scrollIntoView();
+            document.getElementById('where').textContent = (at + 1) + ' / ' + slides.length;
+        }
+
+        document.addEventListener('keydown', (ev) =>
+        {
+            if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(ev.key))
+            {
+                ev.preventDefault();
+                show(at + 1);
+            }
+            else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(ev.key))
+            {
+                ev.preventDefault();
+                show(at - 1);
+            }
+            else if (ev.key === 'Home')
+            {
+                show(0);
+            }
+            else if (ev.key === 'End')
+            {
+                show(slides.length - 1);
+            }
+        });
+        document.getElementById('next').addEventListener('click', () => show(at + 1));
+        document.getElementById('prev').addEventListener('click', () => show(at - 1));
+        // a click on a slide goes on (the buttons handle their own clicks)
+        for (const s of slides)
+        {
+            s.addEventListener('click', () => show(at + 1));
+        }
+        // scrolling by hand (a touch screen, a wheel) keeps the counter right
+        const seen = new IntersectionObserver((entries) =>
+        {
+            for (const e of entries)
+            {
+                if (e.isIntersecting)
+                {
+                    at = slides.indexOf(e.target);
+                    document.getElementById('where').textContent = (at + 1) + ' / ' + slides.length;
+                }
+            }
+        }, { threshold: 0.6 });
+        slides.forEach((s) => seen.observe(s));
+    </script>
+</body>
+</html>
