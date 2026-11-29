@@ -39,13 +39,13 @@ export class NoisyQrDisplay
     }
 
     /**
-     * Chooses the colours of the code: black on white, or (the gentle switch) yellow on pale
-     * yellow. The scanner reads both by itself (core/scan-engine.js).
+     * Chooses the colours of the code: black on white, or (the gentle switch) blue on a softer
+     * blue (decision 53). The scanner reads both by itself (core/scan-engine.js).
      * @param {boolean} on - true for the gentle flicker
      */
     setGentle(on)
     {
-        this.look = on ? NOISE.LOOKS.yellow : NOISE.LOOKS.black;
+        this.look = on ? NOISE.LOOKS.blue : NOISE.LOOKS.black;
         this.lastPhase = -1;           // the next tick draws with the new colours
     }
 

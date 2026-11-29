@@ -46,9 +46,15 @@ export const NOISE = Object.freeze({
     // over-exposed; near in a dim room it is the slowest of the pairs. (First the switch was
     // grey 128: on real phones it was not read, and it still hurt. Then yellow on white: still
     // too strong to the eye.)
+    // "blue" is the gentle switch since the evening of 29 Nov (decision 53): blue squares on a
+    // softer blue ground, Maor's pick by eye of four blue pairs (a friend's idea: blue, read by
+    // the scanner "the other way around"). The two are equally bright, and both dark: the screen
+    // sends 7% of white's light. The scanner reads blue in brightness minus blue, where it is
+    // dark like black. The softest blue pair: near in a dim room the slowest for the phone.
     LOOKS: Object.freeze({
         black: Object.freeze({ dark: Object.freeze([0, 0, 0]), light: Object.freeze([255, 255, 255]) }),
-        yellow: Object.freeze({ dark: Object.freeze([255, 255, 0]), light: Object.freeze([255, 251, 160]) })
+        yellow: Object.freeze({ dark: Object.freeze([255, 255, 0]), light: Object.freeze([255, 251, 160]) }),
+        blue: Object.freeze({ dark: Object.freeze([0, 0, 255]), light: Object.freeze([46, 46, 210]) })
     })
 });
 

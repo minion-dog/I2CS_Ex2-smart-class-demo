@@ -27,6 +27,13 @@
 // frame): for the black-and-white code the scanner does exactly the work of 25 Nov (Maor: "it
 // got slower in the black and white too").
 //
+// Blue codes (decision 53, 29 Nov evening): the gentle code is now blue squares on a softer blue
+// (Maor's pick by eye; blue, and reading it "the other way around", are a friend's idea). Blue is
+// bright in blue minus brightness, so it is read in that picture turned around, brightness minus
+// blue (CHANNELS.BLUE_INVERTED), where blue is dark like black. It too is half the size and made
+// only when the camera sees strong blue. The yellow code is still read, so a board that still
+// shows yellow (an old page) is read as well.
+//
 // Which picture: first blue when the code flickers there at least half as strongly as in
 // brightness (a black-and-white code hardly shows in the blue picture: grey has no colour),
 // else brightness (it is sharper: phones send colour at half the resolution). Then, when the chosen
@@ -42,18 +49,20 @@
 
 import { ChangeMap, NOISE } from './noisyqr.js';
 
-/** The two pictures, how the first is chosen, and when the other one is tried. */
+/** The pictures, how the first is chosen, and when another one is tried. */
 export const CHANNELS = Object.freeze({
     LUMA: 'luma',               // brightness: (299 R + 587 G + 114 B) / 1000
     BLUE: 'blue',               // blue minus brightness (+ BLUE_ZERO): yellow is dark here, like black
-    BLUE_ZERO: 230,             // where a grey pixel lands in the blue picture (yellow lands near 0)
-    BLUE_SCALE: 2,              // the blue picture is half the size: one pixel per 2x2 block
-    PREFER: 0.5,                // first choice: blue when its code flickers at least half as strongly
-    SWITCH_AFTER: 3,            // failed reads in a row, then the other picture
-    YELLOW_GAP: 90,             // "strong yellow": blue at least this far below brightness (yellow: about 226)
-    YELLOW_PART: 0.002,         // the blue picture starts when 0.2% of the looked-at pixels are strong yellow
+    BLUE_INVERTED: 'blue-inverted', // the other way around, brightness minus blue (+ BLUE_ZERO): blue is dark here
+    BLUE_ZERO: 230,             // where a grey pixel lands in both colour pictures (yellow, or blue, lands far below)
+    BLUE_SCALE: 2,              // the colour pictures are half the size: one pixel per 2x2 block
+    PREFER: 0.5,                // first choice: a colour picture when its code flickers at least half as strongly
+    SWITCH_AFTER: 3,            // failed reads in a row, then the next picture
+    COLOUR_GAP: 90,             // "strong yellow": blue this far below brightness (yellow: about 226);
+                                // "strong blue": this far above (pure blue: about 170, the soft blue ground: about 115)
+    COLOUR_PART: 0.002,         // a colour picture starts when 0.2% of the looked-at pixels have its colour
                                 // (a code at the back of the room is a few % of the picture)
-    YELLOW_STEP: 7              // look at every 7th pixel of every 7th row (cheap)
+    COLOUR_STEP: 7              // look at every 7th pixel of every 7th row (cheap)
 });
 
 /** Turns camera frames into change maps and reads the code from them. */
@@ -64,21 +73,22 @@ export class ScanEngine
      * @param {number} side - frames are side x side pixels
      * @param {function(Uint8ClampedArray, number, number):(string|null)} read - QR reader (RGBA in, text out)
      * @param {string[]} [channels] - the pictures to look at, in the order preferred on a tie
-     *        (both by default; one only for measurements)
+     *        (all three by default; fewer only for measurements)
      */
-    constructor(side, read, channels = [CHANNELS.LUMA, CHANNELS.BLUE])
+    constructor(side, read, channels = [CHANNELS.LUMA, CHANNELS.BLUE, CHANNELS.BLUE_INVERTED])
     {
         this.side = side;
         this.read = read;
         this.maps = channels.map((name) =>
         {
-            const scale = name === CHANNELS.BLUE ? CHANNELS.BLUE_SCALE : 1;
+            const scale = name === CHANNELS.LUMA ? 1 : CHANNELS.BLUE_SCALE;
             const s = Math.floor(side / scale);
             return { name: name, scale: scale, side: s, map: new ChangeMap(s * s, NOISE.FRAMES, NOISE.BLUR_SIGMA / scale) };
         });
         this.current = null;        // the picture being read now (null = choose again)
         this.misses = 0;            // its failed reads in a row
-        this.colour = false;        // strong yellow was seen: the blue picture is being made
+        this.seen = new Set();      // the colour pictures being made (their colour was seen)
+        this.colours = this.maps.filter((m) => m.name !== CHANNELS.LUMA).map((m) => m.name);
     }
 
     /**
@@ -92,18 +102,24 @@ export class ScanEngine
         {
             this.current = null;
             this.misses = 0;
-            this.colour = false;
+            this.seen.clear();
             for (const m of this.maps)
             {
                 m.map.reset();
             }
         }
-        // with two pictures, blue only once strong yellow was seen (black and white: one picture)
-        if (!this.colour && this.maps.length > 1)
+        // a colour picture only once its colour was seen (black and white: one picture)
+        if (this.maps.length > 1 && this.seen.size < this.colours.length)
         {
-            this.colour = seesYellow(msg.rgba, this.side);
+            for (const name of seesColours(msg.rgba, this.side))
+            {
+                if (this.colours.includes(name))
+                {
+                    this.seen.add(name);
+                }
+            }
         }
-        const active = this.maps.filter((m) => m.name !== CHANNELS.BLUE || this.colour || this.maps.length === 1);
+        const active = this.maps.filter((m) => m.name === CHANNELS.LUMA || this.seen.has(m.name) || this.maps.length === 1);
         const planes = toPlanes(msg.rgba, active.map((m) => m.name), this.side);
         for (const m of active)
         {
@@ -182,29 +198,44 @@ function codes(maps)
 }
 
 /**
- * Tells whether the camera sees strong yellow (the gentle code): a sparse look at the frame.
+ * Which colours the camera sees strongly (a gentle code): a sparse look at the frame.
  * @param {Uint8ClampedArray} rgba - 4 values per pixel, side x side
  * @param {number} side - pixels per side
- * @returns {boolean} true when at least YELLOW_PART of the looked-at pixels are strong yellow
+ * @returns {string[]} the colour pictures to make: CHANNELS.BLUE for strong yellow,
+ *          CHANNELS.BLUE_INVERTED for strong blue (each when at least COLOUR_PART of the looked-at pixels have it)
  */
-function seesYellow(rgba, side)
+function seesColours(rgba, side)
 {
-    let seen = 0;
+    let yellow = 0;
+    let blue = 0;
     let looked = 0;
-    for (let y = 0; y < side; y += CHANNELS.YELLOW_STEP)
+    for (let y = 0; y < side; y += CHANNELS.COLOUR_STEP)
     {
-        for (let x = 0; x < side; x += CHANNELS.YELLOW_STEP)
+        for (let x = 0; x < side; x += CHANNELS.COLOUR_STEP)
         {
             const i = (y * side + x) * 4;
             const luma = (rgba[i] * 299 + rgba[i + 1] * 587 + rgba[i + 2] * 114) / 1000;
             looked++;
-            if (luma - rgba[i + 2] >= CHANNELS.YELLOW_GAP)
+            if (luma - rgba[i + 2] >= CHANNELS.COLOUR_GAP)
             {
-                seen++;
+                yellow++;
+            }
+            else if (rgba[i + 2] - luma >= CHANNELS.COLOUR_GAP)
+            {
+                blue++;
             }
         }
     }
-    return seen >= CHANNELS.YELLOW_PART * looked;
+    const seen = [];
+    if (yellow >= CHANNELS.COLOUR_PART * looked)
+    {
+        seen.push(CHANNELS.BLUE);
+    }
+    if (blue >= CHANNELS.COLOUR_PART * looked)
+    {
+        seen.push(CHANNELS.BLUE_INVERTED);
+    }
+    return seen;
 }
 
 /**
@@ -262,31 +293,36 @@ function scaleBox(b, scale)
 }
 
 /**
- * The first choice: the first picture (brightness) unless a later one (blue) finds the code
- * flickering at least PREFER times as strongly. Grey has no colour, so a black-and-white code
- * is weak in the blue picture; a yellow code is strong there.
- * @param {{strength:number}[]} found - from codes(), at least one
+ * The first choice: brightness, unless the strongest colour picture finds the code flickering
+ * at least PREFER times as strongly. Grey has no colour, so a black-and-white code is weak in
+ * the colour pictures; a yellow code is strong in the blue one, a blue code in the other.
+ * @param {{name:string, strength:number}[]} found - from codes(), at least one
  * @returns {object} one of them
  */
 function strongest(found)
 {
-    let best = found[0];
-    for (const f of found.slice(1))
+    const luma = found.find((f) => f.name === CHANNELS.LUMA);
+    let colour = null;
+    for (const f of found)
     {
-        if (f.strength >= CHANNELS.PREFER * best.strength)
+        if (f.name !== CHANNELS.LUMA && (colour === null || f.strength > colour.strength))
         {
-            best = f;
+            colour = f;
         }
     }
-    return best;
+    if (luma === undefined)
+    {
+        return colour;
+    }
+    return colour !== null && colour.strength >= CHANNELS.PREFER * luma.strength ? colour : luma;
 }
 
 /**
  * RGBA camera pixels to the pictures the engine looks at.
  * @param {Uint8ClampedArray} rgba - 4 values per pixel, side x side
- * @param {string[]} names - which pictures (CHANNELS.LUMA, CHANNELS.BLUE)
+ * @param {string[]} names - which pictures (CHANNELS.LUMA, CHANNELS.BLUE, CHANNELS.BLUE_INVERTED)
  * @param {number} side - pixels per side
- * @returns {Object<string, Uint8ClampedArray>} brightness (side x side) and blue (half the size)
+ * @returns {Object<string, Uint8ClampedArray>} brightness (side x side) and the colour pictures (half the size)
  */
 export function toPlanes(rgba, names, side)
 {
@@ -296,13 +332,16 @@ export function toPlanes(rgba, names, side)
     {
         out[CHANNELS.LUMA] = luma;
     }
-    if (names.includes(CHANNELS.BLUE))
+    const wantBlue = names.includes(CHANNELS.BLUE);
+    const wantInverted = names.includes(CHANNELS.BLUE_INVERTED);
+    if (wantBlue || wantInverted)
     {
         // blue minus brightness, over a 2x2 block: what all three colours share (noise, the
         // room's light) cancels, and the four pixels' noise averages out
         const k = CHANNELS.BLUE_SCALE;
         const half = Math.floor(side / k);
-        const blue = new Uint8ClampedArray(half * half);
+        const blue = wantBlue ? new Uint8ClampedArray(half * half) : null;
+        const inverted = wantInverted ? new Uint8ClampedArray(half * half) : null;
         for (let y = 0; y < half; y++)
         {
             for (let x = 0; x < half; x++)
@@ -316,10 +355,25 @@ export function toPlanes(rgba, names, side)
                         sum += rgba[i * 4 + 2] - luma[i];
                     }
                 }
-                blue[y * half + x] = sum / (k * k) + CHANNELS.BLUE_ZERO;
+                const d = sum / (k * k);
+                if (blue !== null)
+                {
+                    blue[y * half + x] = d + CHANNELS.BLUE_ZERO;            // yellow: dark
+                }
+                if (inverted !== null)
+                {
+                    inverted[y * half + x] = CHANNELS.BLUE_ZERO - d;        // blue: dark
+                }
             }
         }
-        out[CHANNELS.BLUE] = blue;
+        if (blue !== null)
+        {
+            out[CHANNELS.BLUE] = blue;
+        }
+        if (inverted !== null)
+        {
+            out[CHANNELS.BLUE_INVERTED] = inverted;
+        }
     }
     return out;
 }
