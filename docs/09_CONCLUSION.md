@@ -16,13 +16,14 @@ One website for a physical lesson, with the five features of the assignment:
 
 | Check | Result |
 |---|---|
-| Logic tests | 96 of 96 |
+| Logic tests | 106 of 106 |
 | Rules tests, including 40 automatic students at once | 22 of 22 |
-| Automatic lessons in a real browser (a lecturer and students, the camera replaced by a picture of the board) | 66 of 66 checks |
+| The real store and Firebase's rules on Google's own emulator (a whole lesson with eight accounts, and every cheat) | 193 of 193 checks |
+| Automatic lessons in a real browser (a lecturer and students, the camera replaced by a picture of the board) | 75 of 75 checks |
 | One day with two lessons on separate devices and the real local server | 18 of 18 checks |
 | Every control on a phone-size screen can be reached | 29 of 29 checks |
 | An update of the site in a browser that still holds the old version | 4 of 4 checks |
-| Eleven planted bugs | 11 of 11 caught |
+| Thirteen planted bugs | 13 of 13 caught |
 | A photo, joined photos, a film sent to a friend | Never registered |
 | Real phones | The scanner reads the code; a normal camera sees blur |
 
@@ -38,6 +39,7 @@ Details: [testing strategy](08_TESTING_STRATEGY.md).
 | A summary of the lesson for students | A summary for students **and** a report for the lecturer | Lecture of 11 Nov: feature 4 is meant to improve the lecturer |
 | The class photo kept with the lesson | Kept one week for appeals, then deleted by itself | No kept collection of people's pictures; an appeal still has something to look at |
 | The student marks himself and waits on the photo page | "You are registered": done after the scan; the photo closes by itself | Our own test on a phone: it was not clear that one may leave |
+| A public demo until the end; the lecturer made by hand in the database | From 29 Nov the live site is the real system (the demo is one button); lecturers are added by e-mail on the site; one phone registers one student per lesson | We began testing with real accounts and phones; the lock per device was another team's idea, done our way |
 | "Mark by hand" with the student's e-mail | A list of names, one tap | A lecturer knows names |
 | A website and an Android app | A website | Twice the code for no requirement |
 
@@ -48,7 +50,8 @@ The full list, with dates and costs: [decision log](11_DECISIONS.md).
 - **A student in the room can still help a friend cheat** by showing him the code live on a video call that keeps the flicker. The friend then has no box to mark in the class photo, and the lecturer sees "registered 38 · in the photo 37".
 - **The flicker is not pleasant to look at.** It is on the board for the attendance minute only, and the lecturer can switch to a gentler one (white against grey; decision 36). We did not test it with people who are sensitive to flicker; a student who should not look at it tells the lecturer and is added by hand.
 - **The count of people is not exact.** Faces that look down are missed; the lecturer taps to add them. A difference of up to 3% is not a mismatch.
-- **The full system is not switched on yet.** The public site runs in demo mode (data stays in each browser, no AI). The real mode needs three steps of ours, written in the [setup guide](SETUP_HE.md): publish the rules, switch Firebase on in the site, switch the AI Worker on.
+- **The real system is one day old.** Since 29 Nov the live site is the real system (Google sign-in, Firebase). Its rules run on Google's emulator on every push; a full class of real phones on it was not tried yet, and the AI still needs our one-time Worker step ([setup guide](SETUP_HE.md)).
+- **One phone, one student is a light lock.** A cleared browser or a private window gives a phone a new number; the class photo is the stronger check.
 - **The new AI requests of 28 Nov** (summary with chapter times, the lecturer's report, the student's check) were tested with faked answers and not yet with the real AI.
 - **One course, one lecturer.** No groups, no several courses.
 - **The checker's batch check** of a whole class's repositories was asked for in a lecture and is not built.

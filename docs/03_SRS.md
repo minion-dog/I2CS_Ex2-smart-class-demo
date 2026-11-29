@@ -33,7 +33,7 @@ a summary and report of the recorded lesson, and a homework check before submitt
 
 - A website (plain HTML, CSS, JavaScript). No installation.
 - Sign-in with the Google account of the phone. The e-mail must be on the class list.
-- Data: Firebase (free plan) with security rules. The same pages also run on a small local server and in a demo mode with no server.
+- Data: Firebase (free plan) with security rules; the live site opens with it (Google sign-in). The same pages also run on a small local server and in a demo mode with no server and no account (one button on the sign-in page).
 - AI: Google Gemini (free tier). The key is never in a browser of a student and never on GitHub.
 - Hebrew, right to left, with an English switch.
 
@@ -64,6 +64,8 @@ a summary and report of the recorded lesson, and a homework check before submitt
 | A-19 | tell a registered student in one line where he stands and what is left, and never hold him: after the scan, and after each action in the photo (marked himself, asked for a box, "I am not in the photo"), the photo closes and he may leave the site. | C | TC-FACE-13; browser; two devices |
 | A-20 | keep **one lesson open** at a time: starting a lesson ends the one before it; a lecturer who opens the site on a lesson that is open for more than **20 minutes** is asked whether it is the same lesson; a lesson open for **6 hours** is closed by itself. | I | TC-SCH-5, 6; browser (a lesson left open) |
 | A-21 | let the lecturer choose a **gentle flicker** for the code (white against grey instead of black), kept on his computer; black unless he chooses. | N | TC-QR-13; browser |
+| A-22 | register **one student per phone in a lesson**: refuse a second account that scans from a phone that already registered another student in this lesson, and say why; free the phone when the lecturer removes the student; never refuse a scan because the check could not be made in 1.5 s. | I | TC-STF-4..7; the real store's story (emulator) |
+| A-23 | let the lecturer add, in the lesson, a **new student who is not on the class list** by his name and the e-mail of his Google account: one press puts him on the class list and marks him present; he can be taken out of the lesson and off the list right there. | C | browser (attendance) |
 
 ### 3.2 Comments
 
@@ -129,6 +131,9 @@ a summary and report of the recorded lesson, and a homework check before submitt
 | G-7 | give every screen one clear next step, with words on every button; ask before an action that cannot be taken back (ending a lesson, removing a registration, deleting the photo). | I | browser; the pictures of the [manual](MANUAL_HE.md) |
 | G-8 | let one person try the whole system alone (demo mode): a sample class that registers, a sample class photo, sample answers to a question, and a practice lesson for a student. The sample students leave a lesson in one press, and "start the demo over" is on every page. Demo data never leaves the browser. | N | browser (the demo alone) |
 | G-9 | after an update of the site, give a browser that holds files of the old version one version only: a page that started mixed loads itself again, at most once, with no action from the user. | C | update suite |
+| G-10 | make a lecturer of any Google account by its e-mail, from the lecturer's page (add and remove); never let a lecturer remove himself; accept an e-mail only when Google verified that the account owns it. | C | TC-STF-1..3; TC-WRK-8; the real store's story (emulator) |
+| G-11 | open the real system by default, with one press to a demo that needs no account; on a failed sign-in say in one sentence what happened and what to do (the window was closed or blocked, the page is inside another app, no connection, the site is not allowed). | I | TC-SGN-1, 2; browser (the real sign-in page) |
+| G-12 | show on the page, in words, what the server refused or could not do (a phone has no console). | I | browser (the real sign-in page, no connection) |
 
 ## 4. What is stored
 
