@@ -11,7 +11,7 @@
 //      and not done; without AI it still shows the numbers and the tips.
 // The summary for the students is made by the lecturer page as before.
 
-import { el, fill, toast } from './dom.js';
+import { el, fill, toast, ask } from './dom.js';
 import { t, lang } from './i18n.js';
 import { TALK, parseTranscript, talkStats, tipsFromStats, cuesToText, toPieces, parseCoach, trendRows } from '../core/transcript.js';
 import { aiReady, chat } from '../ai/ai.js';
@@ -86,7 +86,7 @@ export function setupLessonReport(store, getCurrent, getSessions, n)
             toast(t('transcriptBad'), 'warn');
             return;
         }
-        if (text.trim() !== '' && !confirm(t('transcriptReplaceAsk')))
+        if (text.trim() !== '' && !await ask(t('transcriptReplaceAsk'), t('askReplace'), t('cancel')))
         {
             return;
         }

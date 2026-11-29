@@ -20,6 +20,7 @@
 // Run:  node tools/manual_screenshots.cjs        (needs Playwright, see web/test/browser/lesson.cjs)
 
 const { chromium } = require('playwright');
+const { answerQuestions } = require('../web/test/browser/answer.cjs');
 const { spawnSync } = require('child_process');
 const http = require('http');
 const fs = require('fs');
@@ -178,6 +179,7 @@ async function main()
     // fields read 02.12.2026 and 23:59, and the "choose a file" button is in Hebrew.
     const browser = await chromium.launch({ env: Object.assign({}, process.env, { LANGUAGE: 'he', LC_ALL: 'he_IL.UTF-8', LANG: 'he_IL.UTF-8' }) });
     const ctx = await browser.newContext({ deviceScaleFactor: 2, viewport: DESKTOP, locale: 'he-IL', timezoneId: 'Asia/Jerusalem' });
+    await answerQuestions(ctx);          // the pages ask "are you sure?" in a box of their own
     // The lesson of the pictures is a morning lesson: every page of this run reads the same shifted clock.
     const now = new Date();
     const morning = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), LESSON_HOUR_UTC, LESSON_MINUTE);

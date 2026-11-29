@@ -5,7 +5,7 @@
 import { getStore, demoMode, lanMode, modeSuffix } from '../data/store.js';
 import { STORE_ERROR } from '../data/firebase-store.js';
 import { applyLanguage, toggleLanguage, t } from './i18n.js';
-import { el, watchConnection } from './dom.js';
+import { el, watchConnection, ask } from './dom.js';
 
 /**
  * Starts a page for one role: language, top bar, offline banner, and a
@@ -43,7 +43,7 @@ export function startPage(role)
         {
             again.onclick = async () =>
             {
-                if (confirm(t('demoAgainAsk')))
+                if (await ask(t('demoAgainAsk'), t('demoAgain'), t('cancel')))
                 {
                     await store.resetDemo();
                     await store.signOut();          // the guard below then opens the sign-in page

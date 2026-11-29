@@ -30,6 +30,7 @@
 // Run:  npm run test:update      (needs Playwright once: npm i --no-save playwright)
 
 const { chromium } = require('playwright');
+const { answerQuestions } = require('./answer.cjs');
 const https = require('https');
 const fs = require('fs');
 const os = require('os');
@@ -237,6 +238,7 @@ async function visit(visitor, name)
     // and the test server's certificate trusted like a real one, so the cache keeps its files
     const ctx = await chromium.launchPersistentContext(path.join(work, 'profile'),
         { args: ['--ignore-certificate-errors-spki-list=' + trustedKey()], viewport: { width: 1280, height: 900 } });
+    await answerQuestions(ctx);
     const errors = [];
     try
     {

@@ -486,6 +486,13 @@ main .grid > .card:nth-child(4) { animation-delay: .12s; }
 .manual-list { max-height: 260px; overflow-y: auto; margin-top: 6px; }
 .manual-list li { padding: 7px 0; }
 .manual-box .att-empty { padding: 12px 0 0; }
+/* the question before an action that cannot be taken back: a box of the page, not the
+   browser's own pop-up (some browsers block that one and answer "no" by themselves) */
+dialog.ask { border: 0; border-radius: var(--radius-card); padding: 20px; width: min(440px, calc(100vw - 32px)); max-width: none;
+    background: var(--card); color: var(--text); box-shadow: 0 24px 60px rgba(0, 0, 0, .35); }
+dialog.ask::backdrop { background: rgba(0, 0, 0, .45); }
+dialog.ask .ask-text { margin: 0 0 18px; white-space: pre-line; font-size: 1.05rem; line-height: 1.5; overflow-wrap: anywhere; }
+dialog.ask .ask-buttons { justify-content: flex-start; }
 .new-student { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--line); }
 .new-student h3 { margin: 0 0 4px; font-size: .95rem; }
 .new-student input { width: 100%; }

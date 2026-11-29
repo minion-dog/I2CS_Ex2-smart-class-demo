@@ -15,6 +15,7 @@
 // Run:  npm run test:reach      (needs Playwright once: npm i --no-save playwright)
 
 const { chromium } = require('playwright');
+const { answerQuestions } = require('./answer.cjs');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -156,6 +157,7 @@ async function walk(browser, base, width, errors)
 {
     scene = 'a screen ' + width + ' px wide';
     const ctx = await browser.newContext({ viewport: { width: width, height: HEIGHT }, hasTouch: true, isMobile: true });
+    await answerQuestions(ctx);
     // nothing leaves the test: outside hosts are cut, and the private key file is never read
     await ctx.route(/jsdelivr|storage\.googleapis|generativelanguage/, (r) => r.abort());
     await ctx.route('**/js/ai-key.local.js', (r) => r.fulfill({ contentType: 'text/javascript', body: "export const GEMINI_KEY = '';" }));

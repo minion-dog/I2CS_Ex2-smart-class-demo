@@ -10,7 +10,7 @@
 // directly - so the same page runs on real Firebase and in demo mode.
 
 import { startPage, setHero } from './page.js';
-import { el, fill, toast, when, setupTabs, download } from './dom.js';
+import { el, fill, toast, when, setupTabs, download, ask } from './dom.js';
 import { t, lang } from './i18n.js';
 import { NoisyQrDisplay } from './qr-display.js';
 import { showJoinCode, drawQr } from './join.js';
@@ -290,9 +290,15 @@ async function startLesson(title)
 
 $('end-session').onclick = async () =>
 {
-    if (current === null || current.endedAt !== null || !confirm(t('endAsk').replace('{title}', current.title)))
+    if (current === null || current.endedAt !== null)
     {
         return;
+    }
+    const lesson = current;
+    if (!await ask(t('endAsk').replace('{title}', lesson.title), t('endSession'), t('cancel'))
+        || current === null || current.id !== lesson.id || current.endedAt !== null)
+    {
+        return;                         // "no", or meanwhile the screen moved to another lesson or this one ended
     }
     if (recorder)
     {
@@ -613,11 +619,12 @@ function drawAttendanceRows()
             el('td', {}, [el('span', { class: 'badge ' + kind, text: label })]),
             el('td', {}, [el('button', {
                 class: 'secondary small', text: t('remove'),
-                onclick: () =>
+                onclick: async () =>
                 {
-                    if (confirm(t('removeAttAsk').replace('{name}', name)))
+                    const sid = current.id;
+                    if (await ask(t('removeAttAsk').replace('{name}', name), t('remove'), t('cancel')))
                     {
-                        store.setAttendance(current.id, r.email, null);
+                        store.setAttendance(sid, r.email, null);
                     }
                 }
             })])
@@ -1208,7 +1215,12 @@ function showKept()
 
 $('photo-forget').onclick = async () =>
 {
-    if (current === null || photo === null || !confirm(t('photoForgetAsk')))
+    if (current === null || photo === null)
+    {
+        return;
+    }
+    const lesson = current;
+    if (!await ask(t('photoForgetAsk'), t('photoForget'), t('cancel')) || current === null || current.id !== lesson.id || photo === null)
     {
         return;
     }
@@ -1528,7 +1540,7 @@ async function renderRoster()
  */
 async function removeFromRoster(email)
 {
-    if (!confirm(t('removeAsk') + '\n' + email))
+    if (!await ask(t('removeAsk') + '\n' + email, t('remove'), t('cancel')))
     {
         return;
     }
@@ -1621,7 +1633,7 @@ async function addLecturer()
  */
 async function removeLecturer(email)
 {
-    if (!confirm(t('staffRemoveAsk') + '\n' + email))
+    if (!await ask(t('staffRemoveAsk') + '\n' + email, t('remove'), t('cancel')))
     {
         return;
     }
