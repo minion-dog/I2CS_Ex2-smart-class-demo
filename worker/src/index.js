@@ -14,8 +14,9 @@
 //   4. Only then the Worker adds the key and forwards to Gemini.
 //
 // Two kinds of users (decision 28 Nov 2026):
-//   - The lecturer (Firestore lets them read staff/{uid}) may ask anything:
-//     transcript, summary, quiz, class photo.
+//   - A lecturer may ask anything: transcript, summary, quiz, class photo. A lecturer is
+//     an account that Firestore lets read its own document in staff/: staff/{e-mail}
+//     (added on the site, since 29 Nov 2026) or staff/{uid} (made by hand).
 //   - A student may only run the homework check, and only 5 times a day per
 //     assignment. The request names its assignment in the X-SmartClass-Check
 //     header; before calling Gemini the Worker adds 1 to
@@ -43,6 +44,7 @@ export const CHECK_HEADER = 'X-SmartClass-Check';
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models/';
 const FIRESTORE_BASE = 'https://firestore.googleapis.com/v1/';
 const ID = /^[A-Za-z0-9_-]{1,64}$/;      // an assignment id
+const EMAIL = /^[^@/\s]{1,64}@[^@/\s]{1,120}$/;   // the name of a lecturer's document (no "/": it goes into an address)
 const checked = new Map();              // token -> {uid, until}
 const counts = new Map();               // uid -> {minute, n}
 
@@ -99,7 +101,7 @@ export async function handle(request, env, send)
     {
         return json({ error: { message: 'bad request' } }, 400, cors);
     }
-    if (!isCheck && !await isLecturer(token, uid, env.FIREBASE_PROJECT, send))
+    if (!isCheck && !await isLecturer(token, claims, env.FIREBASE_PROJECT, send))
     {
         return json({ error: { message: 'lecturer only' } }, 403, cors);
     }
@@ -329,17 +331,21 @@ export function underLimit(uid, now)
 }
 
 /**
- * Asks Firestore, with the user's own token, for staff/{uid}. Firestore verifies the
- * token and applies our rules (a user may read only their own staff document), so
- * 200 = a real, signed-in lecturer.
+ * Asks Firestore, with the user's own token, for the user's own document in staff/:
+ * first staff/{e-mail} (a lecturer added on the site), then staff/{uid} (made by hand).
+ * Firestore verifies the token and applies our rules (an account may read only its own
+ * two documents, and the e-mail one only when Google verified the address), so
+ * 200 = a real, signed-in lecturer. The e-mail in the token is only used to build the
+ * question; a false one gets "not allowed" from Firestore.
  * @param {string} token - Firebase ID token
- * @param {string} uid - user id from the token
+ * @param {{user_id?:string, sub?:string, email?:string}} claims - the token's payload (not trusted)
  * @param {string} project - Firebase project id
  * @param {function} send - fetch
  * @returns {Promise<boolean>} lecturer
  */
-async function isLecturer(token, uid, project, send)
+async function isLecturer(token, claims, project, send)
 {
+    const uid = claims.user_id || claims.sub;
     const hit = checked.get(token);
     if (hit && hit.until > Date.now())
     {
@@ -349,14 +355,19 @@ async function isLecturer(token, uid, project, send)
     {
         return false;
     }
-    const url = FIRESTORE_BASE + 'projects/' + project + '/databases/(default)/documents/staff/' + uid;
-    const res = await send(url, { headers: { 'Authorization': 'Bearer ' + token } });
-    if (res.status !== 200)
+    const email = String(claims.email || '').toLowerCase();
+    const names = (EMAIL.test(email) ? [encodeURIComponent(email)] : []).concat([uid]);
+    for (const name of names)
     {
-        return false;
+        const url = FIRESTORE_BASE + 'projects/' + project + '/databases/(default)/documents/staff/' + name;
+        const res = await send(url, { headers: { 'Authorization': 'Bearer ' + token } });
+        if (res.status === 200)
+        {
+            checked.set(token, { uid: uid, until: Date.now() + LIMITS.CHECK_TTL_MS });
+            return true;
+        }
     }
-    checked.set(token, { uid: uid, until: Date.now() + LIMITS.CHECK_TTL_MS });
-    return true;
+    return false;
 }
 
 /**

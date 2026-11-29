@@ -42,6 +42,10 @@ BUGS = [
      "return s.endedAt === null && now - s.startedAt > LESSON.MAX_HOURS * 3600 * 1000;", "return false;", "js"),
     ("a student who asked for a box is held in the class photo", "web/js/core/faces.js",
      "        return 'asked';", "        return 'mark';", "js"),
+    ("one phone registers two students in a lesson", "web/js/core/staff.js",
+     "return lock.uid === myUid ? 'mine' : 'used';", "return 'mine';", "js"),
+    ("a lecturer can remove himself, and the list can be left empty", "web/js/core/staff.js",
+     "canRemove: byEmail && !mine", "canRemove: byEmail", "js"),
 ]
 
 

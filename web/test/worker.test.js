@@ -16,9 +16,10 @@ function jwt(claims)
 }
 
 /**
- * Fake Google. Firestore: staff/{uid} is readable only with the lecturer's token;
- * a check counter can be read by its owner and written only by a student of the
- * class (like our rules). Gemini echoes.
+ * Fake Google. Firestore: an account reads only its own documents of staff/, the one
+ * named by its e-mail and the one named by its uid, and only when they exist (like our
+ * rules); a check counter can be read by its owner and written only by a student of the
+ * class. Gemini echoes.
  * @param {object[]} log - every call lands here
  * @param {Map<string,object>} [docs] - the fake Firestore documents (url -> body)
  * @returns {function} fetch
@@ -46,7 +47,10 @@ function fakeGoogle(log, docs)
         }
         if (url.includes('firestore'))
         {
-            return new Response('{}', { status: token.includes(LECTURER) ? 200 : 403 });
+            // staff/{name}: 200 only for the token's own e-mail or uid, when that document exists
+            const name = decodeURIComponent(url.split('/staff/')[1] || '');
+            const mine = STAFF_DOCS.find((d) => token.includes(d.token) && d.name === name);
+            return new Response('{}', { status: mine ? 200 : (name === '' ? 403 : 404) });
         }
         return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] }), { status: 200 });
     };
@@ -54,6 +58,10 @@ function fakeGoogle(log, docs)
 
 const exp = Math.floor(Date.now() / 1000) + 3600;
 const LECTURER = jwt({ aud: 'oop-ex2', user_id: 'LECT1', exp: exp });
+// a lecturer who was added on the site: the document is named by the e-mail (in lower case)
+const LECTURER_BY_MAIL = jwt({ aud: 'oop-ex2', user_id: 'LECT2', email: 'Dana.Levi@Gmail.com', email_verified: true, exp: exp });
+/** The fake Firestore's staff/ documents, each readable only with its owner's token. */
+const STAFF_DOCS = [{ token: LECTURER, name: 'LECT1' }, { token: LECTURER_BY_MAIL, name: 'dana.levi@gmail.com' }];
 const STUDENT = jwt({ aud: 'oop-ex2', user_id: 'STUD1', exp: exp });
 const VISITOR = jwt({ aud: 'oop-ex2', user_id: 'VISIT1', exp: exp });      // signed in, but not in the class
 
@@ -227,4 +235,27 @@ test('TC-WRK-7: the page names the assignment of a check in the header', async (
     }
     assert.equal(seen[0].headers[CHECK_HEADER], 'hw1');
     assert.ok(!(CHECK_HEADER in seen[1].headers), 'the lecturer\'s requests carry no check header');
+});
+
+test('TC-WRK-8: a lecturer who was added on the site by e-mail is a lecturer for the Worker too', async () =>
+{
+    const log = [];
+    const res = await handle(post(LECTURER_BY_MAIL, SITE), ENV, fakeGoogle(log));
+    assert.equal(res.status, 200);
+    const asked = log.filter((l) => l.url.includes('/staff/')).map((l) => decodeURIComponent(l.url.split('/staff/')[1]));
+    assert.deepEqual(asked, ['dana.levi@gmail.com'], 'asked by the e-mail in lower case, with the account\'s own token');
+    assert.ok(log.filter((l) => l.url.includes('/staff/')).every((l) => l.init.headers.Authorization === 'Bearer ' + LECTURER_BY_MAIL));
+
+    // a student whose token carries an e-mail is asked about twice (e-mail, uid) and refused
+    const student = jwt({ aud: 'oop-ex2', user_id: 'STUD9', email: 'student@gmail.com', email_verified: true, exp: exp });
+    const log2 = [];
+    assert.equal((await handle(post(student, SITE), ENV, fakeGoogle(log2))).status, 403);
+    assert.equal(log2.filter((l) => l.url.includes('/staff/')).length, 2);
+    assert.ok(!log2.some((l) => l.url.includes('generativelanguage')), 'Gemini was never called');
+
+    // an "e-mail" with a slash can never become part of the address that is asked
+    const odd = jwt({ aud: 'oop-ex2', user_id: 'STUD8', email: 'a/../../config/ai@x.y', email_verified: true, exp: exp });
+    const log3 = [];
+    assert.equal((await handle(post(odd, SITE), ENV, fakeGoogle(log3))).status, 403);
+    assert.deepEqual(log3.filter((l) => l.url.includes('firestore')).map((l) => l.url.split('/documents/')[1]), ['staff/STUD8']);
 });

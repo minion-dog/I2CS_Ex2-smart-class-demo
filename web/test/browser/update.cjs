@@ -123,6 +123,8 @@ function makeYesterday(dir, visitor)
     }
     change(path.join(dir, 'js', 'ui', 'page.js'), [['if (!window.scUpdate)', visitor === 2 ? "if ('serviceWorker' in navigator)" : 'if (false)'],
         ["script.src = 'js/update.js';", "script.src = 'js/none.js';" + (visitor === 2 ? " navigator.serviceWorker.register('sw.js').catch(() => {});" : '')]]);
+    // (the sign-in page's script gives update.js to an old page too, since 29 Nov; yesterday's did not)
+    change(path.join(dir, 'js', 'ui', 'login.js'), [['if (!window.scUpdate)', 'if (false)']]);
     if (visitor === 2)
     {
         change(path.join(dir, 'sw.js'), [['    self.skipWaiting();\n', ''], ["FILES.map((f) => new Request(f, { cache: 'reload' }))", 'FILES'],
@@ -222,7 +224,9 @@ async function visit(visitor, name)
         const page = await ctx.newPage();
         page.on('pageerror', (e) => errors.push(e.message));
         page.on('dialog', (d) => d.accept().catch(() => {}));
-        await page.goto(server.url + 'index.html');
+        // the demo door: the update's mechanics are the same in every mode, and the real
+        // mode needs Google's servers, which a test must not depend on
+        await page.goto(server.url + 'index.html?demo=1');
         await page.waitForSelector('#demo-login:not([hidden])');
         await page.click('#demo-lecturer');
         await page.waitForURL(/lecturer/);

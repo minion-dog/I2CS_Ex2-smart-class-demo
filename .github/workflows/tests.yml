@@ -27,3 +27,35 @@ jobs:
         run: npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
       - name: Every suite, and the short report
         run: node tools/test_report.cjs --ci
+
+  # The real store (web/js/data/firebase-store.js) and our security rules (firestore.rules),
+  # against Google's own Firestore emulator: every "a student cannot..." check runs here.
+  # (Our computers run the same story on a pretend database, without the rules.)
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # the emulator is a Java program
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Google's Firestore emulator and its test library (pinned versions)
+        run: npm i --no-save firebase@10.14.1 @firebase/rules-unit-testing@3.0.4 firebase-tools@15.37.0
+      - name: The real store and the security rules
+        run: |
+          set -o pipefail
+          npx firebase emulators:exec --only firestore --project demo-smartclass "node web/test/rules/real-store.mjs" | tee rules-run.txt
+      - name: The short report
+        if: always()
+        run: |
+          {
+            echo '### The real store and the security rules (Google emulator)'
+            echo '```'
+            grep -E '^(ok |FAIL |# |  FAILED)' rules-run.txt || echo 'the run did not start'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

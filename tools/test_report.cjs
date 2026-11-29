@@ -111,6 +111,13 @@ const SUITES = [
         failed: (o) => namesOf(o, /^(?:FAIL|ERROR): (.+)$/gm)
     },
     {
+        // the real store (Firebase) through a whole lesson; with Google's emulator (GitHub) also the rules
+        key: 'realstore', name: 'Real store', when: 'always',
+        cmd: process.execPath, args: ['web/test/rules/real-store.mjs'], cwd: ROOT,
+        total: (o) => numberOf(o, /^# real-store checks (\d+)/m), pass: (o) => numberOf(o, /^# real-store checks \d+ · pass (\d+)/m),
+        failed: (o) => namesOf(o, /^\s*FAILED: (.+)$/gm)
+    },
+    {
         key: 'browser', name: 'Browser lessons', when: 'full', missing: hasPlaywright() ? null : NEED_PW,
         cmd: process.execPath, args: ['web/test/browser/lesson.cjs'], cwd: ROOT,
         total: (o) => numberOf(o, /^# browser checks (\d+)/m), pass: (o) => numberOf(o, /^# browser checks \d+ · pass (\d+)/m),

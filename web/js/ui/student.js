@@ -309,6 +309,13 @@ async function mark(send)
             setResult(t('scanOffline'), 'error');
             return;
         }
+        if (e.message === 'phone-used')
+        {
+            // one phone, one student per lesson (the real site): this phone already
+            // registered another student, so this scan was not registered
+            setResult(t('scanPhoneUsed'), 'error');
+            return;
+        }
         // 'bad-code': the code is older than the current + previous one (5 s each), or it is
         // not a code of this lecture.
         setResult(e.message === 'bad-code' ? t('scanExpired') : t('scanBad') + ' (' + e.message + ')', 'error');
