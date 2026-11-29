@@ -1,6 +1,6 @@
 // Tests for the "QR you can't photograph" v2 (core/noisyqr.js): the flicker code.
 // A simulated hand-held 30 fps camera films the screen (exposure blends phases,
-// sensor noise, hand shake). TC-QR-1..14; TC-QR-13 and 14 film the yellow code with a
+// sensor noise, hand shake). TC-QR-1..15; TC-QR-13 to 15 film the yellow code with a
 // camera that sees colour (color-camera.js). Run: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -631,4 +631,50 @@ test('TC-QR-14: the engine chooses by itself: black in brightness, yellow in blu
     assert.ok(step(NOISE.LOOKS.yellow) < 0.1 && Math.min(luminance(NOISE.LOOKS.yellow.light), luminance(NOISE.LOOKS.yellow.dark)) >= 0.8,
         'yellow: step ' + step(NOISE.LOOKS.yellow));
     assert.ok(step(NOISE.LOOKS.black) >= 0.1, 'black is a flash (why the switch exists)');
+});
+
+test('TC-QR-15: a room that flickers in brightness does not hold the scanner, and a picture that fails 3 reads in a row makes way for the other one', () =>
+{
+    // Maor's real-phone test (29 Nov): the bright screen against a darker wall makes an edge,
+    // and a shaking hand makes it change in brightness; the brightness picture looked stronger,
+    // was chosen, and could not read. Here the room around the code is a grey that jumps to a
+    // random brightness every frame (grey: the blue picture does not see it).
+    const film = filmColour(11, THREE_SECONDS, 0, NOISE.LOOKS.yellow);
+    const side = film.side;
+    const rng = seededRandom(99);
+    const room = (x, y) => x < ROOM || y < ROOM || x >= side - ROOM || y >= side - ROOM;
+    const frames = film.frames.map((f) =>
+    {
+        const out = Uint8ClampedArray.from(f);
+        const level = Math.floor(rng() * 256);
+        for (let y = 0; y < side; y++)
+        {
+            for (let x = 0; x < side; x++)
+            {
+                if (room(x, y))
+                {
+                    const i = (y * side + x) * 4;
+                    out[i] = level;
+                    out[i + 1] = level;
+                    out[i + 2] = level;
+                }
+            }
+        }
+        return out;
+    });
+    assert.deepEqual(engineReads(frames, side), { text: TEXT, channel: CHANNELS.BLUE });
+    // the rule itself: a reader that never succeeds; the picture changes after every 3 failed reads
+    const engine = new ScanEngine(side, () => null);
+    const tried = [];
+    for (let k = 0; k < frames.length; k++)
+    {
+        const out = engine.handle({ rgba: frames[k], gen: 1, reset: k === 0, decode: k % 3 === 0 });
+        if (out !== null && out.ready && out.box !== null)
+        {
+            tried.push(out.channel === CHANNELS.LUMA ? 'L' : 'B');
+        }
+    }
+    const runs = tried.join('').match(/L+|B+/g);
+    assert.ok(runs.length >= 3, 'the pictures alternate: ' + tried.join(''));
+    assert.ok(runs.slice(0, -1).every((r) => r.length === CHANNELS.SWITCH_AFTER), 'every ' + CHANNELS.SWITCH_AFTER + ' failures: ' + tried.join(''));
 });

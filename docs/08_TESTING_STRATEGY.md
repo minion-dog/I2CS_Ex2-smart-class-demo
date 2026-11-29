@@ -30,7 +30,7 @@ The design stands on a few promises. Each has tests that fail if the promise bre
 
 | Level | What runs | How to run | Size |
 |---|---|---|---|
-| **Logic** | The pure functions of `web/js/core`, the prompts, the AI Worker. No browser, no network, no packages. | `npm test` | 124 tests, about 50 s (the colour camera films the yellow code) |
+| **Logic** | The pure functions of `web/js/core`, the prompts, the AI Worker. No browser, no network, no packages. | `npm test` | 125 tests, about 45 s (the colour camera films the yellow code) |
 | **Camera simulation** | Inside the logic tests: the code is "filmed" by a simulated phone at 30 pictures a second, with sensor noise, a shaking hand and a small far code. Attacks: one photo, joined photos (3 to 90), a burst of 3, a frozen picture. The yellow code (the gentle switch) is filmed by a camera that sees colour (light adds up, a phone that over-exposes the screen, colour at half the resolution) and attacked in red, green, blue and brightness. | `npm test` | 14 of the 124 |
 | **Rules** | The local server's rules, one action at a time: who may do what, and what each user is sent. The same checks as `firestore.rules`. | `python -m unittest server/test_server.py` | 23 tests, about 1 s |
 | **The real store and Firebase's rules** | A whole lesson with eight Google accounts (two lecturers, four students, a visitor, an address that is not verified) through the real store's own methods: the lecturers list, the class list, asking to join the class, the code and the scan, one phone per student, the class photo, comments and emojis, a question, the recorded lesson, homework with a PDF in pieces and five AI checks, the course page (the course's name, a recording link, a submission with a PDF, the AI's review kept for the student), the end of the lesson. Then what a cheater tries straight against the database. On GitHub it runs on **Google's own Firestore emulator with our `firestore.rules`**; on our computers on a pretend database in memory (`pretend-firestore.mjs`: Firestore's own limits, no rules), so the store's code runs on every commit. | `npm run test:real` (here); `npm run test:rules` (with the emulator: Java 21 and `firebase-tools`) | 128 checks here; 236 with the emulator |
@@ -41,7 +41,7 @@ The design stands on a few promises. Each has tests that fail if the promise bre
 | **Two devices** | The lecturer's PC and two phones are separate browsers that share only the network, with the real local server over HTTPS: one day with two lessons, the class photo in its pop-up, the course page. | `npm run test:devices` | 19 checks, about 25 s |
 | **Phone screen** | On screens 360 and 390 px wide, through the sign-in page, the lecturer's lesson with a full class, the photo, a question, every tab, and the student's pages: every control that is shown is whole on the screen with no sideways scroll, a tap in its middle reaches it, and a button is at least 30 px high. | `npm run test:reach` | 33 checks, about 1 minute |
 | **Update** | One browser profile uses version A of the site; the server (https, "keep 10 minutes", like GitHub) switches to version B; the visitor refreshes. Three visitors: no service worker, yesterday's, today's. The page must work again by itself. | `npm run test:update` | 4 checks, about 20 s |
-| **Planted bugs** | Eighteen bugs are planted one at a time in a copy of the project; a test must catch each. | `python tools/planted_bugs.py` | 18 of 18 caught |
+| **Planted bugs** | Nineteen bugs are planted one at a time in a copy of the project; a test must catch each. | `python tools/planted_bugs.py` | 19 of 19 caught |
 | **Real phones** | The lecturer's computer and board, several phones, front and back rows. | By hand, checklist in section 6 | |
 | **Real AI** | The real service with our private key, through our own pages. | By hand | |
 
@@ -134,6 +134,8 @@ phone films is the one the PC really published to the server.
 | A recording link may be page code (`javascript:`) | TC-CRS-2, 4 |
 | The lecturer gets the students' AI reviews (local server) | TC-SRV-24 |
 | A student who must scan lands on his course page | TC-CRS-5 |
+| The scanner looks at brightness only (the yellow code is not read) | TC-QR-13, 14, 15 |
+| The scanner never leaves its first picture (an edge in brightness holds it) | TC-QR-14, 15 |
 
 ## 6. Tests by class
 
@@ -163,7 +165,7 @@ What the tests of the main classes show:
 
 | Suite | Result |
 |---|---|
-| Logic and camera simulation (`npm test`) | 124 of 124 |
+| Logic and camera simulation (`npm test`) | 125 of 125 |
 | Rules and the automatic class (`unittest`) | 23 of 23 |
 | The real store (a pretend database here) | 128 of 128 checks |
 | The real store and Firebase's rules (Google's emulator, on GitHub) | 236 checks on the push of this version (212 of 212 before the course page) |
@@ -173,7 +175,7 @@ What the tests of the main classes show:
 | Update of the site in a browser that holds the old version | 4 of 4 checks |
 | One day on two devices with the real local server | 19 of 19 checks |
 | The real mode on four devices (Google replaced by stand-ins) | 18 of 18 checks |
-| Planted bugs | 18 of 18 caught |
+| Planted bugs | 19 of 19 caught |
 | Hebrew and English texts | the same 556 keys in both |
 
 Measured:
@@ -258,6 +260,46 @@ the softer the ground, the less blue changes, for the eye and for the camera ali
 pays where nothing is over-exposed: near, in a dim room, 4 of 6 within 3 s. In a dark room the phone
 clips the ground's blue to white anyway, and what counts is that the squares have none: every yellow
 pair reads there, the beige does not. If real phones struggle near, yellow on cream (C) is the step back.
+
+**The fourth measurement: Maor's phone (29 Nov, decision 52).** On Maor's phone the pale yellow code
+was read only from a narrow distance, and slowly; then "it got slower in the black and white too" (he
+found our message of 25 Nov, when the second thread had made reading fast). Two causes:
+
+- **The wall around the screen.** The bright screen against a darker wall makes an edge, and a shaking
+  hand makes that edge change in brightness, so the brightness picture looked stronger and was chosen
+  again and again while the code was in the blue one. The colour camera, near, a shaking hand, the
+  wall in the picture, 12 runs of 3 s:
+
+| The code | The engine Maor tested | Now |
+|---|---|---|
+| Black, a dim room (a noisy camera) | 12/12 · 0.8 s | 12/12 · 0.8 s |
+| Black, a lit room | 12/12 · 0.8 s | 12/12 · 0.8 s |
+| Pale yellow, a dim room | **8/12 · 1.8 s** | **12/12 · 1.0 s** |
+| Pale yellow, a lit room | 12/12 · 0.8 s | 12/12 · 0.8 s |
+
+  Now the blue picture is blue minus brightness (what all colours share cancels: noise, the room's
+  light, the edge), blue is read first when its code is at least half as strong, and a picture that
+  fails 3 reads in a row makes way for the other one (TC-QR-15).
+- **The work per frame.** The blue picture was full-size and made for every frame: almost 3 times the
+  work of 25 Nov, for the black code too. `node tools/scan_speed.cjs` films the board in Chromium with
+  the processor 6 times slower (a mid-range phone) and the work on the page's own thread, where every
+  bit of work counts (5 scans a cell, the median):
+
+| The version | Black | The gentle code |
+|---|---|---|
+| 25 Nov (the second thread came; no yellow yet) | 2.6 s | – |
+| Maor's test (two full-size pictures every frame) | **5.1 s** | **11.4 s** |
+| Now | 2.6 s | 4.7 s |
+
+  Now the blue picture is half the size (phones send colour at half the resolution: nothing is lost,
+  a quarter of the work), and it is made only when the camera sees strong yellow, so the black code
+  costs what it cost on 25 Nov. On the second thread the four versions read alike in this measurement
+  (2.2 to 2.4 s): here the page also draws the board and sends fewer frames than a phone would, so the
+  second thread was never the slowest part.
+- **Tried and taken out:** letting a slow phone skip the frames that waited too long. Its own test
+  showed that the code is read from every 2nd frame (15 a second) but not from every 3rd (0 of 4 in the
+  camera simulation): between two pictures 0.1 s apart a dark square changes 3 times as often, and the
+  difference from a light square fades. Skipping could stop the reading altogether.
 
 ## 8. Checks by hand, and what is not covered
 

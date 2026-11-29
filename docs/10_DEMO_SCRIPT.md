@@ -27,7 +27,7 @@ what the class is seeing. Four slides only; the rest is the live system.
 | 2:40 | "Upload a transcript": the file of our 3-minute recording. Four numbers appear at once. Then "Summary for students", then "Report for the lecturer". | "This is the text file Zoom saves next to a recording. Pace and filler words are counted here, with no AI, so they are the same every time. The summary is for the students. The report is for the lecturer only: what was not clear, what he promised and did not do." |
 | 3:30 | A student's course page: the assignment, our repository link, "Submit and get the AI review". The list: met, partly, missing, and the line of what was taken out before the AI read it. | "The lecturer only uploads a PDF and a date, as today. Every submission gets the AI's review, kept for the student only: what is missing, compared with the class with no names. Before the work reaches the AI, the student's ID number, e-mail, phone and name are taken out; that idea is Maayan Cohen's, from our class. Five a day, and never a grade." |
 | 4:20 | "Attendance sheet": the rows, and under them registered / in the photo / mismatch. "Download XLSX". Then "End the lesson". | "This is what the lecturer keeps: an Excel sheet, and the lessons where the numbers did not match." |
-| 4:40 | **Slide 2:** the block diagram. **Slide 3:** the numbers of the tests. **Slide 4:** QR to GitHub. | "One website, logic apart from the pages, three places for the data. 124 and 23 tests, forty automatic students, a whole day on separate devices, and Firebase's own rules run on Google's emulator on every push: 236 checks. Eighteen planted bugs caught. Everything is in the repository." |
+| 4:40 | **Slide 2:** the block diagram. **Slide 3:** the numbers of the tests. **Slide 4:** QR to GitHub. | "One website, logic apart from the pages, three places for the data. 125 and 23 tests, forty automatic students, a whole day on separate devices, and Firebase's own rules run on Google's emulator on every push: 236 checks. Nineteen planted bugs caught. Everything is in the repository." |
 
 Waiting for the AI (about 10 s for the summary, 25 s for the check) is talking time. If it takes longer, open the lesson "backup".
 
@@ -39,7 +39,7 @@ With no internet: [SmartClass_slides.pdf](slides/SmartClass_slides.pdf), the sam
 
 1. **SmartClass**: one line ("one site for the lesson: attendance, comments, polls, lesson report, homework check"), our names, a QR to the site.
 2. **How it is built**: the block diagram of [05_COMPONENTS.md](05_COMPONENTS.md).
-3. **How we know it works**: 124 + 23 tests · 40 automatic students · lessons in a real browser (76 checks) · the course page and the AI's review (31 checks) · one day on separate devices (19 checks) · the real store and Firebase's rules on Google's emulator (236 checks) · 18 planted bugs caught · a photo never registers.
+3. **How we know it works**: 125 + 23 tests · 40 automatic students · lessons in a real browser (76 checks) · the course page and the AI's review (31 checks) · one day on separate devices (19 checks) · the real store and Firebase's rules on Google's emulator (236 checks) · 19 planted bugs caught · a photo never registers.
 4. **Questions**: a QR to the repository.
 
 ## 4. If something fails

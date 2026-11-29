@@ -6,6 +6,7 @@ The script copies the project to a temporary folder, plants the bug there, runs 
 tests, and prints which test caught it. The real files are never changed.
 
 Run:  python tools/planted_bugs.py        (needs Node 18+ and Python 3.10+)
+      python tools/planted_bugs.py scanner    only the bugs whose description has that word
 """
 
 import pathlib
@@ -56,6 +57,8 @@ BUGS = [
      "return lessonOpen && (step === 'scan' || step === 'mark') ? 'lesson' : 'course';", "return 'course';", "js"),
     ("the scanner looks at brightness only (the yellow code is not read)", "web/js/core/scan-engine.js",
      "constructor(side, read, channels = [CHANNELS.LUMA, CHANNELS.BLUE])", "constructor(side, read, channels = [CHANNELS.LUMA])", "js"),
+    ("the scanner never leaves its first picture (an edge in brightness holds it)", "web/js/core/scan-engine.js",
+     "if (this.misses >= CHANNELS.SWITCH_AFTER && found.length > 1)", "if (false)", "js"),
 ]
 
 
@@ -70,12 +73,14 @@ def failing_tests(copy: pathlib.Path, kind: str) -> list[str]:
 
 
 def main() -> int:
-    """Plants every bug in turn; returns 0 when each one was caught."""
+    """Plants every bug in turn (or those whose description has the word given); returns 0 when each one was caught."""
+    words = sys.argv[1:]
+    bugs = [b for b in BUGS if all(w.lower() in b[0].lower() for w in words)]
     missed = 0
     with tempfile.TemporaryDirectory() as tmp:
         copy = pathlib.Path(tmp) / "project"
         shutil.copytree(ROOT, copy, ignore=SKIP)
-        for what, path, good, bad, kind in BUGS:
+        for what, path, good, bad, kind in bugs:
             target = copy / path
             source = target.read_text(encoding="utf-8")
             if source.count(good) != 1:
@@ -92,7 +97,7 @@ def main() -> int:
             else:
                 print(f"NOT CAUGHT   {what}")
                 missed += 1
-    print(f"# planted {len(BUGS)} · caught {len(BUGS) - missed} · missed {missed}")
+    print(f"# planted {len(bugs)} · caught {len(bugs) - missed} · missed {missed}")
     return 0 if missed == 0 else 1
 
 

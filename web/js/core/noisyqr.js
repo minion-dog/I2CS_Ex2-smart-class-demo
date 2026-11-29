@@ -186,11 +186,13 @@ export class ChangeMap
      * Creates the map.
      * @param {number} length - pixels per frame
      * @param {number} capacity - frames to look at
+     * @param {number} [blurSigma] - how much image() smooths square edges (a smaller picture, a smaller blur)
      */
-    constructor(length, capacity)
+    constructor(length, capacity, blurSigma = NOISE.BLUR_SIGMA)
     {
         this.length = length;
         this.capacity = capacity;
+        this.blurSigma = blurSigma;
         this.reset();
     }
 
@@ -398,7 +400,7 @@ export class ChangeMap
             const a = Math.min(1, Math.max(0, (mean[i] - lo) / span));
             img[i] = inside[i] ? 255 * a : 0;   // much change -> white, still -> black
         }
-        const blurred = gaussianBlur(img, side, side, NOISE.BLUR_SIGMA);
+        const blurred = gaussianBlur(img, side, side, this.blurSigma);
         const t = otsu(blurred.filter((v, i) => inside[i]));
         const out = new Uint8ClampedArray(this.length);
         for (let i = 0; i < this.length; i++)
