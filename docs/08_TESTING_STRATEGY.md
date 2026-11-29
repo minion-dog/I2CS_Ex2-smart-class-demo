@@ -255,7 +255,8 @@ almost blend in".
 | **D yellow on pale yellow (chosen)** | 0.0% · 35% | 6/6 · 0.8 s | **4/6 · 1.8 s** | 6/6 · 1.8 s | 6/6 · 1.8 s | 6/6 · 1.7 s |
 | E beige squares on white | 32% (a flash) · 60% | 6/6 · 0.8 s | 6/6 · 1.3 s | 6/6 · 1.7 s | **0/6** | **0/6** |
 
-The colour jump is how much blue comes and goes, as a part of yellow on white. What we took from it:
+The colour jump is how much blue comes and goes, as a part of yellow on white. (Measured with the engine of
+decision 51; decision 52 changed the engine: the fourth measurement.) What we took from it:
 the softer the ground, the less blue changes, for the eye and for the camera alike, so the pale ground
 pays where nothing is over-exposed: near, in a dim room, 4 of 6 within 3 s. In a dark room the phone
 clips the ground's blue to white anyway, and what counts is that the squares have none: every yellow
@@ -291,9 +292,12 @@ found our message of 25 Nov, when the second thread had made reading fast). Two 
 | Maor's test (two full-size pictures every frame) | **5.1 s** | **11.4 s** |
 | Now | 2.6 s | 4.7 s |
 
-  Now the blue picture is half the size (phones send colour at half the resolution: nothing is lost,
-  a quarter of the work), and it is made only when the camera sees strong yellow, so the black code
-  costs what it cost on 25 Nov. On the second thread the four versions read alike in this measurement
+  Now the blue picture is half the size (phones send colour at half the resolution: a quarter of the
+  work), and it is made only when the camera sees strong yellow, so the black code costs what it cost
+  on 25 Nov. The price of half the size, at the back of the room (the code 15% of the picture, 6 runs):
+  with a 720p camera the pale code is read 0 of 6 (a full-size picture: 5 of 6); with 1080p, which the
+  scanner asks the phone for, 6 of 6 (the dark room, over-exposed: 6 of 6). A phone that sends only
+  720p needs the zoom (+) there. Reading the small picture enlarged did not help (tried). On the second thread the four versions read alike in this measurement
   (2.2 to 2.4 s): here the page also draws the board and sends fewer frames than a phone would, so the
   second thread was never the slowest part.
 - **Tried and taken out:** letting a slow phone skip the frames that waited too long. Its own test

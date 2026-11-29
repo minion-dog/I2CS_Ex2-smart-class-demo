@@ -6,19 +6,19 @@ measures the time, and adds one row here. GitHub runs the same command on every 
 
 ## Last run: everything passes
 
-- **When:** 2026-11-29 11:40 UTC · **code:** `7ecc76f`
-- **Logic:** 124 of 124 in 50 s
+- **When:** 2026-11-29 13:35 UTC · **code:** `721540b`
+- **Logic:** 125 of 125 in 57 s
 - **Local server:** 23 of 23 in 1.2 s
-- **Real store:** 128 of 128 in 0.1 s
-- **Browser lessons:** 76 of 76 in 81 s
-- **Two devices:** 19 of 19 in 18 s
+- **Real store:** 128 of 128 in 0.2 s
+- **Browser lessons:** 76 of 76 in 69 s
+- **Two devices:** 19 of 19 in 19 s
 - **Real mode:** 18 of 18 in 12 s
-- **Course page:** 31 of 31 in 7.6 s
+- **Course page:** 31 of 31 in 7.3 s
 - **Phone screen:** 33 of 33 in 57 s
-- **Update:** 4 of 4 in 19 s
-- **Planted bugs:** 18 of 18 in 10 min 50 s
+- **Update:** 4 of 4 in 18 s
+- **Planted bugs:** 19 of 19 in 12 min 5 s
 - **Warnings printed by the tools:** 0
-- **Against the run before:** Logic: 123 → 124 checks. Logic: slower, 26 s → 50 s. Planted bugs: 17 → 18 checks. Planted bugs: slower, 5 min 47 s → 10 min 50 s.
+- **Against the run before:** Logic: 124 → 125 checks. Planted bugs: 18 → 19 checks.
 
 ## Every run (newest first)
 
@@ -26,6 +26,7 @@ A cell is "passed/all · time". "–" means the suite was not part of that run (
 
 | When (UTC) | Code | Logic | Local server | Real store | Browser lessons | Two devices | Real mode | Course page | Phone screen | Update | Planted bugs | Warnings | All together |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2026-11-29 13:35 | `721540b` | 125/125 · 57 s | 23/23 · 1.2 s | 128/128 · 0.2 s | 76/76 · 69 s | 19/19 · 19 s | 18/18 · 12 s | 31/31 · 7.3 s | 33/33 · 57 s | 4/4 · 18 s | 19/19 · 12 min 5 s | 0 | 16 min 6 s |
 | 2026-11-29 11:40 | `7ecc76f` | 124/124 · 50 s | 23/23 · 1.2 s | 128/128 · 0.1 s | 76/76 · 81 s | 19/19 · 18 s | 18/18 · 12 s | 31/31 · 7.6 s | 33/33 · 57 s | 4/4 · 19 s | 18/18 · 10 min 50 s | 0 | 14 min 57 s |
 | 2026-11-29 09:32 | `563ed60+` | 123/123 · 26 s | 23/23 · 1.2 s | 128/128 · 0.2 s | 76/76 · 68 s | 19/19 · 17 s | 18/18 · 11 s | 31/31 · 6.8 s | 33/33 · 56 s | 4/4 · 18 s | 17/17 · 5 min 47 s | 0 | 9 min 11 s |
 | 2026-11-29 07:57 | `4c4ca61+` | 107/107 · 26 s | 22/22 · 1.1 s | 116/116 · 0.1 s | 76/76 · 71 s | 18/18 · 23 s | 18/18 · 11 s | – | 29/29 · 60 s | 4/4 · 18 s | 13/13 · 4 min 9 s | 0 | 7 min 39 s |
