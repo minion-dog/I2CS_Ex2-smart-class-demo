@@ -1477,6 +1477,7 @@ $('face-save').onclick = async () =>
         await store.savePhoto(current.id, { v: v, image: draft.image, boxes: editView.boxes, aspect: draft.aspect });
         await store.updateSession(current.id, { headcount: keptCount({ v: v, boxes: editView.boxes }, attendanceNow, Date.now()) });
         draft = null;
+        drawPhotoButton();                  // "not saved" goes away at once; the count follows when the photo arrives
         $('face-edit').hidden = true;
         $('face-status').textContent = '';
         closePhoto();                       // done: back to the lesson; the button now shows who marked
