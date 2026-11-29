@@ -9,22 +9,24 @@ One website for a physical lesson, with the five features of the assignment:
 | Attendance | A flickering code that a photo cannot copy; one class photo; "registered 38 · in the photo 32"; each student marks himself and is never held by the site; the lecturer adds a student by his name; an Excel sheet with a mismatch mark per lesson |
 | Comments | With a name or without, for everyone or for the lecturer, during the lesson or only after it; an Excel file |
 | Polls | One tap on a ready question; closes after two minutes; live counts on the board |
-| Recorded lesson | Zoom's text file in; a short summary for students and a one-screen report for the lecturer out; pace and filler words counted with no AI |
-| Homework | The lecturer gives a PDF and a date; the student checks his work against it before submitting, with no grade, compared with the class without names |
+| Recorded lesson | Zoom's text file in; a short summary for students and a one-screen report for the lecturer out; pace and filler words counted with no AI; the recording's link on the students' course page |
+| Homework | The lecturer gives a PDF and a date; every submission gets the AI's review, kept for the student only, with no grade, compared with the class without names; the student's ID, e-mail, phone and name are taken out before the AI reads the work |
+| The student's course page | Where he lands after the scan: his attendance in every lesson, each lesson's recording, summary, transcript and questions, and the assignments |
 
 ## 2. How we know it works
 
 | Check | Result |
 |---|---|
-| Logic tests | 107 of 107 |
-| Rules tests, including 40 automatic students at once | 22 of 22 |
-| The real store and Firebase's rules on Google's own emulator (a whole lesson with ten accounts, and every cheat) | 212 of 212 checks |
+| Logic tests | 123 of 123 |
+| Rules tests, including 40 automatic students at once | 23 of 23 |
+| The real store and Firebase's rules on Google's own emulator (a whole lesson with ten accounts, and every cheat) | 236 checks on GitHub |
 | The live site's real mode on four devices, Google replaced by stand-ins | 18 of 18 checks |
 | Automatic lessons in a real browser (a lecturer and students, the camera replaced by a picture of the board) | 76 of 76 checks |
-| One day with two lessons on separate devices and the real local server | 18 of 18 checks |
-| Every control on a phone-size screen can be reached | 29 of 29 checks |
+| One day with two lessons on separate devices and the real local server | 19 of 19 checks |
+| The class photo pop-up, the course page and the AI's review (no ID reaches the AI) | 31 of 31 checks |
+| Every control on a phone-size screen can be reached | 33 of 33 checks |
 | An update of the site in a browser that still holds the old version | 4 of 4 checks |
-| Thirteen planted bugs | 13 of 13 caught |
+| Seventeen planted bugs | 17 of 17 caught |
 | A photo, joined photos, a film sent to a friend | Never registered |
 | Real phones | The scanner reads the code; a normal camera sees blur |
 

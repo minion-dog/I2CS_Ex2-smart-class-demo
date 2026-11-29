@@ -25,11 +25,14 @@ One website. It opens from a link on any phone or computer; nothing is installed
 | 1 | **Attendance** (the main feature) | Students scan a code on the board that a photo cannot copy; the lecturer takes one photo of the class; the system counts the people and shows "registered 38 · in the photo 32". |
 | 2 | **Comments** | A student writes a short note during or after the lesson, with a name or without. |
 | 3 | **A question for the class** | One tap on "Did you understand?"; it opens on every phone and closes by itself after two minutes. |
-| 4 | **Recorded lesson** | From the text file that Zoom saves with a recording: a short summary for the students and a one-screen report for the lecturer. |
-| 5 | **Homework check** | Before submitting, a student asks whether his work answers the assignment, and gets what is met and what is missing, compared with the class. No grade. |
+| 4 | **Recorded lesson** | From the text file that Zoom saves with a recording: a short summary for the students and a one-screen report for the lecturer. The lecturer pastes the recording's link; the student finds every lesson's recording, summary and transcript on his course page. |
+| 5 | **Homework review** | Every submission gets the AI's review: what is met and what is missing, compared with the class. It is kept for the student only, and his ID number, e-mail, phone and name are taken out of the work before the AI reads it (an idea of Maayan Cohen, a classmate). No grade. |
+
+After the scan, the student lands on **his course page**: his attendance in every lesson, the lessons with
+their recordings and summaries, and the assignments. The class photo opens on the lecturer's page as a pop-up.
 
 The rule of every screen: **one clear next step**. A lecturer starts a lesson with one button and adds a
-student by his name. A student is done after one scan and may close the site.
+student by his name. A student is done after one scan and may close the site, or read his course page.
 
 ## Scope
 
@@ -42,7 +45,8 @@ Who uses it: one lecturer (or teacher) and the students of one course, in a phys
 | Counting the people in a class photo | Recognising who is who by the face; a kept collection of pictures of people (a class photo is deleted one week after its lesson) |
 | The attendance table on the screen and as an Excel file | Connecting to Moodle, Zoom or the university's systems (the assignment's guideline) |
 | A summary and a report from a recorded lesson's text file, or a short recording | Working on long video files |
-| A homework check for the **student** before submitting, with no grade, compared with the class | A grade from the computer; a grading table (rubric); a batch check of a whole class's repositories for the checker |
+| A homework review for the **student**, on every submission and kept for him, with no grade, compared with the class; personal details taken out before the AI | A grade from the computer; a grading table (rubric); a batch check of a whole class's repositories for the checker |
+| A link to each lesson's recording | Keeping video or audio files (the free plan has no file storage) |
 | One course; Hebrew with an English switch; free services only | Several courses and lecturers; anything that costs money; notices sent to the phone (an open page updates by itself) |
 
 What success means, the steps on the way and the risks: [Scope of Work](docs/02_SOW.md).
@@ -133,22 +137,23 @@ More: [components](docs/05_COMPONENTS.md), [decisions](docs/11_DECISIONS.md).
 
 | Suite | Command | Result (29 Nov 2026) |
 |---|---|---|
-| Logic, with a simulated phone camera and photo attacks | `npm test` | 107 of 107 |
-| Rules of the local server, with 40 automatic students at once | `cd server && python -m unittest` | 22 of 22 |
-| **The real store and Firebase's rules:** a whole lesson with eight Google accounts, and every cheat straight against the database, on Google's own Firestore emulator (GitHub runs it on every push) | `npm run test:rules` (here without the emulator: `npm run test:real`, 116 checks) | 212 of 212 checks |
+| Logic, with a simulated phone camera and photo attacks | `npm test` | 123 of 123 |
+| Rules of the local server, with 40 automatic students at once | `cd server && python -m unittest` | 23 of 23 |
+| **The real store and Firebase's rules:** a whole lesson with eight Google accounts, and every cheat straight against the database, on Google's own Firestore emulator (GitHub runs it on every push) | `npm run test:rules` (here without the emulator: `npm run test:real`, 128 checks) | 236 checks on GitHub |
 | Automatic lessons in a real browser (a lecturer and students; the camera is a moving picture of the board; the real sign-in page) | `npm run test:browser` | 76 of 76 checks |
-| One day with two lessons on separate devices and the real local server | `npm run test:devices` | 18 of 18 checks |
+| One day with two lessons on separate devices and the real local server | `npm run test:devices` | 19 of 19 checks |
 | **The live site's real mode on four devices** (Google's sign-in and database replaced by stand-ins): sign-in, a request to join, a scan, one phone one student, the lesson's end | `npm run test:real-browser` | 18 of 18 checks |
-| Phone-size screens: every control that is shown can be reached | `npm run test:reach` | 29 of 29 checks |
+| **The class photo pop-up, the student's course page, the AI's review** (no ID, e-mail or phone reaches the AI) | `npm run test:course` | 31 of 31 checks |
+| Phone-size screens: every control that is shown can be reached | `npm run test:reach` | 33 of 33 checks |
 | An update: a browser that holds the old version gets the new one | `npm run test:update` | 4 of 4 checks |
-| Planted bugs: a test must catch each | `python tools/planted_bugs.py` | 13 of 13 caught |
+| Planted bugs: a test must catch each | `python tools/planted_bugs.py` | 17 of 17 caught |
 
 **One command runs them and keeps a short report:** `npm run report` (add `-- --all` for the planted bugs).
 It measures the time of each suite, names the tests that failed, and adds a row to
 [docs/test-reports](docs/test-reports/README.md), so every run can be compared with the runs before it.
 GitHub runs the same command on every push ([the workflow](.github/workflows/tests.yml)).
 
-The four browser suites need Playwright once: `npm i --no-save playwright && npx playwright install chromium`.
+The browser suites need Playwright once: `npm i --no-save playwright && npx playwright install chromium`.
 What each promise is proven by: [testing strategy](docs/08_TESTING_STRATEGY.md).
 
 ## Repository map
@@ -175,7 +180,7 @@ Branches: `main` is the work. `android-app` holds an Android app we started and 
 ## Limits, said openly
 
 - **The real system is new (29 Nov).** It runs on Firebase with Google sign-in. Firebase's rules run on
-  Google's emulator on every push (193 checks); a full class of real phones on it was not tried yet.
+  Google's emulator on every push (236 checks); a full class of real phones on it was not tried yet.
   After every change of `firestore.rules` they must be published by hand in the Firebase console, and the
   AI needs our one-time Worker step ([setup guide](docs/SETUP_HE.md), part 3).
 - **The class list must hold the e-mail of the phone's Google account.** A student whose Moodle e-mail is

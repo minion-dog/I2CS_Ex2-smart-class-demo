@@ -15,6 +15,7 @@
 
 import { FakeStore } from './fake-store.js';
 import { HW, splitParts } from '../core/assignments.js';
+import { cleanCourseName, cleanRecordingUrl, cleanReview } from '../core/course.js';
 
 const POLL_MS = 1000;                       // how often to ask the server for news
 const TOKEN_KEY = 'smartclass-lan-token';
@@ -101,7 +102,22 @@ export class LanStore extends FakeStore
     /** @override */
     async updateSession(id, fields)
     {
-        await this.act({ type: 'updateSession', sid: id, fields: fields });
+        const clean = Object.assign({}, fields);
+        if ('recordingUrl' in clean)
+        {
+            clean.recordingUrl = cleanRecordingUrl(clean.recordingUrl);
+            if (clean.recordingUrl === null)
+            {
+                throw new Error('bad-link');
+            }
+        }
+        await this.act({ type: 'updateSession', sid: id, fields: clean });
+    }
+
+    /** @override */
+    async saveCourse(course)
+    {
+        await this.act({ type: 'saveCourse', name: cleanCourseName(course && course.name) });
     }
 
     /** @override The data comes from the server, not from this browser's storage. */
@@ -299,10 +315,44 @@ export class LanStore extends FakeStore
         await this.act({ type: 'saveDigest', aid: aid, line: line });
     }
 
-    /** @override */
+    /**
+     * Submits; a PDF is sent first, in pieces, and the submission then says how many are its own.
+     * (A PDF needs the connection: it is too big to wait on the phone.)
+     * @override
+     */
     async submit(aid, s)
     {
-        await this.act({ type: 'submit', aid: aid, repoUrl: s.repoUrl, files: s.files });
+        const parts = s.pdf && s.pdf.data ? splitParts(s.pdf.data, HW.PART_CHARS) : [];
+        for (let i = 0; i < parts.length; i++)
+        {
+            await this.act({ type: 'subPdfPart', aid: aid, index: i, data: parts[i] });
+        }
+        const pdf = parts.length > 0 ? { name: String(s.pdf.name).slice(0, 200), size: s.pdf.size, parts: parts.length } : null;
+        await this.act({ type: 'submit', aid: aid, repoUrl: s.repoUrl, files: s.files, pdf: pdf });
+    }
+
+    /** @override */
+    async submissionPdf(aid, email)
+    {
+        const res = await fetch('/api/subpdf?aid=' + encodeURIComponent(aid) + '&email=' + encodeURIComponent(email),
+            { headers: { Authorization: 'Bearer ' + this.token } });
+        if (!res.ok)
+        {
+            return null;
+        }
+        const data = await res.json();
+        return Array.isArray(data.parts) && data.parts.length > 0 ? data.parts.join('') : null;
+    }
+
+    /** @override */
+    async saveReview(aid, review)
+    {
+        const clean = cleanReview(review);
+        if (clean === null)
+        {
+            throw new Error('bad-review');
+        }
+        await this.act({ type: 'saveReview', aid: aid, review: clean });
     }
 
     /** @override */

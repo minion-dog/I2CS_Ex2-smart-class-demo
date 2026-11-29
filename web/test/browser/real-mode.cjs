@@ -359,7 +359,8 @@ async function scan(page)
     await page.click('#scan-start');
     await page.waitForFunction(() => !document.querySelector('#me-state').hidden
         || document.querySelector('#scan-result').classList.contains('error'), null, { timeout: 25000 });
-    return await page.isVisible('#me-state') ? 'registered' : await page.textContent('#scan-result');
+    // registered: the student moves on to his course page (29 Nov 2026), so the page's own state is read
+    return await page.evaluate(() => !document.querySelector('#me-state').hidden) ? 'registered' : await page.textContent('#scan-result');
 }
 
 /** The whole story. */
@@ -492,7 +493,7 @@ async function main()
         {
             await D.waitForFunction(() => !document.querySelector('#me-state').hidden
                 || document.querySelector('#scan-result').classList.contains('error'), null, { timeout: 25000 });
-            return await D.isVisible('#me-state') ? 'registered' : await D.textContent('#scan-result');
+            return await D.evaluate(() => !document.querySelector('#me-state').hidden) ? 'registered' : await D.textContent('#scan-result');
         })();
         check('after the lecturer removed her, the phone is free: he scans and is registered', third === 'registered');
         await L.waitForFunction(() => document.querySelector('#attendance-list').textContent.includes('Yossi'), null, { timeout: WAIT_MS });
@@ -504,7 +505,7 @@ async function main()
         check('"End the lesson" works through the page\'s own question box (no browser pop-up)',
             await L.isHidden('#end-session') && await L.isHidden('#qr'));
         await D.waitForFunction(() => document.querySelector('#scan-start').hidden, null, { timeout: WAIT_MS });
-        check('the phone has nothing to scan any more', await D.isHidden('#scan-start'));
+        check('the phone has nothing to scan any more: it is on the course page', await D.isHidden('#scan-start') && await D.isVisible('#lesson-list'));
         const red = await L.locator('.server-line').count() + await D.locator('.server-line').count();
         check('no page showed the red line "the server did not allow"', red === 0);
         await danaPhone.ctx.close();

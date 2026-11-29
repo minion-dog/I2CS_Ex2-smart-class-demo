@@ -62,12 +62,32 @@ service cloud.firestore {
     function today() {
       return int(request.time.toMillis() / 86400000);
     }
-    // A link must be empty or http(s) (no "javascript:" links), at most 20 files.
+    // A link must be empty or http(s) (no "javascript:" links), at most 20 files, and at most
+    // one PDF (29 Nov 2026), kept in pieces beside the submission: its name, size and pieces.
     function validSubmission() {
       return request.resource.data.repoUrl is string
         && request.resource.data.repoUrl.matches('^(https?://.+)?$')
         && request.resource.data.files is list
-        && request.resource.data.files.size() <= 20;
+        && request.resource.data.files.size() <= 20
+        && (!('pdf' in request.resource.data) || request.resource.data.pdf == null
+            || (request.resource.data.pdf is map
+                && request.resource.data.pdf.keys().hasOnly(['name', 'size', 'parts'])
+                && request.resource.data.pdf.name is string
+                && request.resource.data.pdf.name.size() <= 200
+                && request.resource.data.pdf.size is int
+                && request.resource.data.pdf.size <= 3000000
+                && request.resource.data.pdf.parts is int
+                && request.resource.data.pdf.parts >= 1
+                && request.resource.data.pdf.parts <= 6));
+    }
+    // A lesson's recording link (29 Nov 2026): none, or http(s) only, so that a link on the
+    // students' course page can never be page code.
+    function validRecording() {
+      return !('recordingUrl' in request.resource.data)
+        || request.resource.data.recordingUrl == null
+        || (request.resource.data.recordingUrl is string
+            && request.resource.data.recordingUrl.size() <= 500
+            && request.resource.data.recordingUrl.matches('^(https?://[^ ]+)?$'));
     }
 
     // ------------------------------------------------------- staff/roster
@@ -137,6 +157,15 @@ service cloud.firestore {
     match /config/schedule {
       allow read, write: if isLecturer();
     }
+    // The course's name (29 Nov 2026): the lecturer names the course once; every student of
+    // the class sees it on top of his course page.
+    match /config/course {
+      allow read: if isLecturer() || isStudent();
+      allow write: if isLecturer()
+        && onlyKeys(['name'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 120;
+    }
     match /roster/{email} {
       allow read, write: if isLecturer();
     }
@@ -151,7 +180,7 @@ service cloud.firestore {
     // ------------------------------------------------------------ sessions
     match /sessions/{s} {
       allow read: if isLecturer() || isStudent();
-      allow create, update: if isLecturer();
+      allow create, update: if isLecturer() && validRecording();
       allow delete: if false;
 
       // The secret QR codes: write-only for the lecturer, invisible to students.
@@ -366,17 +395,48 @@ service cloud.firestore {
         // turn a late submission into one that was on time.
         allow create: if isStudent()
           && email == myEmail()
-          && onlyKeys(['email', 'name', 'repoUrl', 'files', 'submittedAt', 'receivedAt'])
+          && onlyKeys(['email', 'name', 'repoUrl', 'files', 'pdf', 'submittedAt', 'receivedAt'])
           && request.resource.data.email == myEmail()
           && request.resource.data.receivedAt == request.time
           && validSubmission();
         allow update: if isStudent()
           && email == myEmail()
           && request.resource.data.diff(resource.data).affectedKeys()
-               .hasOnly(['name', 'repoUrl', 'files', 'submittedAt', 'receivedAt'])
+               .hasOnly(['name', 'repoUrl', 'files', 'pdf', 'submittedAt', 'receivedAt'])
           && request.resource.data.receivedAt == request.time
           && validSubmission();
         allow update: if isLecturer();
+
+        // The PDF of a submission, in pieces (29 Nov 2026): written by the student who
+        // submits, read by him and by the lecturer. The submission says how many are its own.
+        match /pdf/{part} {
+          allow read: if isLecturer() || (isStudent() && email == myEmail());
+          allow create, update: if isStudent()
+            && email == myEmail()
+            && part.matches('^[0-5]$')
+            && onlyKeys(['index', 'data'])
+            && request.resource.data.index == int(part)
+            && request.resource.data.data is string
+            && request.resource.data.data.size() <= 700000;
+          allow delete: if isStudent() && email == myEmail();
+        }
+      }
+
+      // The AI's review of a student's own work (29 Nov 2026): kept so the student can read
+      // it again, from any of his devices. Only he reads it; the lecturer does not (decision
+      // 28 Nov 2026: the AI check is the student's tool, the lecturer grades the work itself).
+      match /reviews/{email} {
+        allow get: if isStudent() && email == myEmail();
+        allow create, update: if isStudent()
+          && email == myEmail()
+          && exists(/databases/$(db)/documents/assignments/$(a))
+          && onlyKeys(['kind', 'check', 'removed', 'at'])
+          && request.resource.data.kind in ['submitted', 'draft']
+          && request.resource.data.check is map
+          && request.resource.data.removed is map
+          && request.resource.data.removed.keys().hasOnly(['ids', 'emails', 'phones', 'names'])
+          && request.resource.data.at == request.time;
+        allow delete: if isStudent() && email == myEmail();
       }
 
       // AI checks used today: { day, n }. Only "+1" steps, up to 5 a day, on an

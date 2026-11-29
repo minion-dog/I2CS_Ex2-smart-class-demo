@@ -15,6 +15,7 @@ import { splitKey, toMs, newQuizState } from '../core/quiz.js';
 import { reactionId, cleanEmojis } from '../core/reactions.js';
 import { HW, splitParts, nextCounter, randomId } from '../core/assignments.js';
 import { cleanEmail, lecturerRows, phoneId, phoneState, rosterEntry } from '../core/staff.js';
+import { cleanCourseName, cleanRecordingUrl, cleanReview } from '../core/course.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const BATCH_SIZE = 400;      // writes per batch (Firestore allows 500)
@@ -233,6 +234,27 @@ export class FirebaseStore
         {
             return [];
         }
+    }
+
+    // ------------------------------------------------------------ the course
+    /**
+     * Saves the course's name (lecturer): config/course, which every student of the class reads.
+     * @param {{name:string}} course - the name
+     */
+    async saveCourse(course)
+    {
+        await this.ready;
+        await this.fs.setDoc(this.fs.doc(this.db, 'config', 'course'), { name: cleanCourseName(course && course.name) });
+    }
+
+    /**
+     * Watches the course's name.
+     * @param {function({name:string}):void} cb - receives {name} ('' when none was given)
+     * @returns {function():void} unsubscribe
+     */
+    watchCourse(cb)
+    {
+        return this.liveDoc((f) => f.doc(this.db, 'config', 'course'), (rows) => cb({ name: rows[0] && rows[0].name ? String(rows[0].name) : '' }));
     }
 
     /**
@@ -505,7 +527,16 @@ export class FirebaseStore
     async updateSession(id, fields)
     {
         await this.ready;
-        await this.fs.updateDoc(this.fs.doc(this.db, 'sessions', id), fields);
+        const clean = Object.assign({}, fields);
+        if ('recordingUrl' in clean)
+        {
+            clean.recordingUrl = cleanRecordingUrl(clean.recordingUrl);       // the rules accept http(s) only
+            if (clean.recordingUrl === null)
+            {
+                throw new Error('bad-link');
+            }
+        }
+        await this.fs.updateDoc(this.fs.doc(this.db, 'sessions', id), clean);
     }
 
     /**
@@ -1242,10 +1273,74 @@ export class FirebaseStore
     {
         await this.ready;
         const f = this.fs;
-        await f.setDoc(f.doc(this.db, 'assignments', aid, 'submissions', this.user.email), {
-            email: this.user.email, name: this.user.name, repoUrl: s.repoUrl, files: s.files,
+        const email = this.user.email;
+        // a PDF goes first, in pieces (a document holds 1 MB at most); the submission then says
+        // how many pieces are its own, so pieces left from an earlier, longer PDF are not read
+        let pdf = null;
+        if (s.pdf && s.pdf.data)
+        {
+            const parts = splitParts(s.pdf.data, HW.PART_CHARS);
+            for (let i = 0; i < parts.length; i++)
+            {
+                await f.setDoc(f.doc(this.db, 'assignments', aid, 'submissions', email, 'pdf', String(i)), { index: i, data: parts[i] });
+            }
+            pdf = { name: String(s.pdf.name).slice(0, 200), size: s.pdf.size, parts: parts.length };
+        }
+        await f.setDoc(f.doc(this.db, 'assignments', aid, 'submissions', email), {
+            email: email, name: this.user.name, repoUrl: s.repoUrl, files: s.files, pdf: pdf,
             submittedAt: Date.now(), receivedAt: f.serverTimestamp()
         }, { merge: true });
+    }
+
+    /**
+     * Reads the PDF of a submission (the lecturer, or the student who sent it).
+     * @param {string} aid - assignment
+     * @param {string} email - the student
+     * @returns {Promise<string|null>} the PDF as base64, or null when there is none
+     */
+    async submissionPdf(aid, email)
+    {
+        await this.ready;
+        const f = this.fs;
+        const sub = await f.getDoc(f.doc(this.db, 'assignments', aid, 'submissions', email));
+        const meta = sub.exists() ? sub.data().pdf : null;
+        if (!meta || !(meta.parts > 0))
+        {
+            return null;
+        }
+        const snap = await f.getDocs(f.query(f.collection(this.db, 'assignments', aid, 'submissions', email, 'pdf'), f.orderBy('index')));
+        const parts = snap.docs.map((d) => d.data()).filter((d) => d.index < meta.parts);
+        return parts.length === meta.parts ? parts.map((d) => d.data).join('') : null;
+    }
+
+    /**
+     * Keeps the AI's review of the signed-in student's own work (decision 29 Nov 2026):
+     * assignments/{a}/reviews/{e-mail}, which only that student can read (not the lecturer).
+     * @param {string} aid - assignment
+     * @param {{kind:string, check:object, removed:object}} review - 'submitted' | 'draft', the check, what was taken out first
+     */
+    async saveReview(aid, review)
+    {
+        await this.ready;
+        const clean = cleanReview(review);
+        if (clean === null)
+        {
+            throw new Error('bad-review');
+        }
+        const f = this.fs;
+        await f.setDoc(f.doc(this.db, 'assignments', aid, 'reviews', this.user.email), Object.assign(clean, { at: f.serverTimestamp() }));
+    }
+
+    /**
+     * Watches the signed-in student's review of one assignment.
+     * @param {string} aid - assignment
+     * @param {function(?object):void} cb - receives {kind, check, removed, at (ms)} or null
+     * @returns {function():void} unsubscribe
+     */
+    watchReview(aid, cb)
+    {
+        return this.liveDoc((f) => f.doc(this.db, 'assignments', aid, 'reviews', this.user.email),
+            (rows) => cb(rows[0] ? Object.assign({}, rows[0], { at: toMs(rows[0].at, Date.now()) }) : null));
     }
 
     /**

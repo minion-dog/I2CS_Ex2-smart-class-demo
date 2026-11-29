@@ -15,7 +15,7 @@
 //     assignments/Ex2/  the lecturer's PDF, requirements.md (its text and the deadline),
 //                       grades.csv (every student: on time / late / not submitted, grade)
 //                       <email>/ link.txt feedback.md files/...
-// The students' AI checks are private (kept on their own devices), so they are not here.
+// The students' AI reviews are private (only each student reads his own), so they are not here.
 
 import { scoreboard, answerCounts, isScored } from './quiz.js';
 import { markedInPhoto, keptCount } from './faces.js';

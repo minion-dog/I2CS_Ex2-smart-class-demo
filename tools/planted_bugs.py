@@ -46,6 +46,14 @@ BUGS = [
      "return lock.uid === myUid ? 'mine' : 'used';", "return 'mine';", "js"),
     ("a lecturer can remove himself, and the list can be left empty", "web/js/core/staff.js",
      "canRemove: byEmail && !mine", "canRemove: byEmail", "js"),
+    ("a student's ID number reaches the AI", "web/js/core/privacy.js",
+     "        return PRIVACY.ID_TAG;", "        return all;", "js"),
+    ("a recording link may be page code (javascript:)", "web/js/core/course.js",
+     "return s.length <= COURSE.LINK_MAX && LINK.test(s) ? s : null;", "return s;", "js"),
+    ("the lecturer gets the students' AI reviews", "server/server.py",
+     'asg.pop("reviews", None)', 'asg.get("reviews", None)', "py"),
+    ("a student who must scan lands on his course page", "web/js/core/course.js",
+     "return lessonOpen && (step === 'scan' || step === 'mark') ? 'lesson' : 'course';", "return 'course';", "js"),
 ]
 
 

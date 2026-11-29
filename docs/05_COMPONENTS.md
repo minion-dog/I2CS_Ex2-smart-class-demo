@@ -8,7 +8,7 @@ flowchart TB
     subgraph SITE["The website (web/) - plain HTML, CSS, JavaScript"]
         direction TB
         PAGES["<b>Pages</b> (js/ui)<br/>sign-in · lecturer · student"]
-        LOGIC["<b>Logic</b> (js/core) - no screen, no network<br/>the code · class photo · sheet + Excel · polls<br/>transcript numbers · homework rules · ZIP"]
+        LOGIC["<b>Logic</b> (js/core) - no screen, no network<br/>the code · class photo · sheet + Excel · polls<br/>transcript numbers · homework rules · ZIP<br/>course page · personal details out"]
         AI["<b>AI door</b> (js/ai)<br/>one place that calls the AI<br/>prompts · GitHub reader · people finder"]
         DATA["<b>Data layer</b> (js/data) - one interface<br/>FirebaseStore · LanStore · FakeStore"]
         PAGES --> LOGIC
@@ -48,6 +48,8 @@ flowchart TB
 | **Polls** | A question, 2 to 6 answers, optional correct answer and time, points, bars. | answers with times | counts, scores | `core/quiz.js` |
 | **Transcript numbers** | Reads a transcript file, counts pace and filler words, gives tips from fixed limits, removes names. | file text | cues, numbers, tips, text with "Speaker 1" | `core/transcript.js` |
 | **Homework rules** | Deadline, on time or late, 5 checks a day, reading the AI's check safely. | dates, the AI's answer | time left, late by, the check as a table | `core/assignments.js` |
+| **The course page** | A student's attendance in every lesson and the numbers on top, which page he lands on, a recording link that can only be a web link, what is still to submit, a review that is kept only when it is one. | lessons, my records, assignments | the rows of the course page, the page to show | `core/course.js` |
+| **Personal details out** | Before a student's work reaches the AI: ID numbers (with the check digit, or after an ID label), e-mails, phone numbers and his name are replaced by tags, and counted (idea of Maayan Cohen). | the work's text, the student | the clean text, what was taken out | `core/privacy.js` |
 | **AI door** | The only place that calls the AI. Finds where the key is, builds the requests. | a prompt, a recording, a photo | the AI's text | `ai/ai.js`, `ai/gemini.js`, `ai/prompts.js` |
 | **GitHub reader** | Reads the files of a public repository: README first, up to 25 files, no build folders. | a repository link | file names and texts | `ai/github.js` |
 | **People finder** | Finds people in the class photo, in the browser; adds the AI's boxes when it is connected. | a photo | boxes | `ai/facefind.js` |

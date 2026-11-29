@@ -67,6 +67,8 @@ a summary and report of the recorded lesson, and a homework check before submitt
 | A-22 | register **one student per phone in a lesson**: refuse a second account that scans from a phone that already registered another student in this lesson, and say why; free the phone when the lecturer removes the student; never refuse a scan because the check could not be made in 1.5 s. | I | TC-STF-4..7; the real store's story (emulator) |
 | A-23 | let the lecturer add, in the lesson, a **new student who is not on the class list** by his name and the e-mail of his Google account: one press puts him on the class list and marks him present; he can be taken out of the lesson and off the list right there. | C | browser (attendance) |
 | A-24 | let an account that is not on the class list **ask to join**; show the request to the lecturer on every tab with the name and e-mail from Google; one press adds the student to the class list, and the student's page goes on by itself; after a refusal the account may ask again. | I | TC-STF-8; the real store's story; real mode in browsers |
+| A-25 | show the class photo to the lecturer as a **pop-up** opened by "The class photo": closing it keeps boxes that were not saved and says so on the button; saving closes it; while it is closed the button says how many in the photo marked themselves and counts the students who wait for a box. | I | browser (course page suite, two devices, phone screen) |
+| A-26 | take a student to his **course page** as soon as he is registered and the lesson needs nothing more from him; open the site on "The lesson now" only while an open lesson still needs him (not registered, or the class photo waits for him); on the course page, say in one line with one button when the class photo waits for him. | C | TC-CRS-5; browser (course page suite, lessons, two devices) |
 
 ### 3.2 Comments
 
@@ -104,6 +106,8 @@ a summary and report of the recorded lesson, and a homework check before submitt
 | R-7 | still show the numbers and the tips when the AI is not connected or fails. | I | browser (recorded lesson) |
 | R-8 | show the pace and the filler words of every lesson of the semester in one table. | M | TC-TRN-9 |
 | R-9 | when there is no transcript file: record in the browser, or take a short recording (up to 18 MB), and turn it into text with the AI. | M | live run with the real AI |
+| R-10 | let the lecturer paste the **link of a lesson's recording** (http(s) only; anything else is refused with a reason) and show it to the students with the lesson. | C | TC-CRS-2, 4; TC-SRV-24; the real store's story (emulator); browser |
+| R-11 | show the student, on his **course page**, every lesson of the course with his attendance in it (present, by hand, absent), its recording link, its summary, its transcript and its questions, and his attendance on top (lessons he came to, of the lessons that count). | C | TC-CRS-3, 4; browser (course page suite) |
 
 ### 3.5 Homework
 
@@ -114,7 +118,10 @@ a summary and report of the recorded lesson, and a homework check before submitt
 | H-3 | never give a grade in the check. | C | TC-AI-5 |
 | H-4 | compare with the class using only one anonymous sentence per student; no name, e-mail or link of another student reaches the AI or the student. | C | TC-AI-5; TC-SRV-19; browser |
 | H-5 | allow **5 checks** per student per assignment per day, counted where the student cannot change it. | I | TC-HW-5; TC-SRV-19; TC-WRK-5, 6 |
-| H-6 | keep the check on the student's own device; the lecturer cannot read it. | I | TC-ZIP-2; browser |
+| H-6 | keep the AI's review **for the student**, readable by him on any of his devices; the lecturer cannot read it, and it is never in the course's ZIP file. | I | the real store's story (emulator); TC-SRV-24; TC-ZIP-2; browser (course page suite) |
+| H-10 | run the AI's **review of what was submitted** right after a submission, and say whether a review is of a submission or of work not submitted yet. | C | TC-CRS-8; browser (course page suite) |
+| H-11 | before a student's work reaches the AI, **take out his personal details**: ID numbers (9 digits with a valid check digit, and any number after an ID label), e-mails, phone numbers and his own name; tell the student what was taken out. (Idea: Maayan Cohen.) | C | TC-PRV-1..8; browser (no ID reaches the faked AI) |
+| H-12 | accept **one PDF** (up to 2.5 MB) in a submission: its text goes to the AI review, the PDF itself to the lecturer, who opens it from the submission. | I | the real store's story; TC-SRV-24; browser |
 | H-7 | accept a submission (link and/or text files, up to 500 KB and 20 files); take the time from the server's clock; show "on time" or "late by…"; allow submitting again. | C | TC-HW-2, 3; TC-SRV-6, 18 |
 | H-8 | show the lecturer who submitted, when, who did not, and the link. | C | TC-HW-7; browser |
 | H-9 | let the lecturer write a grade and a sentence of feedback that the student sees. | N | TC-SRV-18 |
@@ -136,6 +143,7 @@ a summary and report of the recorded lesson, and a homework check before submitt
 | G-11 | open the real system by default, with one press to a demo that needs no account; on a failed sign-in say in one sentence what happened and what to do (the window was closed or blocked, the page is inside another app, no connection, the site is not allowed). | I | TC-SGN-1, 2; browser (the real sign-in page) |
 | G-12 | show on the page, in words, what the server refused or could not do (a phone has no console). | I | browser (the real sign-in page, no connection) |
 | G-13 | ask "are you sure?" in a box of the page, never with the browser's own pop-up, so that a browser that blocks pop-ups still asks (and the action is still possible). | C | browser (a pop-up counts as an error; "Cancel" keeps the lesson) |
+| G-14 | let the lecturer name the course once; show the name on top of every student's course page. | N | TC-CRS-1; TC-SRV-24; the real store's story (emulator); browser |
 
 ## 4. What is stored
 
@@ -149,10 +157,12 @@ a summary and report of the recorded lesson, and a homework check before submitt
 | Comments | Public: everyone. Private: the lecturer and the writer | Kept |
 | Polls and answers | Lecturer; a student sees his own answer | Kept |
 | Transcript (no names) and summary | Lecturer, students | Kept |
+| A lesson's recording link (no video is kept by the site) | Lecturer, students | Kept |
+| The course's name | Lecturer, students | The lecturer changes it |
 | The lecturer's report | Lecturer only | Kept |
 | Assignment PDF, deadline | Lecturer, students | Kept |
-| Submission, grade, feedback | Lecturer; a student sees his own | Kept |
-| A student's check | Only that student (on his device) | Until he clears it |
+| Submission (link, files, one PDF), grade, feedback | Lecturer; a student sees his own | Kept |
+| The AI's review of a student's work (the last one) | Only that student | Replaced by his next review |
 | One anonymous sentence per student about his work | Students of the course, with no way to tell whose | Kept |
 
 ## 5. From our first list to this version
@@ -168,9 +178,9 @@ The reason for every change is in the [decision log](11_DECISIONS.md).
 | 4. Comments: for everyone or for the lecturer only, with a name or without, also on past lessons; the lecturer can write too | Kept. Added: "only after the lesson", and an Excel file | C-1 … C-5 |
 | 5. One scan per lesson; within about 500 m = present, farther = joined by Zoom | One scan per lesson kept. Location and Zoom are out | A-6; decision 5 |
 | 6. With no internet the phone keeps the scan and the comments and sends them later | Kept for comments, answers and submissions. Changed for the scan: it needs a live connection, and the student is told at once | C-6; decision 7 |
-| 7. Assignments with a link each; a GitHub link and files; an AI check of what is met and what is missing; the lecturer's grade and feedback, with a notice to the student | Kept. The AI check is run by the student, before submitting | H-1 … H-9; decision 20 |
+| 7. Assignments with a link each; a GitHub link and files; an AI check of what is met and what is missing; the lecturer's grade and feedback, with a notice to the student | Kept. The AI check is the student's: a review of every submission, kept for him; personal details are taken out first | H-1 … H-12; decisions 20, 49, 50 |
 | 8. The lecturer starts a poll; results as they come; students get it on the phone and vote | Kept. Added: one tap on a ready question; closes after two minutes | P-1 … P-5 |
-| 9. (our idea) A Hebrew transcript and summary of a lesson | Kept, and a report for the lecturer was added | R-1 … R-9 |
+| 9. (our idea) A Hebrew transcript and summary of a lesson | Kept, and a report for the lecturer was added; the student finds every lesson's summary, transcript and recording link on his course page | R-1 … R-11 |
 | (our idea) Everything of the course in one ZIP file | Kept, with no pictures of people | A-18 |
 | A mobile app for students | Changed: a website; the Android app we started is out | G-1; decision 28 |
 
@@ -181,8 +191,8 @@ The reason for every change is in the [decision log](11_DECISIONS.md).
 | 1. Automatic attendance and evaluation, online/offline spreadsheet | A-1 … A-20 |
 | 2. Comments and suggestions, real time or offline | C-1 … C-7 |
 | 3. On-the-spot polls (KISS) | P-1 … P-6 |
-| 4. ML summary for the class video (Zoom, Meet, Classroom) | R-1 … R-9 |
-| 5. Deep LLM review of homework, with comparison to other students | H-1 … H-9 |
+| 4. ML summary for the class video (Zoom, Meet, Classroom) | R-1 … R-11 |
+| 5. Deep LLM review of homework, with comparison to other students | H-1 … H-12 |
 | "It should work in this class, in a real demo" | G-1, G-5, G-7; [demo script](10_DEMO_SCRIPT.md) |
 | "A simple smartphone app (web-based)" | G-1, §2 |
 | "No need to integrate with Moodle, Zoom" | Scope of Work §3; A-15 reads a file, R-1 reads a file |

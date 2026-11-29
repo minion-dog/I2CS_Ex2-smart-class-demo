@@ -678,6 +678,48 @@ async function main()
     await refused('reading which sentence belongs to whom', () => f.getDoc(raw(yossi, 'assignments', aid, 'mine', DANA.uid)));
     await refused('a student removes an assignment', () => f.deleteDoc(raw(dana, 'assignments', aid)));
 
+    // ------------------------------------------------------------------ the course page (29 Nov 2026)
+    scene = 'the course page';
+    await works('the lecturer names the course', () => first.saveCourse({ name: '  Intro to   Software Engineering ' }));
+    const named = await seen((cb) => dana.watchCourse(cb), (c) => c.name === 'Intro to Software Engineering');
+    check('a student sees the course\'s name, cleaned', named.ok && dana.troubles.length === 0, dana.troubles.join('; '));
+    await refused('a visitor reads the course\'s name', () => f.getDoc(raw(visitor, 'config', 'course')));
+    await refused('a student renames the course', () => f.setDoc(raw(dana, 'config', 'course'), { name: 'Mine' }));
+    await refused('a course document with more than a name', () => f.setDoc(raw(first, 'config', 'course'), { name: 'x', key: 'y' }));
+    const zoom = 'https://ariel-ac-il.zoom.us/rec/share/lesson-1';
+    await works('the lecturer pastes the lesson\'s recording link', () => first.updateSession(sid, { recordingUrl: zoom }));
+    const linked = await seen((cb) => dana.watchSessions(cb), (rows) => rows.length === 1 && rows[0].recordingUrl === zoom);
+    check('students see the recording link with the lesson', linked.ok);
+    await stops('the store stops a link that is not a web address', () => first.updateSession(sid, { recordingUrl: 'javascript:alert(1)' }), 'bad-link');
+    await refused('a page-code link written straight into the lesson', () => f.updateDoc(raw(first, 'sessions', sid), { recordingUrl: 'javascript:alert(1)' }));
+    const pdfData = 'JVBERi0x' + 'A'.repeat(HW.PART_CHARS + 1000);          // a PDF that needs two pieces
+    await works('a student submits a PDF with a link', () => dana.submit(aid, { repoUrl: 'https://github.com/dana/hw1', files: [], pdf: { name: 'hw1.pdf', size: 600000, data: pdfData } }));
+    const withPdf = await seen((cb) => dana.watchSubmissions(aid, cb), (rows) => rows.length === 1 && rows[0].pdf && rows[0].pdf.parts === 2);
+    check('the submission says the PDF is in two pieces', withPdf.ok);
+    await gives('the lecturer opens the student\'s PDF, whole', async () => (await first.submissionPdf(aid, DANA.mail)) === pdfData, true);
+    await gives('the student opens his own PDF', async () => (await dana.submissionPdf(aid, DANA.mail)) === pdfData, true);
+    await refused('a student reads a friend\'s PDF', () => f.getDoc(raw(yossi, 'assignments', aid, 'submissions', DANA.mail, 'pdf', '0')));
+    await refused('a student writes a piece of a friend\'s PDF', () => f.setDoc(raw(yossi, 'assignments', aid, 'submissions', DANA.mail, 'pdf', '0'), { index: 0, data: 'x' }));
+    await refused('a seventh piece', () => f.setDoc(raw(dana, 'assignments', aid, 'submissions', DANA.mail, 'pdf', '6'), { index: 6, data: 'x' }));
+    await refused('a submission that says its PDF is bigger than allowed', () => f.updateDoc(raw(dana, 'assignments', aid, 'submissions', DANA.mail),
+        { pdf: { name: 'big.pdf', size: 9000000, parts: 2 }, receivedAt: f.serverTimestamp() }));
+    const review = {
+        kind: 'submitted',
+        check: { requirements: [{ req: 'A README', status: 'met', where: 'README.md' }], fix: ['Add tests.'], quality: [], compare: '', next: ['Write a test.'], summary: 'A loop.' },
+        removed: { ids: 2, emails: 1, phones: 0, names: 2 }
+    };
+    await works('the student keeps the AI\'s review of what he submitted', () => dana.saveReview(aid, review));
+    const back = await seen((cb) => dana.watchReview(aid, cb), (r) => r !== null && r.kind === 'submitted' && typeof r.at === 'number');
+    check('he reads it again, with what was taken out of his work first', back.ok && back.value.removed.ids === 2 && back.value.check.fix[0] === 'Add tests.' && dana.troubles.length === 0,
+        dana.troubles.join('; '));
+    await refused('the lecturer reads a student\'s AI review', () => f.getDoc(raw(first, 'assignments', aid, 'reviews', DANA.mail)));
+    await refused('a student reads a friend\'s AI review', () => f.getDoc(raw(yossi, 'assignments', aid, 'reviews', DANA.mail)));
+    await refused('a student writes a review into a friend\'s place', () => f.setDoc(raw(yossi, 'assignments', aid, 'reviews', DANA.mail),
+        { kind: 'draft', check: {}, removed: { ids: 0, emails: 0, phones: 0, names: 0 }, at: f.serverTimestamp() }));
+    await stops('the store stops a review of an unknown kind', () => dana.saveReview(aid, Object.assign({}, review, { kind: 'grade' })), 'bad-review');
+    await refused('a review of an unknown kind, straight into the database', () => f.setDoc(raw(dana, 'assignments', aid, 'reviews', DANA.mail),
+        { kind: 'grade', check: {}, removed: { ids: 0, emails: 0, phones: 0, names: 0 }, at: f.serverTimestamp() }));
+
     // ------------------------------------------------------------------ the end of the lesson
     scene = 'the end of the lesson';
     const numbers = { v: 2, count: 3, inPerson: 3, confirmed: 1, notFound: 0, at: Date.now() };

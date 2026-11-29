@@ -31,7 +31,8 @@ import { cleanSlots, dueSlot, openLesson, lessonsToEnd, askIfSame } from '../cor
 import { exportEverything, exportComments } from './export.js';
 import { FACES, claimsOf, photoStats, compareWithScans, storedSize, keptCount, registered, keepPhotoUntil, photosToForget } from '../core/faces.js';
 import { HW, dueMs, dueFromInputs, dueInputs, lateBy, span, timeLeft, titleFromFile, bytesToBase64, notSubmitted } from '../core/assignments.js';
-import { openPdf } from './pdf-open.js';
+import { openPdf, openSubmissionPdf } from './pdf-open.js';
+import { cleanCourseName, cleanRecordingUrl } from '../core/course.js';
 
 // ---------------------------------------------------------------------
 //  CONSTANTS & FIELDS
@@ -331,6 +332,7 @@ function showEnded()
     $('face-edit').hidden = true;
     $('face-live').hidden = photo === null;
     $('face-status').textContent = '';
+    drawPhotoButton();
 }
 
 /**
@@ -356,8 +358,8 @@ $('close-view').onclick = () =>
     $('session-title').value = defaultTitle();
 };
 
-/** Shortcuts: jump to the class photo, the question for the class, the recorded lesson, or the sheet. */
-$('act-photo').onclick = () => $('photo-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+/** Shortcuts: open the class photo, jump to the question for the class, the recorded lesson, or the sheet. */
+$('act-photo').onclick = openPhoto;
 $('act-quiz').onclick = () =>
 {
     $('quiz-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -491,12 +493,16 @@ function openLive(s)
     stopWatchers.push(store.watchTranscript(s.id, renderTranscript));
     lessonReport.load(s.id);
     showSummary(s.summary);
+    $('rec-link').value = s.recordingUrl || '';
+    $('rec-link-status').textContent = t('recLinkHint');
+    $('rec-link-status').className = 'hint';
     showKept();
     stopWatchers.push(store.watchPhoto(s.id, showPhoto));
     stopWatchers.push(watchQuizzes(s.id));
     stopWatchers.push(store.watchBoxRequests(s.id, (list) =>
     {
         requests = list;
+        tellNewRequests(list);
         drawRequests();
         autoCheckRequests();
     }));
@@ -520,10 +526,14 @@ function closeLive()
     setHero(null);
     photo = null;
     draft = null;
-    closeCamera();
+    requests = [];
+    seenRequests.clear();
+    requestsKnown = false;
+    closePhoto();
     $('face-edit').hidden = true;
     $('face-live').hidden = true;
     $('face-status').textContent = '';
+    drawPhotoButton();
 }
 
 /** Shows a new secret code every 5 s (decision 25 Nov: current + previous accepted = 10 s). */
@@ -884,6 +894,7 @@ $('demo-photo').onclick = async () =>
     {
         const sample = await (await fetch('demo/class-sample.json')).json();
         draft = { image: sample.image, aspect: sample.aspect, newVersion: true };
+        drawPhotoButton();
         editView.setPhoto(sample.image, sample.boxes, sample.aspect);
         $('face-count').textContent = editView.boxes.length;
         $('face-live').hidden = true;
@@ -1010,6 +1021,49 @@ $('make-summary').onclick = async () =>
     }
 };
 
+// The lesson's recording for the students (29 Nov 2026): the link of the recording, pasted
+// here, shows with the lesson on every student's course page, next to the summary.
+$('rec-link-save').onclick = async () =>
+{
+    if (current === null)
+    {
+        return;
+    }
+    const url = cleanRecordingUrl($('rec-link').value);
+    const say = (key, kind) =>
+    {
+        $('rec-link-status').textContent = t(key);
+        $('rec-link-status').className = kind === 'bad' ? 'warn-text' : 'hint ok-text';
+    };
+    if (url === null)
+    {
+        say('recLinkBad', 'bad');
+        $('rec-link').focus();
+        return;
+    }
+    const lesson = current;
+    $('rec-link-save').disabled = true;
+    try
+    {
+        await store.updateSession(lesson.id, { recordingUrl: url });
+        lesson.recordingUrl = url;
+        $('rec-link').value = url;
+        say(url === '' ? 'recLinkRemoved' : 'recLinkSaved', 'ok');
+    }
+    catch (e)
+    {
+        say('recLinkBad', 'bad');
+    }
+    $('rec-link-save').disabled = false;
+};
+$('rec-link').onkeydown = (ev) =>
+{
+    if (ev.key === 'Enter')
+    {
+        $('rec-link-save').click();
+    }
+};
+
 /**
  * Shows the transcript pieces.
  * @param {object[]} pieces - in order
@@ -1050,6 +1104,104 @@ const PHONE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
 const CAMERA_WISH = { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } };
 const SHOT_QUALITY = 0.92;
 let camera = null;              // the computer's camera while its picture is shown
+
+// Decision (Maor, 29 Nov 2026, after the first lesson on the real site): the class photo is a
+// pop-up, not a section of the page - "it's a pop up, easier and more convenient". "The class
+// photo" on the live tab opens it; "Close" or Esc closes it. Closing keeps everything: boxes
+// that were not saved yet stay in the editor, and the button says so. While it is closed, the
+// line on the button says how the class is doing in the photo, and its count shows how many
+// students wait for a box; a new request also says so at the bottom of the page.
+const seenRequests = new Set();     // box requests the lecturer was already told about
+let requestsKnown = false;          // the first list of a lesson's requests is not "new"
+
+/** Opens the class photo. */
+function openPhoto()
+{
+    const box = $('photo-dialog');
+    if (box.open)
+    {
+        return;
+    }
+    if (typeof box.showModal === 'function')
+    {
+        box.showModal();
+    }
+    else
+    {
+        box.setAttribute('open', '');           // a browser with no <dialog>: shown in place
+    }
+    $('photo-close').focus();
+}
+
+/** Closes the class photo; the computer's camera goes off with it. */
+function closePhoto()
+{
+    const box = $('photo-dialog');
+    if (box.open && typeof box.close === 'function')
+    {
+        box.close();                            // the "close" event below does the rest
+        return;
+    }
+    box.removeAttribute('open');
+    closeCamera();
+    drawPhotoButton();
+}
+$('photo-close').onclick = closePhoto;
+$('photo-dialog').addEventListener('close', () =>
+{
+    closeCamera();
+    drawPhotoButton();
+});
+
+/** The line under "The class photo" and its count: what the photo needs from the lecturer now. */
+function drawPhotoButton()
+{
+    const v = photo ? photo.v : -1;
+    const waiting = current === null ? 0 : requests.filter((r) => r.v === v && r.status === 'pending').length;
+    $('photo-badge').hidden = waiting === 0;
+    $('photo-badge').textContent = t('photoBadge').replace('{n}', waiting);
+    let text = t('actPhotoSub');
+    let warn = false;
+    if (current !== null && draft !== null)
+    {
+        text = t('photoBtnDraft');              // boxes being checked and not saved: nobody can mark yet
+        warn = true;
+    }
+    else if (current !== null && photo !== null)
+    {
+        const st = photoStats(photo.boxes, attendanceNow, photo.v);
+        text = t('photoBtnLive').replace('{c}', st.confirmed).replace('{f}', st.faces);
+    }
+    else if (current !== null && current.endedAt === null)
+    {
+        text = t('photoBtnNone');
+    }
+    $('act-photo-sub').textContent = text;
+    $('act-photo-sub').classList.toggle('warn-text', warn);
+}
+
+/**
+ * Tells the lecturer about a new box request while the photo is closed (the first list of a
+ * lesson is what was there before the page opened, so it is not announced).
+ * @param {object[]} list - the lesson's box requests
+ */
+function tellNewRequests(list)
+{
+    const fresh = list.filter((r) => r.status === 'pending' && !seenRequests.has(r.email + '@' + r.at));
+    for (const r of list)
+    {
+        seenRequests.add(r.email + '@' + r.at);
+    }
+    if (!requestsKnown)
+    {
+        requestsKnown = true;
+        return;
+    }
+    if (fresh.length > 0 && !$('photo-dialog').open)
+    {
+        toast(t('photoReqToast').replace('{name}', displayName(fresh[0].email)), 'warn');
+    }
+}
 
 $('photo').onchange = (ev) => takePhoto(ev);
 // (a page that the browser kept from before these buttons existed does not have them)
@@ -1153,6 +1305,7 @@ async function usePhoto(file)
     {
         const { canvas, full, dataUrl } = await shrink(file);
         draft = { image: dataUrl, aspect: canvas.width / canvas.height, newVersion: true };
+        drawPhotoButton();
         editView.setPhoto(dataUrl, [], draft.aspect);
         $('face-count').textContent = '…';
         $('face-edit').hidden = false;
@@ -1177,6 +1330,7 @@ $('face-reedit').onclick = () =>
         return;
     }
     draft = { image: photo.image, aspect: photo.aspect, newVersion: false };   // same version: choices stay
+    drawPhotoButton();
     editView.setPhoto(photo.image, photo.boxes, photo.aspect);
     $('face-count').textContent = photo.boxes.length;
     $('face-live').hidden = true;
@@ -1198,6 +1352,7 @@ $('face-save').onclick = async () =>
         draft = null;
         $('face-edit').hidden = true;
         $('face-status').textContent = '';
+        closePhoto();                       // done: back to the lesson; the button now shows who marked
         toast(t('photoSaved'));
         if (DEMO)
         {
@@ -1362,6 +1517,7 @@ function updatePhotoStats()
         $('n-head').textContent = '–';
         $('k-confirmed').textContent = '–';
         $('k-waiting').textContent = '–';
+        drawPhotoButton();
         return;
     }
     const st = photoStats(photo.boxes, attendanceNow, photo.v);
@@ -1392,6 +1548,7 @@ function updatePhotoStats()
     const missing = attendanceNow.filter((r) => r.photoV === photo.v && r.face === FACES.NOT_FOUND);
     fill($('not-found-list'), ...missing.map((r) => el('li', {}, [el('span', { class: 'grow', text: '⚠ ' + displayName(r.email) })])));
     $('not-found-box').hidden = missing.length === 0;
+    drawPhotoButton();
 }
 
 /** The students' box requests: on the photo (dashed) and as a list with Approve / Reject. */
@@ -1416,6 +1573,7 @@ function drawRequests()
             el('button', { class: 'secondary small', text: t('reject'), onclick: () => store.resolveBoxRequest(current.id, r, false, 'lecturer', photo) })
         ]);
     }));
+    drawPhotoButton();
 }
 
 /**
@@ -1536,6 +1694,33 @@ $('sheet-xlsx').onclick = async () =>
 // ---------------------------------------------------------------------
 //  CLASS LIST
 // ---------------------------------------------------------------------
+
+// The course's name (29 Nov 2026): typed once, shown on top of every student's course page.
+store.watchCourse((c) =>
+{
+    if (document.activeElement !== $('course-name'))
+    {
+        $('course-name').value = c.name;
+    }
+});
+$('course-save').onclick = async () =>
+{
+    const name = cleanCourseName($('course-name').value);
+    $('course-save').disabled = true;
+    try
+    {
+        await store.saveCourse({ name: name });
+        $('course-name').value = name;
+        $('course-status').textContent = t(name === '' ? 'courseCleared' : 'courseSaved');
+        $('course-status').className = 'hint ok-text';
+    }
+    catch (e)
+    {
+        $('course-status').textContent = t('error') + ': ' + e.message;
+        $('course-status').className = 'warn-text';
+    }
+    $('course-save').disabled = false;
+};
 
 $('roster-file').onchange = async (ev) =>
 {
@@ -1973,6 +2158,10 @@ function submissionCard(s)
         ]),
         safeLink(s.repoUrl),
         names ? el('p', { class: 'muted', text: names }) : null,
+        s.pdf ? el('p', {}, [el('button', {
+            class: 'secondary small', type: 'button', text: t('openSubPdf').replace('{name}', s.pdf.name || 'PDF'),
+            onclick: () => openSubmissionPdf(store, currentAssignment.id, s.email, s.pdf.name).catch(() => toast(t('pdfBad'), 'error'))
+        })]) : null,
         el('div', { class: 'row' }, [el('label', { class: 'check', text: t('grade') }), grade]),
         el('label', { text: t('feedback') }),
         feedback,

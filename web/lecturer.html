@@ -144,7 +144,7 @@
                         </div>
                         <div class="card now-card t-violet">
                             <h2 data-i18n="nowInLecture"></h2>
-                            <button class="act" id="act-photo" type="button"><span class="act-ico c-teal"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></span><span class="act-text"><b data-i18n="actPhoto"></b><small data-i18n="actPhotoSub"></small></span></button>
+                            <button class="act" id="act-photo" type="button" aria-haspopup="dialog" aria-controls="photo-dialog"><span class="act-ico c-teal"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></span><span class="act-text grow"><b data-i18n="actPhoto"></b><small id="act-photo-sub" data-i18n="actPhotoSub"></small></span><span class="act-badge" id="photo-badge" hidden></span></button>
                             <button class="act" id="act-quiz" type="button"><span class="act-ico c-violet"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 3 14 9-14 9V3z"/></svg></span><span class="act-text"><b data-i18n="actQuiz"></b><small data-i18n="actQuizSub"></small></span></button>
                             <button class="act" id="act-record" type="button"><span class="act-ico c-sun"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg></span><span class="act-text"><b data-i18n="actRecord"></b><small data-i18n="actRecordSub"></small></span></button>
                             <button class="act" id="act-export" type="button"><span class="act-ico c-rose"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg></span><span class="act-text"><b data-i18n="actExport"></b><small data-i18n="actExportSub"></small></span></button>
@@ -152,75 +152,7 @@
                     </div>
                 </div>
                 <div class="grid two live-more">
-                    <!-- the order of a lesson: the class photo, a question, the comments, the recording -->
-                    <div class="card" id="photo-card">
-                        <h2 data-i18n="classPhoto"></h2>
-                        <p class="hint" data-i18n="photoHint"></p>
-                        <!-- Two buttons, and each does what it says on every device (29 Nov 2026):
-                             "take a photo now" opens the phone's camera, or the computer's camera inside
-                             the page; "upload" picks a picture that is already on the device. -->
-                        <div class="row wrap" id="photo-take">
-                            <button id="photo-now" data-i18n="photoNow"></button>
-                            <label class="btn secondary" style="display:inline-flex;align-items:center;margin:0">
-                                <span data-i18n="photoUpload"></span>
-                                <input id="photo-file" type="file" accept="image/*" hidden>
-                            </label>
-                            <button id="demo-photo" class="secondary" data-i18n="demoPhoto" hidden></button>
-                            <!-- the phone's own camera; "photo-now" opens it -->
-                            <input id="photo" type="file" accept="image/*" capture="environment" hidden>
-                        </div>
-                        <!-- the computer's camera: the live picture and one button -->
-                        <div id="cam-box" class="cam-box" hidden>
-                            <p class="hint" data-i18n="camHint"></p>
-                            <video id="cam-video" playsinline muted></video>
-                            <div class="row wrap">
-                                <button id="cam-shoot" class="big" data-i18n="camShoot"></button>
-                                <button id="cam-cancel" class="secondary" data-i18n="cancel"></button>
-                            </div>
-                        </div>
-                        <p id="photo-kept" class="head-compare" role="status" hidden></p>
-                        <p><button id="photo-forget" class="secondary small" data-i18n="photoForget" hidden></button></p>
-                        <p class="hint" id="face-status" role="status"></p>
-
-                        <!-- step 1: the lecturer checks the boxes -->
-                        <div id="face-edit" hidden>
-                            <p><span class="face-count" id="face-count">0</span><small data-i18n="facesFound"></small></p>
-                            <p class="hint" data-i18n="editHint"></p>
-                            <div id="face-edit-view"></div>
-                            <div class="row wrap">
-                                <button id="face-save" data-i18n="savePhoto"></button>
-                                <button id="face-undo" class="secondary" data-i18n="undo"></button>
-                                <button id="photo-again" class="secondary" data-i18n="retakePhoto"></button>
-                            </div>
-                        </div>
-
-                        <!-- step 2: live, who chose which face -->
-                        <div id="face-live" hidden>
-                            <p id="head-compare" class="head-compare" role="status"></p>
-                            <div class="stats">
-                                <div class="stat"><b id="f-faces">0</b><span data-i18n="facesFound"></span></div>
-                                <div class="stat present"><b id="f-confirmed">0</b><span data-i18n="confirmedFaces"></span></div>
-                                <div class="stat"><b id="f-waiting">0</b><span data-i18n="waitingFaces"></span></div>
-                                <div class="stat manual"><b id="f-notfound">0</b><span data-i18n="notInPhoto"></span></div>
-                            </div>
-                            <p class="hint" data-i18n="photoLegend"></p>
-                            <div id="face-watch-view"></div>
-                            <div id="box-info" class="row" hidden>
-                                <span class="grow" id="box-name"></span>
-                                <button id="box-free" class="secondary small" data-i18n="freeBox"></button>
-                            </div>
-                            <div id="req-box" hidden>
-                                <h3 data-i18n="boxRequests"></h3>
-                                <ul class="list req-list" id="req-list"></ul>
-                            </div>
-                            <div id="not-found-box" hidden>
-                                <h3 data-i18n="notInPhoto"></h3>
-                                <ul class="list not-found" id="not-found-list"></ul>
-                            </div>
-                            <p><button id="face-reedit" class="secondary small" data-i18n="editBoxes"></button></p>
-                        </div>
-                    </div>
-
+                    <!-- the order of a lesson: a question, the comments, the recording (the class photo opens as a pop-up) -->
                     <div class="card" id="quiz-card">
                         <h2 data-i18n="askClass"></h2>
                         <p class="hint" data-i18n="quizPresets"></p>
@@ -280,6 +212,16 @@
                             </label>
                         </div>
                         <p class="hint" id="rec-status" role="status"></p>
+                        <!-- the lesson's recording for the students (29 Nov 2026): the free plan keeps no
+                             video, so the lecturer pastes the link of the recording (Zoom, YouTube, Drive) -->
+                        <div class="rec-link" id="rec-link-box">
+                            <label for="rec-link" data-i18n="recLinkLabel"></label>
+                            <div class="row">
+                                <input id="rec-link" class="grow" type="url" dir="ltr" autocomplete="off" placeholder="https://…">
+                                <button id="rec-link-save" class="secondary" data-i18n="recLinkSave"></button>
+                            </div>
+                            <p class="hint" id="rec-link-status" role="status" data-i18n="recLinkHint"></p>
+                        </div>
 
                         <!-- the numbers of the lesson: counted in the browser, no AI -->
                         <div id="talk-box" hidden>
@@ -327,6 +269,17 @@
 
         <!-- ============================ ROSTER ============================ -->
         <section id="tab-roster" hidden>
+            <!-- the course's name (29 Nov 2026): on top of every student's course page -->
+            <div class="card" id="course-card">
+                <h2 data-i18n="courseTitle"></h2>
+                <p class="hint" data-i18n="courseHint"></p>
+                <label for="course-name" data-i18n="courseName"></label>
+                <div class="row">
+                    <input id="course-name" class="grow" type="text" maxlength="120" autocomplete="off">
+                    <button id="course-save" data-i18n="courseSave"></button>
+                </div>
+                <p class="hint" id="course-status" role="status"></p>
+            </div>
             <div class="card">
                 <h2 data-i18n="tabRoster"></h2>
                 <label for="roster-file" data-i18n="importRoster"></label>
@@ -401,6 +354,80 @@
                 <details id="a-missing-box" hidden><summary id="a-missing-title"></summary><p class="muted" id="a-missing"></p></details>
             </div>
         </section>
+        <!-- the class photo: a pop-up of its own, not a section of the page (Maor, 29 Nov 2026:
+             "it's a pop up, easier and more convenient"). "The class photo" on the live tab opens it. -->
+        <dialog id="photo-dialog" class="pop" aria-labelledby="photo-pop-title">
+            <div class="pop-head">
+                <h2 id="photo-pop-title" class="grow" data-i18n="classPhoto"></h2>
+                <button id="photo-close" class="secondary small" type="button" data-i18n="close"></button>
+            </div>
+            <div class="pop-body" id="photo-card">
+                <p class="hint" data-i18n="photoHint"></p>
+                <!-- Two buttons, and each does what it says on every device (29 Nov 2026):
+                     "take a photo now" opens the phone's camera, or the computer's camera inside
+                     the page; "upload" picks a picture that is already on the device. -->
+                <div class="row wrap" id="photo-take">
+                    <button id="photo-now" data-i18n="photoNow"></button>
+                    <label class="btn secondary" style="display:inline-flex;align-items:center;margin:0">
+                        <span data-i18n="photoUpload"></span>
+                        <input id="photo-file" type="file" accept="image/*" hidden>
+                    </label>
+                    <button id="demo-photo" class="secondary" data-i18n="demoPhoto" hidden></button>
+                    <!-- the phone's own camera; "photo-now" opens it -->
+                    <input id="photo" type="file" accept="image/*" capture="environment" hidden>
+                </div>
+                <!-- the computer's camera: the live picture and one button -->
+                <div id="cam-box" class="cam-box" hidden>
+                    <p class="hint" data-i18n="camHint"></p>
+                    <video id="cam-video" playsinline muted></video>
+                    <div class="row wrap">
+                        <button id="cam-shoot" class="big" data-i18n="camShoot"></button>
+                        <button id="cam-cancel" class="secondary" data-i18n="cancel"></button>
+                    </div>
+                </div>
+                <p id="photo-kept" class="head-compare" role="status" hidden></p>
+                <p><button id="photo-forget" class="secondary small" data-i18n="photoForget" hidden></button></p>
+                <p class="hint" id="face-status" role="status"></p>
+
+                <!-- step 1: the lecturer checks the boxes -->
+                <div id="face-edit" hidden>
+                    <p><span class="face-count" id="face-count">0</span><small data-i18n="facesFound"></small></p>
+                    <p class="hint" data-i18n="editHint"></p>
+                    <div id="face-edit-view"></div>
+                    <div class="row wrap">
+                        <button id="face-save" data-i18n="savePhoto"></button>
+                        <button id="face-undo" class="secondary" data-i18n="undo"></button>
+                        <button id="photo-again" class="secondary" data-i18n="retakePhoto"></button>
+                    </div>
+                </div>
+
+                <!-- step 2: live, who chose which face -->
+                <div id="face-live" hidden>
+                    <p id="head-compare" class="head-compare" role="status"></p>
+                    <div class="stats">
+                        <div class="stat"><b id="f-faces">0</b><span data-i18n="facesFound"></span></div>
+                        <div class="stat present"><b id="f-confirmed">0</b><span data-i18n="confirmedFaces"></span></div>
+                        <div class="stat"><b id="f-waiting">0</b><span data-i18n="waitingFaces"></span></div>
+                        <div class="stat manual"><b id="f-notfound">0</b><span data-i18n="notInPhoto"></span></div>
+                    </div>
+                    <p class="hint" data-i18n="photoLegend"></p>
+                    <div id="face-watch-view"></div>
+                    <div id="box-info" class="row" hidden>
+                        <span class="grow" id="box-name"></span>
+                        <button id="box-free" class="secondary small" data-i18n="freeBox"></button>
+                    </div>
+                    <div id="req-box" hidden>
+                        <h3 data-i18n="boxRequests"></h3>
+                        <ul class="list req-list" id="req-list"></ul>
+                    </div>
+                    <div id="not-found-box" hidden>
+                        <h3 data-i18n="notInPhoto"></h3>
+                        <ul class="list not-found" id="not-found-list"></ul>
+                    </div>
+                    <p><button id="face-reedit" class="secondary small" data-i18n="editBoxes"></button></p>
+                </div>
+            </div>
+        </dialog>
     </main>
     <script src="vendor/qrcode.js"></script>
     <script type="module" src="js/ui/lecturer.js"></script>

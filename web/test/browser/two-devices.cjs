@@ -25,6 +25,27 @@ const net = require('net');
 const os = require('os');
 const path = require('path');
 
+/**
+ * Waits until a student's page says he is registered (on either of his two pages, 29 Nov 2026).
+ * @param {object} page - the student's page
+ * @param {number} [timeout] - ms
+ * @returns {Promise<void>}
+ */
+function isRegistered(page, timeout)
+{
+    return page.waitForFunction(() => !document.querySelector('#me-state').hidden, null, { timeout: timeout || 10000 }).then(() => {});
+}
+
+/**
+ * Shows "The lesson now" on a student's page.
+ * @param {object} page - the student's page
+ * @returns {Promise<void>}
+ */
+function lessonNow(page)
+{
+    return page.click('#tabs [data-tab="scan"]');
+}
+
 const ROOT = path.join(__dirname, '..', '..', '..');
 const PHOTO = path.join(__dirname, '..', 'assets', 'class-sample.jpg');
 const PHONE = { width: 390, height: 844 };
@@ -144,7 +165,14 @@ async function device(browser, size, who, errors)
     await ctx.route(/jsdelivr|storage\.googleapis|generativelanguage/, (r) => r.abort());
     await ctx.route('**/js/ai-key.local.js', (r) => r.fulfill({ contentType: 'text/javascript', body: "export const GEMINI_KEY = '';" }));
     const page = await ctx.newPage();
-    page.on('pageerror', (e) => errors.push(who + ': ' + e.message));
+    page.on('pageerror', (e) =>
+    {
+        errors.push(who + ': ' + e.message);
+        if (process.env.SHOW_ERRORS)
+        {
+            console.log('  page error: ' + who + ': ' + e.message);
+        }
+    });
     page.on('dialog', (d) => d.accept());
     return page;
 }
@@ -266,11 +294,14 @@ async function main()
         await until(() => board !== null, 'the first code of the lesson');
         await showBoard(A);
         await A.click('#scan-start');
-        await A.waitForSelector('#me-state:not([hidden])', { timeout: SCAN_MS });
+        await isRegistered(A, SCAN_MS);
         await L.waitForFunction(() => document.querySelector('#n-present').textContent.startsWith('1/'));
         check('the phone films the code on the PC and the student is registered on the PC', await L.locator('#attendance-list tr').count() === 1);
-        check('the phone says "registered" and has no scan button any more', await A.isHidden('#scan-start') && await A.isHidden('#scanner'));
+        check('the phone says "registered", moves to the course page and has no scan button any more',
+            await A.isVisible('#lesson-list') && await A.evaluate(() => document.querySelector('#scan-start').hidden && document.querySelector('#scanner').hidden));
 
+        await L.click('#act-photo');                    // the class photo: a pop-up of the lecturer's page
+        await L.waitForSelector('#photo-dialog[open]');
         await L.setInputFiles('#photo', PHOTO);
         await L.waitForSelector('#face-edit:not([hidden])');
         await L.waitForTimeout(1200);
@@ -278,7 +309,9 @@ async function main()
         const box = await (await L.$('#face-edit-view img')).boundingBox();
         await L.mouse.click(box.x + 0.07 * box.width, box.y + 0.76 * box.height);       // one box, on the first person
         await L.click('#face-save');
-        await L.waitForSelector('#face-live:not([hidden])');
+        await L.waitForFunction(() => !document.querySelector('#photo-dialog').open);
+        await A.waitForSelector('#course-photo-note:not([hidden])');       // on his course page: the photo waits for him
+        await A.click('#course-photo-go');
         await A.waitForSelector('#face-step:not([hidden])');
         await A.evaluate(() => document.querySelector('#face-pick-view').scrollIntoView());
         const mine = await (await A.$('#face-pick-view img')).boundingBox();
@@ -286,6 +319,7 @@ async function main()
         await A.waitForSelector('#face-confirm:not([hidden])');
         await A.click('#face-yes');
         await A.waitForFunction(() => document.querySelector('#face-step').hidden);
+        await lessonNow(A);
         check('the student marks himself in the class photo and the photo closes by itself', await A.isVisible('#next-step.ok'));
         await L.waitForFunction(() => document.querySelector('#f-confirmed').textContent === '1');
         check('the PC shows that he marked himself', true);
@@ -297,8 +331,8 @@ async function main()
         await L.click('#manual-open');
         await L.fill('#manual-search', 'יוסי');
         await L.click('#manual-list li:has-text("יוסי כהן") button');
-        await B.waitForSelector('#me-state:not([hidden])');
-        check('a student added by hand (by name, no e-mail typed) sees it on his phone', await B.isHidden('#scan-start'));
+        await isRegistered(B);
+        check('a student added by hand (by name, no e-mail typed) sees it on his phone', await B.evaluate(() => document.querySelector('#scan-start').hidden));
         await B.waitForSelector('#face-step:not([hidden])');
         await B.click('#face-place');                   // "there is no box on me"
         await B.evaluate(() => document.querySelector('#face-pick-view').scrollIntoView());
@@ -308,13 +342,19 @@ async function main()
         await B.click('#place-send');
         await B.waitForFunction(() => document.querySelector('#face-step').hidden);
         const waitingLine = await B.textContent('#next-step');
-        check('a box request does not hold the student: the photo closes and he is told he is registered',
-            await B.isVisible('#next-step') && await B.isVisible('#me-state'));
+        const onCourse = await B.isVisible('#lesson-list');
+        await lessonNow(B);
+        check('a box request does not hold the student: the photo closes, he is on his course page, and he is told he is registered',
+            onCourse && await B.isVisible('#next-step') && await B.isVisible('#me-state'));
+        await L.waitForSelector('#photo-badge:not([hidden])');
+        check('the lecturer\'s "class photo" button counts the request', /1/.test(await L.textContent('#photo-badge')));
+        await L.click('#act-photo');
         await L.waitForSelector('#req-list li button');
         await L.click('#req-list li button');           // the lecturer approves the box
         await B.waitForFunction((old) => document.querySelector('#next-step').textContent !== old, waitingLine);
         await L.waitForFunction(() => document.querySelector('#f-confirmed').textContent === '2');
         check('the lecturer approves the box and the phone shows it', await B.isVisible('#next-step.ok'));
+        await L.click('#photo-close');
 
         await L.evaluate(() => window.scrollTo(0, 0));
         await L.click('#end-session');                  // the page asks; the test answers yes
@@ -333,12 +373,13 @@ async function main()
         await until(() => board.sid !== lesson1, 'the first code of the second lesson');
         await showBoard(A);
         await A.click('#scan-start');
-        await A.waitForSelector('#me-state:not([hidden])', { timeout: SCAN_MS });
+        await isRegistered(A, SCAN_MS);
         await L.waitForFunction(() => document.querySelector('#n-present').textContent.startsWith('1/'));
         check('the same student registers for the second lesson of the day', (await A.textContent('#me-state-sub')).includes('Afternoon tutorial'));
         await A.reload();                               // he leaves the site and comes back
-        await A.waitForSelector('#me-state:not([hidden])');
-        check('after leaving and coming back he is still registered, with nothing to do', await A.isHidden('#scan-start') && await A.isHidden('#face-step'));
+        await isRegistered(A);
+        check('after leaving and coming back he is still registered: his course page, with nothing to do',
+            await A.isVisible('#lesson-list') && await A.evaluate(() => document.querySelector('#scan-start').hidden && document.querySelector('#face-step').hidden));
         check('a student who did not come to lesson 2 is not registered in it', await B.isVisible('#scan-start') && await B.isHidden('#me-state'));
         await L.click('#end-session');
         await L.waitForSelector('#close-view:not([hidden])');
@@ -348,8 +389,9 @@ async function main()
         await L.click('#manual-open');                  // an appeal: "I was there, my phone did not work"
         await L.fill('#manual-search', 'כהן');
         await L.click('#manual-list li:has-text("יוסי כהן") button');
-        await B.waitForSelector('#my-attendance li:first-child .badge.manual');
-        check('an appeal accepted by hand after the lesson shows on the student\'s phone', true);
+        await B.click('#tabs [data-tab="course"]');
+        await B.waitForSelector('#lesson-list details.lesson:first-child summary .badge.manual');
+        check('an appeal accepted by hand after the lesson shows on the student\'s course page', true);
         await L.click('[data-tab="sheet"]');
         await L.waitForSelector('#sheet-table tbody tr');
         const marks = (name) => L.$$eval('#sheet-table tbody tr', (trs, n) =>

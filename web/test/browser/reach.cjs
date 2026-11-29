@@ -79,15 +79,24 @@ async function reach(page, where)
     {
         const out = [];
         const stage = [...document.querySelectorAll('#quiz-stage, #quiz-play')].find((x) => !x.hidden && x.getBoundingClientRect().height >= innerHeight * 0.8);
+        // an open pop-up (the class photo) covers the page: only what is in it can be reached
+        const modal = [...document.querySelectorAll('dialog[open]')].pop() || null;
         for (const el of document.querySelectorAll('button, a[href], input, select, textarea, summary'))
         {
             if (el.offsetParent === null || el.disabled || el.type === 'hidden' || el.closest('[hidden]'))
             {
                 continue;
             }
-            if ((el.closest('details:not([open])') && el.tagName !== 'SUMMARY') || (stage && !stage.contains(el)))
+            // folded away: inside a closed <details>, other than the line that opens it (a
+            // <details> inside a closed one is folded away with its own line)
+            let folded = el.closest('details:not([open])');
+            if (folded && el.tagName === 'SUMMARY' && el.parentElement === folded)
             {
-                continue;              // folded away, or behind a full-screen question
+                folded = folded.parentElement ? folded.parentElement.closest('details:not([open])') : null;
+            }
+            if (folded || (stage && !stage.contains(el)) || (modal && !modal.contains(el)))
+            {
+                continue;              // folded away, or behind a full-screen question or a pop-up
             }
             if (el.type === 'file' && getComputedStyle(el).opacity === '0')
             {
@@ -181,13 +190,21 @@ async function walk(browser, base, width, errors)
     await L.waitForTimeout(300);
     await reach(L, 'the lecturer, the "add by hand" list open');
     await L.tap('#manual-open');
+    await L.tap('#act-photo');                     // the class photo is a pop-up (29 Nov 2026)
+    await L.waitForSelector('#photo-dialog[open]');
+    await reach(L, 'the lecturer, the class photo pop-up');
     await L.tap('#demo-photo');
     await L.waitForFunction(() => document.querySelector('#face-count').textContent === '43');
     await reach(L, 'the lecturer, checking the class photo before saving');
     await L.tap('#face-save');
-    await L.waitForSelector('#face-live:not([hidden])');
+    await L.waitForFunction(() => !document.querySelector('#photo-dialog').open);
     await L.waitForTimeout(2600 + TOAST_MS);       // the sample students mark themselves, the messages leave
     await reach(L, 'the lecturer, the photo saved and marked');
+    await L.tap('#act-photo');
+    await L.waitForSelector('#photo-dialog[open] #face-live:not([hidden])');
+    await reach(L, 'the lecturer, who marked which face, in the pop-up');
+    await L.tap('#photo-close');
+    await L.waitForFunction(() => !document.querySelector('#photo-dialog').open);
     await L.tap('#quiz-presets button');
     await L.waitForSelector('#quiz-stage:not([hidden])');
     await L.waitForTimeout(1200);
@@ -214,12 +231,13 @@ async function walk(browser, base, width, errors)
     await S.waitForSelector('#face-step:not([hidden])');
     await S.waitForTimeout(TOAST_MS);
     await reach(S, 'the student, marking himself in the class photo');
-    for (const tab of ['lecture', 'assignments'])
-    {
-        await S.evaluate((name) => document.querySelector('#tabs [data-tab="' + name + '"]').click(), tab);
-        await S.waitForTimeout(500);
-        await reach(S, 'the student, the tab "' + tab + '"');
-    }
+    await S.evaluate(() => document.querySelector('#tabs [data-tab="course"]').click());
+    await S.waitForTimeout(500);
+    await reach(S, 'the student, his course page');
+    await S.evaluate(() => document.querySelector('#lesson-list details.lesson summary.lesson-head').click());
+    await S.evaluate(() => document.querySelectorAll('#lesson-list details.lesson .lesson-more').forEach((d) => { d.open = true; }));
+    await S.waitForTimeout(500);
+    await reach(S, 'the student, a lesson opened on his course page');
     await ctx.close();
 }
 
