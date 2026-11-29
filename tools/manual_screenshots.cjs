@@ -343,11 +343,11 @@ async function main()
     await L.waitForTimeout(400);
     await shot(L, '05-code-on-board');
     await L.click('#qr-wrap');
-    // the gentle switch: the same code in blue on a softer blue (decision 53)
+    // the gentle switch: the same code in black on a dark grey (decision 55)
     await L.check('#qr-gentle');
     await L.click('#fullscreen');
     await L.waitForTimeout(400);
-    await shot(L, '05b-gentle-blue');
+    await shot(L, '05b-gentle-dark');
     await L.click('#qr-wrap');
     await L.uncheck('#qr-gentle');
 

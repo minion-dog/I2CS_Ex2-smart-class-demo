@@ -229,24 +229,24 @@ Plain functions, no screen and no network. Each is tested with no browser.
 
 | Module | Main functions | Tests |
 |---|---|---|
-| `core/noisyqr.js` | `FlickerSchedule`, `ChangeMap`, `matrixFromText` | TC-QR-1 … 11 |
-| `core/scan-engine.js` | `ScanEngine` | TC-QR-12 … 16, TC-FRM-4, 5 |
+| `core/noisyqr.js` | `FlickerSchedule`, `ChangeMap`, `matrixFromText`, `greyLook`, `offerStrongCode` | TC-QR-1 … 11, 17, 18 |
+| `core/scan-engine.js` | `ScanEngine` | TC-QR-12 … 17, TC-FRM-4, 5 |
 | `core/frame.js` | `findFrame`, `squareTo`, `straighten` | TC-FRM-1 … 3 |
 | `core/payload.js` | `encodePayload`, `decodePayload`, `isCurrentCode` | TC-PL-1 … 4 |
 | `core/guide.js` | `boxOnScreen`, `hintFor`, `smooth` | TC-GD-1 … 3 |
 | `core/faces.js` | `mergeBoxes`, `hitTest`, `nextStep`, `photoStats`, `compareWithScans`, `keptCount`, `keepPhotoUntil`, `photosToForget`, `markedInPhoto` | TC-FACE-1 … 13 |
-| `core/sheet.js` | `buildAttendanceSheet`, `commentsSheet`, `canCommentNow` | TC-SH-1 … 5 |
+| `core/sheet.js` | `buildAttendanceSheet`, `commentsSheet`, `canCommentNow`, `lowAttendance` | TC-SH-1 … 6 |
 | `core/xlsx.js` | `writeXlsx`, `readXlsx`, `makeZip` | TC-XL-1, 2; TC-ZIP-3 |
 | `core/classlist.js` | `parseCsv`, `rosterFromRows` | TC-CL-1 … 3 |
 | `core/quiz.js` | `validateQuiz`, `presetPoll`, `answerCounts`, `scoreboard` | TC-QZ-1 … 7 |
 | `core/transcript.js` | `parseTranscript`, `talkStats`, `tipsFromStats`, `cuesToText`, `parseCoach` | TC-TRN-1 … 9 |
 | `core/assignments.js` | `dueMs`, `lateBy`, `timeLeft`, `checksUsed`, `parseCheck`, `notSubmitted` | TC-HW-1 … 7 |
-| `core/archive.js` | `buildArchive`, `csv`, `safeName` | TC-ZIP-1, 2 |
+| `core/archive.js` | `buildArchive`, `csv`, `safeName` | TC-ZIP-1, 2, 4 |
 | `core/schedule.js` | `cleanSlots`, `dueSlot`, `newlyOpened`, `openLesson`, `lessonsToEnd`, `askIfSame` | TC-SCH-1 … 6 |
 | `core/reactions.js` | `cleanEmojis`, `tally` | TC-RX-1 … 3 |
 | `core/staff.js`, `core/signin.js` | `cleanEmail`, `lecturerRows`, `phoneId`, `phoneState`, `joinStep`, `authErrorKey` | TC-STF-1 … 8; TC-SGN-1, 2 |
 | `core/course.js` | `cleanCourseName`, `cleanRecordingUrl`, `cleanReview`, `lessonRows`, `attendanceTally`, `landingPage`, `stillToDo` | TC-CRS-1 … 8 |
 | `core/privacy.js` | `israeliIdValid`, `stripPersonal`, `removedCount`, `addRemoved` (idea: Maayan Cohen) | TC-PRV-1 … 8 |
-| `ai/prompts.js` | `summaryPrompt`, `coachPrompt`, `checkPrompt`, `pickRepoFiles` | TC-AI-1 … 8 |
+| `ai/prompts.js` | `summaryPrompt`, `lessonQuestions`, `coachPrompt`, `checkPrompt`, `pickRepoFiles` | TC-AI-1 … 9 |
 | `worker/src/index.js` | `handle` | TC-WRK-1 … 7 |
 | `server/server.py` | `apply_action`, `view_for`, `sign_in` | TC-SRV-1 … 23 |

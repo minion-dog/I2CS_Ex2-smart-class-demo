@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { matrixFromText, FlickerSchedule, squaresToGrey, ChangeMap, seededRandom, NOISE } from '../js/core/noisyqr.js';
+import { matrixFromText, FlickerSchedule, squaresToGrey, ChangeMap, seededRandom, greyLook, offerStrongCode, NOISE } from '../js/core/noisyqr.js';
 import { ScanEngine, CHANNELS } from '../js/core/scan-engine.js';
 import { colourCamera, luminance } from './color-camera.js';
 
@@ -770,4 +770,26 @@ test('TC-QR-17: the dark code (the gentle switch: black on a dark grey) is read 
     }
     const step = Math.abs(luminance(dark.light) - luminance(dark.dark));
     assert.ok(step < 0.1, 'a step of ' + (100 * step).toFixed(1) + '% of white: no flash by WCAG 2.3.1');
+    // ?grey=NN tries another grey on real phones (decision 56); outside 48..88 the default stays
+    assert.deepEqual(greyLook(80).light, [80, 80, 80]);
+    assert.deepEqual(greyLook(80).dark, [0, 0, 0]);
+    for (const wrong of [20, 120, 72.5, NaN])
+    {
+        assert.equal(greyLook(wrong), NOISE.LOOKS.dark, 'not a grey to try: ' + wrong);
+    }
+    assert.ok(luminance([NOISE.GREY.MAX, NOISE.GREY.MAX, NOISE.GREY.MAX]) < 0.1, 'even the lightest grey to try is no flash');
+});
+
+test('TC-QR-18: the board offers the strong code a minute after the gentle one went up, only when fewer than a third registered', () =>
+{
+    // decision 57, an idea of nitay12, a classmate: the lecturer decides; nothing switches by itself
+    const up = 1_000_000;
+    const minute = NOISE.HELP.AFTER_MS;
+    assert.equal(offerStrongCode(null, up + 10 * minute, 0, 30), false, 'the gentle code is not on the board');
+    assert.equal(offerStrongCode(up, up + minute - 1, 0, 30), false, 'not before a minute');
+    assert.equal(offerStrongCode(up, up + minute, 9, 30), true, '9 of 30 after a minute: offered');
+    assert.equal(offerStrongCode(up, up + minute, 10, 30), false, 'a third registered: not offered');
+    assert.equal(offerStrongCode(up, up + 5 * minute, 25, 30), false, 'most registered');
+    assert.equal(offerStrongCode(up, up + minute, 0, 0), true, 'no class list and nobody registered');
+    assert.equal(offerStrongCode(up, up + minute, 1, 0), false, 'no class list, someone registered: it is read');
 });

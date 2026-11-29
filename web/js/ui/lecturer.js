@@ -13,22 +13,23 @@ import { startPage, setHero } from './page.js';
 import { el, fill, toast, when, setupTabs, download, ask } from './dom.js';
 import { t, lang } from './i18n.js';
 import { NoisyQrDisplay } from './qr-display.js';
+import { greyLook, offerStrongCode } from '../core/noisyqr.js';
 import { showJoinCode, drawQr } from './join.js';
 import { bindComments } from './comments.js';
 import { LectureRecorder, transcribeUpload } from './recorder.js';
 import { encodePayload, newToken, CODE } from '../core/payload.js';
-import { buildAttendanceSheet, STATUS, CHECK } from '../core/sheet.js';
+import { buildAttendanceSheet, lowAttendance, LOW, STATUS, CHECK } from '../core/sheet.js';
 import { parseCsv, rosterFromRows } from '../core/classlist.js';
 import { cleanEmail, rosterEntry } from '../core/staff.js';
 import { writeXlsx, readXlsx } from '../core/xlsx.js';
 import { initAi, aiReady, chat } from '../ai/ai.js';
-import { summaryPrompt } from '../ai/prompts.js';
+import { summaryPrompt, lessonQuestions } from '../ai/prompts.js';
 import { findFaces, checkRequest } from '../ai/facefind.js';
 import { FaceView } from './faceview.js';
 import { setupQuizHost } from './quiz-host.js';
 import { setupLessonReport } from './lesson-report.js';
 import { cleanSlots, dueSlot, openLesson, lessonsToEnd, askIfSame } from '../core/schedule.js';
-import { exportEverything, exportComments } from './export.js';
+import { exportEverything, exportComments, once } from './export.js';
 import { FACES, claimsOf, photoStats, compareWithScans, storedSize, keptCount, registered, keepPhotoUntil, photosToForget } from '../core/faces.js';
 import { HW, dueMs, dueFromInputs, dueInputs, lateBy, span, timeLeft, titleFromFile, bytesToBase64, notSubmitted } from '../core/assignments.js';
 import { openPdf, openSubmissionPdf } from './pdf-open.js';
@@ -401,9 +402,13 @@ document.addEventListener('fullscreenchange', () =>
     }
 });
 
-/** The gentle look: dark, unless the address asks for another to compare (?gentle=blue). */
-const GENTLE_LOOK = ['dark', 'blue', 'yellow'].includes(new URLSearchParams(location.search).get('gentle'))
-    ? new URLSearchParams(location.search).get('gentle') : 'dark';
+/**
+ * The gentle look: black on a dark grey, unless the address asks for another to compare on real
+ * phones: ?gentle=blue or ?gentle=yellow (the earlier looks), or ?grey=NN (black on grey NN, 48 to 88).
+ */
+const GENTLE_PARAMS = new URLSearchParams(location.search);
+const GENTLE_LOOK = GENTLE_PARAMS.has('grey') ? greyLook(Number(GENTLE_PARAMS.get('grey')))
+    : ['dark', 'blue', 'yellow'].includes(GENTLE_PARAMS.get('gentle')) ? GENTLE_PARAMS.get('gentle') : 'dark';
 
 /**
  * The gentle flicker: black on a dark grey instead of black and white (decision 55): a small step of
@@ -417,7 +422,41 @@ function showGentle(on)
     qr.setGentle(on, GENTLE_LOOK);
     $('qr-gentle').checked = on;
     $('qr-gentle-hint').hidden = !on;
+    gentleOnAt = on ? Date.now() : null;
+    checkStrongOffer();
 }
+
+let gentleOnAt = null;          // when the gentle look was turned on (null: it is off)
+let codeShownAt = null;         // when the open lesson's code started to show (null: no code)
+
+/**
+ * Offers the strong code when the gentle one is not read (decision 57; an idea of nitay12, a
+ * classmate, whose sound code moves to a surer band when tries fail). A minute after the gentle code
+ * went on the board, if fewer than a third of the class registered, a button under the code turns
+ * it back to black and white. The lecturer decides; nothing switches by itself.
+ */
+function checkStrongOffer()
+{
+    const since = gentleOnAt === null || codeShownAt === null ? null : Math.max(gentleOnAt, codeShownAt);
+    const students = roster.filter((r) => !r.staff).length;
+    const offer = offerStrongCode(since, Date.now(), registered(attendanceNow), students);
+    $('qr-strong').hidden = !offer;
+    $('qr-wrap').classList.toggle('offer', offer);
+}
+$('qr-strong').addEventListener('click', (e) =>
+{
+    e.stopPropagation();         // a tap on the board makes it small again; this button only switches
+    try
+    {
+        localStorage.setItem(GENTLE_KEY, '0');
+    }
+    catch (err)
+    {
+        // private mode: the choice holds until the page is closed
+    }
+    showGentle(false);
+    toast(t('qrStrongDone'));
+});
 $('qr-gentle').addEventListener('change', () =>
 {
     const on = $('qr-gentle').checked;
@@ -567,11 +606,13 @@ function startQr()
     };
     rotate();
     qr.start();
+    codeShownAt = Date.now();
     rotateTimer = setInterval(rotate, CODE.ROTATE_MS);
     countdownTimer = setInterval(() =>
     {
         const left = Math.max(0, Math.ceil((CODE.ROTATE_MS - (Date.now() - rotate.at)) / 1000));
         $('qr-timer').textContent = '⟳ ' + left;
+        checkStrongOffer();
     }, 500);
 }
 
@@ -580,6 +621,8 @@ function stopQr()
 {
     clearInterval(rotateTimer);
     clearInterval(countdownTimer);
+    codeShownAt = null;
+    checkStrongOffer();
     qr.stop();
     $('qr-wrap').classList.remove('full');
     if (document.fullscreenElement === $('qr-wrap'))
@@ -1017,7 +1060,10 @@ $('make-summary').onclick = async () =>
     $('rec-status').textContent = t('working');
     try
     {
-        const summary = await chat(summaryPrompt(current.title, text, lang()));
+        // the students' public questions of this lesson go with the transcript (decision 58, an idea of
+        // amiramAs, a classmate): the summary answers them, or lists the ones the lesson did not answer
+        const comments = (await once((cb) => store.watchComments(current.id, cb))) || [];
+        const summary = await chat(summaryPrompt(current.title, text, lang(), lessonQuestions(comments)));
         await store.updateSession(current.id, { summary: summary });
         $('rec-status').textContent = '✓';
     }
@@ -1683,6 +1729,13 @@ async function renderSheet()
     const check = lastSheet.summary.map((r) => el('tr', {}, r.map((c) =>
         el('td', { class: c === CHECK.MISMATCH ? 'mismatch' : '', text: String(c) }))));
     fill($('sheet-table'), el('thead', {}, [head]), el('tbody', {}, rows), el('tfoot', {}, check));
+    // "needs attention" above the table (an idea of Tzoofe, a classmate): from the third lesson on
+    const low = lowAttendance(lastSheet);
+    const lessons = lastSheet.header.length - 5;
+    $('sheet-low').hidden = lessons < LOW.MIN_LESSONS || lastSheet.rows.length === 0;
+    $('sheet-low').classList.toggle('warn', low.length > 0);
+    $('sheet-low').textContent = low.length === 0 ? t('lowNone')
+        : t('lowAttendance').replace('{list}', low.map((s) => s.name + ' ' + s.attended + '/' + s.of).join(' · '));
 }
 
 $('sheet-refresh').onclick = renderSheet;

@@ -17,16 +17,16 @@ One website for a physical lesson, with the five features of the assignment:
 
 | Check | Result |
 |---|---|
-| Logic tests | 131 of 131 |
+| Logic tests | 136 of 136 |
 | Rules tests, including 40 automatic students at once | 23 of 23 |
 | The real store and Firebase's rules on Google's own emulator (a whole lesson with ten accounts, and every cheat) | 236 checks on GitHub |
 | The live site's real mode on four devices, Google replaced by stand-ins | 18 of 18 checks |
-| Automatic lessons in a real browser (a lecturer and students, the camera replaced by a picture of the board) | 76 of 76 checks |
+| Automatic lessons in a real browser (a lecturer and students, the camera replaced by a picture of the board) | 78 of 78 checks |
 | One day with two lessons on separate devices and the real local server | 19 of 19 checks |
 | The class photo pop-up, the course page and the AI's review (no ID reaches the AI) | 31 of 31 checks |
 | Every control on a phone-size screen can be reached | 33 of 33 checks |
 | An update of the site in a browser that still holds the old version | 4 of 4 checks |
-| Twenty-one planted bugs | 21 of 21 caught |
+| Twenty-five planted bugs | 25 of 25 caught |
 | A photo, joined photos, a film sent to a friend | Never registered |
 | Real phones | The scanner reads the code; a normal camera sees blur |
 
@@ -51,7 +51,7 @@ The full list, with dates and costs: [decision log](11_DECISIONS.md).
 ## 4. Limits, said openly
 
 - **A student in the room can still help a friend cheat** by showing him the code live on a video call that keeps the flicker. The friend then has no box to mark in the class photo, and the lecturer sees "registered 38 · in the photo 37".
-- **The flicker is not pleasant to look at.** It is on the board for the attendance minute only, and the lecturer can switch to a gentler one: blue squares on a softer blue ground, equally bright and dark, so by WCAG 2.3.1 it is not a flash (decision 53, a friend's idea and Maor's pick by eye; before it the grey of decision 36, which real phones did not read, and yellow on pale yellow, decision 51). The gentle code was read by the simulated colour camera and by a real browser, not yet by real phones in a real class; until then black is the default. We did not test it with people who are sensitive to flicker; a student who should not look at it tells the lecturer and is added by hand.
+- **The flicker is not pleasant to look at.** It is on the board for the attendance minute only, and the lecturer can switch to a gentler one: black squares on a dark grey ground, a step of 6.5% of white, so by WCAG 2.3.1 it is not a flash (decisions 55 and 56); if few students register with it, the board offers the strong code (decision 57). Before it: grey on white (decision 36), which real phones did not read, then yellow on pale yellow and blue on a softer blue (decisions 51 and 53), which Maor's phone saw as one flat colour: a phone's camera smooths small differences of colour, and sees brightness best. The gentle code was read by the simulated colour camera and by a real browser, not yet by real phones in a real class; until then black is the default. We did not test it with people who are sensitive to flicker; a student who should not look at it tells the lecturer and is added by hand.
 - **The count of people is not exact.** Faces that look down are missed; the lecturer taps to add them. A difference of up to 3% is not a mismatch.
 - **The real system is one day old.** Since 29 Nov the live site is the real system (Google sign-in, Firebase). Its rules run on Google's emulator on every push; a full class of real phones on it was not tried yet, and the AI still needs our one-time Worker step ([setup guide](SETUP_HE.md)).
 - **One phone, one student is a light lock.** A cleared browser or a private window gives a phone a new number; the class photo is the stronger check.

@@ -24,7 +24,9 @@ import { dueMs, lateBy, notSubmitted, base64ToBytes } from './assignments.js';
 /** Limits of names in the zip. */
 export const ARCHIVE = Object.freeze({
     NAME_MAX: 60,
-    BOM: '﻿'                // Excel opens UTF-8 CSV with Hebrew correctly only with this mark
+    BOM: '﻿',               // Excel opens UTF-8 CSV with Hebrew correctly only with this mark
+    FORMULA_START: /^[=+\-@\t\r]/,       // Excel runs a cell that starts with one of these as a formula
+    PLAIN_NUMBER: /^[+-]?\d+(\.\d+)?$/   // ...but a plain number such as -5 is safe and stays a number
 });
 
 /**
@@ -49,6 +51,13 @@ export function csv(rows)
     const cell = (v) =>
     {
         const s = v === null || v === undefined ? '' : String(v);
+        // A name, a comment or an answer that starts like a formula (=, +, -, @) would run when the
+        // lecturer opens the file in Excel. It gets a ' in front, so Excel shows it as text.
+        // A plain number such as -5 stays a number. (An idea of roneliyahu2001, a classmate.)
+        if (typeof v === 'string' && ARCHIVE.FORMULA_START.test(s) && !ARCHIVE.PLAIN_NUMBER.test(s))
+        {
+            return '"\'' + s.replace(/"/g, '""') + '"';
+        }
         return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
     };
     return ARCHIVE.BOM + rows.map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';

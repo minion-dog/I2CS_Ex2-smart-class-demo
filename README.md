@@ -140,18 +140,18 @@ More: [components](docs/05_COMPONENTS.md), [decisions](docs/11_DECISIONS.md).
 
 ## Tests
 
-| Suite | Command | Result (29 Nov 2026) |
+| Suite | Command | Result (30 Nov 2026) |
 |---|---|---|
-| Logic, with a simulated phone camera and photo attacks | `npm test` | 131 of 131 |
+| Logic, with a simulated phone camera and photo attacks | `npm test` | 136 of 136 |
 | Rules of the local server, with 40 automatic students at once | `cd server && python -m unittest` | 23 of 23 |
 | **The real store and Firebase's rules:** a whole lesson with eight Google accounts, and every cheat straight against the database, on Google's own Firestore emulator (GitHub runs it on every push) | `npm run test:rules` (here without the emulator: `npm run test:real`, 128 checks) | 236 checks on GitHub |
-| Automatic lessons in a real browser (a lecturer and students; the camera is a moving picture of the board; the real sign-in page) | `npm run test:browser` | 76 of 76 checks |
+| Automatic lessons in a real browser (a lecturer and students; the camera is a moving picture of the board; the real sign-in page) | `npm run test:browser` | 78 of 78 checks |
 | One day with two lessons on separate devices and the real local server | `npm run test:devices` | 19 of 19 checks |
 | **The live site's real mode on four devices** (Google's sign-in and database replaced by stand-ins): sign-in, a request to join, a scan, one phone one student, the lesson's end | `npm run test:real-browser` | 18 of 18 checks |
 | **The class photo pop-up, the student's course page, the AI's review** (no ID, e-mail or phone reaches the AI) | `npm run test:course` | 31 of 31 checks |
 | Phone-size screens: every control that is shown can be reached | `npm run test:reach` | 33 of 33 checks |
 | An update: a browser that holds the old version gets the new one | `npm run test:update` | 4 of 4 checks |
-| Planted bugs: a test must catch each | `python tools/planted_bugs.py` | 21 of 21 caught |
+| Planted bugs: a test must catch each | `python tools/planted_bugs.py` | 25 of 25 caught |
 
 **One command runs them and keeps a short report:** `npm run report` (add `-- --all` for the planted bugs).
 It measures the time of each suite, names the tests that failed, and adds a row to
@@ -200,11 +200,12 @@ Branches: `main` is the work. `android-app` holds an Android app we started and 
 - **The count of people is not exact.** Faces that look down are missed; the lecturer taps to add them.
   A difference of up to 3% is not a mismatch.
 - **The flicker is not pleasant to look at.** It is on the board for the attendance minute only, and the
-  lecturer can switch to a gentler one: blue squares on a softer blue ground, equally bright and both dark (the screen
-  sends 7% of white's light), so it is not a flash by WCAG 2.3.1; the scanner reads the blue as black in the blue colour
-  of the picture turned around ([decision 53](docs/11_DECISIONS.md): a friend's idea, Maor's pick by eye). Before it
-  we tried grey (real phones did not read it: an over-exposed screen turns grey white) and yellow on pale yellow
-  (decision 51; the scanner still reads it). Black stays the
-  default until real phones in a real class read the gentle code.
+  lecturer can switch to a gentler one: black squares on a dark grey ground. The screen sends 3% of white's light,
+  and the step is 6.5% of white, under the 10% of a flash by WCAG 2.3.1 ([decisions 55 and 56](docs/11_DECISIONS.md)). If
+  few students register with it, a button under the code brings the strong code back (decision 57). Before it
+  we tried grey on white (real phones did not read it: an over-exposed screen turns grey white), yellow on pale
+  yellow and blue on a softer blue (decisions 51 and 53): on Maor's phone the two colours looked like one, because a
+  phone's camera smooths small differences of colour; brightness is what it sees best. The scanner still reads
+  them. Black stays the default until real phones in a real class read the gentle code.
 - **One course, one lecturer.** The checker's batch check of a whole class's repositories is not built.
 - **The AI's new requests** (28 Nov) were tested with faked answers, not yet again with the real AI.

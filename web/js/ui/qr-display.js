@@ -42,11 +42,13 @@ export class NoisyQrDisplay
      * Chooses the colours of the code: black on white, or (the gentle switch) black on a dark grey
      * (decision 55). The scanner reads every look by itself (core/scan-engine.js).
      * @param {boolean} on - true for the gentle flicker
-     * @param {string} [name] - which gentle look (NOISE.LOOKS: dark, blue, yellow; for comparisons)
+     * @param {string|{dark:number[], light:number[]}} [look] - which gentle look: a name of NOISE.LOOKS
+     *        (dark, blue, yellow; for comparisons) or a look of its own (greyLook, ?grey=NN)
      */
-    setGentle(on, name = 'dark')
+    setGentle(on, look = 'dark')
     {
-        this.look = on ? NOISE.LOOKS[name] || NOISE.LOOKS.dark : NOISE.LOOKS.black;
+        const chosen = typeof look === 'string' ? NOISE.LOOKS[look] : look;
+        this.look = on ? chosen || NOISE.LOOKS.dark : NOISE.LOOKS.black;
         this.lastPhase = -1;           // the next tick draws with the new colours
     }
 

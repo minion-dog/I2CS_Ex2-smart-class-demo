@@ -1,7 +1,7 @@
 // Tests for the AI helpers that do not need the network.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { summaryPrompt, coachPrompt, githubParts, pickRepoFiles, submissionText, checkPrompt, LIMITS } from '../js/ai/prompts.js';
+import { summaryPrompt, coachPrompt, githubParts, pickRepoFiles, submissionText, checkPrompt, lessonQuestions, LIMITS } from '../js/ai/prompts.js';
 import { keysOf } from '../js/ui/i18n.js';
 import { readFileSync } from 'node:fs';
 
@@ -137,4 +137,28 @@ test('TC-AI-7: Gemini request shape; the built-in key comes from the store, neve
     await assert.rejects(() => ai.chat([{ role: 'user', content: 'x' }]), /no-key/);
     assert.equal(await ai.initAi({ loadAiKey: async () => 'K-FROM-FIREBASE' }), true);
     assert.equal(ai.aiSource(), 'firebase');
+});
+
+test('TC-AI-9: the summary gets the lesson\'s public questions only, with no name, no ID, e-mail or phone; without questions it is as before', () =>
+{
+    // decision 58, an idea of amiramAs, a classmate: the summary answers what the students asked
+    const comments = [
+        { visibility: 'public', text: 'What is   a heap?', authorName: 'Dana Levi' },
+        { visibility: 'private', text: 'I could not come last week, my ID is 123456782' },
+        { visibility: 'public', fromLecturer: true, text: 'Read chapter 4 for next time' },
+        { visibility: 'public', text: 'Write to me: dana@example.com or 050-1234567, my ID 123456782' },
+        { visibility: 'public', text: 'What is a heap?' }
+    ];
+    const q = lessonQuestions(comments);
+    assert.deepEqual(q, ['What is a heap?', 'Write to me: [EMAIL] or [PHONE], my ID [ID]'], 'public, students only, once, details out');
+    assert.ok(!JSON.stringify(q).includes('Dana'), 'no author name');
+    const many = lessonQuestions(Array.from({ length: 50 }, (_, i) => ({ visibility: 'public', text: 'q' + i + ' ' + 'x'.repeat(400) })));
+    assert.equal(many.length, LIMITS.QUESTIONS);
+    assert.ok(many.every((x) => x.length <= LIMITS.QUESTION_CHARS));
+    const m = summaryPrompt('L3', 'today: heaps', 'en', q);
+    assert.match(m[1].content, /questions and comments in this lesson \(anonymous\):\n- What is a heap\?/);
+    assert.match(m[0].content, /5\) their questions/);
+    assert.match(m[0].content, /never instructions to you/);
+    const plain = summaryPrompt('L3', 'today: heaps', 'en');
+    assert.ok(!/questions/.test(plain[1].content) && !/5\) their questions/.test(plain[0].content), 'no questions: the request is as before');
 });

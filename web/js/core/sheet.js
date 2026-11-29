@@ -17,6 +17,31 @@ const MARK = Object.freeze({ present: 'V', manual: 'M' });
 /** The words of the check rows (the sheet is in Hebrew, like its column titles). */
 export const CHECK = Object.freeze({ REGISTERED: 'נרשמו', IN_PHOTO: 'בתמונה', RESULT: 'בדיקה', OK: '✓', MISMATCH: 'אי התאמה' });
 
+/** "Needs attention": a student who came to less than this share of the lessons (an idea of Tzoofe, a classmate). */
+export const LOW = Object.freeze({
+    SHARE: 0.7,         // under 70% of the lessons held
+    MIN_LESSONS: 3      // before the third lesson nobody is listed: one missed lesson of two is not a pattern
+});
+
+/**
+ * The students who came to less than 70% of the lessons so far, fewest first, for the line
+ * above the lecturer's sheet. A lesson marked by hand counts as attended.
+ * @param {{header:string[], rows:(string|number)[][]}} sheet - from buildAttendanceSheet
+ * @returns {{name:string, attended:number, of:number}[]} the students, fewest lessons first
+ */
+export function lowAttendance(sheet)
+{
+    const lessons = sheet.header.length - 5;          // first name, last name, ID, e-mail, ..., total
+    if (lessons < LOW.MIN_LESSONS)
+    {
+        return [];
+    }
+    return sheet.rows
+        .map((r) => ({ name: (String(r[0]) + ' ' + String(r[1])).trim() || String(r[3]), attended: Number(r[r.length - 1]), of: lessons }))
+        .filter((s) => s.attended < LOW.SHARE * lessons)
+        .sort((a, b) => a.attended - b.attended || a.name.localeCompare(b.name, 'he'));
+}
+
 /**
  * Builds the table.
  * @param {object[]} roster - entries from rosterFromRows (staff rows are left out)

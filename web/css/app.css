@@ -330,6 +330,9 @@ table.sheet tfoot td.mismatch { color: var(--error); }
 .fv-watch .fv-box.claimed { border-color: #2ecc71; }
 .fv-box.request.old { border-color: #ff9800; }
 .warn-text { color: var(--warn); font-size: .9rem; margin: .3em 0; }
+/* the sheet's "needs attention" line: plain when everyone is fine, in the warning colour when someone is listed */
+.low-attendance { font-size: .95rem; margin: .4em 0; }
+.low-attendance.warn { color: var(--warn); font-weight: 600; }
 .fv-pick .fv-box.selected { border-width: 3px; border-color: #fff; box-shadow: 0 0 0 3px var(--brand); }
 .fv-watch .fv-box.free { border-color: #ffd400; }
 .fv-zoom { display: flex; direction: ltr; justify-content: center; align-items: center; gap: 16px; margin-top: 10px; }
@@ -547,6 +550,9 @@ table.att thead th { position: sticky; inset-block-start: 0; z-index: 1; }
 .qr-exit { display: none; margin: 0; color: #555; font-size: .95rem; }
 .qr-wrap.full .qr-exit { display: block; }
 .qr-wrap.full canvas { width: min(calc(100vh - 76px), 98vw); }
+/* the offer of the strong code (decision 57): plain words, a clear button, room kept for it on the big board */
+.qr-strong { display: block; margin: 6px auto 0; padding: 10px 14px; min-height: 44px; border: 2px solid var(--warn); border-radius: var(--radius); background: var(--warn-soft); color: var(--warn); font-weight: 700; font-size: 1rem; cursor: pointer; }
+.qr-wrap.full.offer canvas { width: min(calc(100vh - 140px), 98vw); }
 
 /* ------------------------------------------------- the student's course page (29 Nov 2026) */
 .course-head { margin: 4px 0 12px; }

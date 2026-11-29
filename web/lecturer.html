@@ -135,6 +135,8 @@
                             <div class="qr-wrap" id="qr-wrap">
                                 <canvas id="qr" aria-label="QR"></canvas>
                                 <div class="timer" id="qr-timer"></div>
+                                <!-- the gentle code is not read: one tap brings the strong one back (decision 57) -->
+                                <button type="button" class="qr-strong" id="qr-strong" data-i18n="qrStrong" hidden></button>
                                 <p class="qr-exit" data-i18n="qrExit"></p>
                             </div>
                             <p class="hint center" data-i18n="qrSmallHint"></p>
@@ -264,6 +266,7 @@
                 <button id="export-zip" class="small" data-i18n="exportZip"></button>
             </div>
             <p class="hint">V = <span data-i18n="inClass"></span> · M = <span data-i18n="manual"></span> · <span data-i18n="sheetCheckHint"></span></p>
+            <p class="low-attendance" id="sheet-low" hidden></p>
             <div class="table-wrap"><table class="sheet" id="sheet-table"></table></div>
         </section>
 
