@@ -109,16 +109,19 @@ export class NoisyQrDisplay
         const ctx = this.ctx;
         const p = PIXELS_PER_SQUARE;
         const f = NOISE.FRAME;
-        ctx.fillStyle = colour(this.look.light);
+        // the still frame (decision 54): a black ring between two white margins; it never
+        // flickers. White in every look, so the ring stands out also around a dark code
+        ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-        // the still frame (decision 54): a black ring between two margins; it never flickers
         const ring = (n + 2 * (f.RING + f.GAP)) * p;
         ctx.fillStyle = '#000000';
         ctx.fillRect(f.MARGIN * p, f.MARGIN * p, ring, ring);
-        ctx.fillStyle = colour(this.look.light);
+        ctx.fillStyle = '#ffffff';
         ctx.fillRect((f.MARGIN + f.RING) * p, (f.MARGIN + f.RING) * p, (n + 2 * f.GAP) * p, (n + 2 * f.GAP) * p);
-        ctx.fillStyle = colour(this.look.dark);
         const o = (f.MARGIN + f.RING + f.GAP) * p;
+        ctx.fillStyle = colour(this.look.light);
+        ctx.fillRect(o, o, n * p, n * p);
+        ctx.fillStyle = colour(this.look.dark);
         for (let r = 0; r < n; r++)
         {
             for (let c = 0; c < n; c++)

@@ -291,11 +291,15 @@ function bestRing(img, h, level)
 }
 
 /**
- * Points on the inner edge of one side of the ring: from the middle of the ring, step inwards
- * until the picture turns light.
+ * Points on the inner edge of one side of the ring: from the middle of the ring, a line of
+ * samples inwards across the edge into the light gap; the edge is where it crosses halfway
+ * between the ring's darkness and the gap's light on that line. Halfway on the line itself, not
+ * a level of the whole picture: a slightly blurred edge then stays in one place from picture to
+ * picture (with a level of the whole picture, which changes with the flicker, it moved by a
+ * pixel or two, and the straightened pictures shook).
  * @param {Uint8ClampedArray} grey - side x side
  * @param {number} side - pixels per side
- * @param {number} level - dark is at or below this
+ * @param {number} level - dark is at or below this (the start must be on the ring)
  * @param {{x:number, y:number}} a - one outer corner of the side
  * @param {{x:number, y:number}} b - the next one (clockwise)
  * @param {number} thickness - the ring's width in pixels
@@ -309,33 +313,57 @@ function innerEdge(grey, side, level, a, b, thickness)
     // clockwise corners in a picture whose y grows downwards: the inside is to the right of a -> b
     const nx = -ty;
     const ny = tx;
+    const step = 0.5;
+    const reach = thickness * 1.5 + 3;
     const points = [];
     for (let k = 0; k < FRAME.SAMPLES; k++)
     {
         const f = 0.15 + 0.7 * k / (FRAME.SAMPLES - 1);
         const mx = a.x + (b.x - a.x) * f + nx * thickness / 2;
         const my = a.y + (b.y - a.y) * f + ny * thickness / 2;
-        let prev = sample(grey, side, mx, my);
-        if (prev > level)
+        if (sample(grey, side, mx, my) > level)
         {
             continue;                                  // not on the ring here
         }
-        for (let d = 0.5; d <= thickness * 1.5 + 3; d += 0.5)
+        const line = [];
+        for (let d = 0; d <= reach; d += step)
         {
-            const x = mx + nx * d;
-            const y = my + ny * d;
-            const v = sample(grey, side, x, y);
-            if (v > level)
+            line.push(sample(grey, side, mx + nx * d, my + ny * d));
+        }
+        // the ring's darkness: the darkest sample of the first half-width; the gap's light: the
+        // lightest sample after it (the gap is a whole square wide)
+        const ringPart = Math.max(1, Math.round(thickness / 2 / step));
+        let dark = Infinity;
+        for (let i = 0; i < ringPart && i < line.length; i++)
+        {
+            dark = Math.min(dark, line[i]);
+        }
+        let light = -Infinity;
+        for (let i = ringPart; i < line.length; i++)
+        {
+            light = Math.max(light, line[i]);
+        }
+        if (!(light - dark >= MIN_CONTRAST))
+        {
+            continue;
+        }
+        const half = (dark + light) / 2;
+        for (let i = 1; i < line.length; i++)
+        {
+            if (line[i] > half)
             {
-                const back = (v - level) / Math.max(1e-6, v - prev) * 0.5;
-                points.push({ x: x - nx * back, y: y - ny * back });
+                const back = (line[i] - half) / Math.max(1e-6, line[i] - line[i - 1]);
+                const d = (i - back) * step;
+                points.push({ x: mx + nx * d, y: my + ny * d });
                 break;
             }
-            prev = v;
         }
     }
     return points;
 }
+
+/** The ring and the gap must differ by this much on a line to give an edge point. */
+const MIN_CONTRAST = 24;
 
 /**
  * Brightness between pixels (pixel k covers k .. k + 1, its value sits at k + 0.5).

@@ -80,6 +80,11 @@ several pictures, shows nothing. Our scanner films for about a second and measur
 point changes**: that map of changes is the QR. Only someone **in the room** can film it live, so a
 scan means "in class"; no location is needed. The code itself is replaced every 5 seconds.
 
+Around the code is a **still black frame** (Maor's idea, [decision 54](docs/11_DECISIONS.md)). It carries
+nothing, but it shows the phone at once where the code is: the scanner finds it in every picture,
+straightens the square inside it, and reads only there, so a hand that moves or turns no longer smears
+the code.
+
 | Measured | Result |
 |---|---|
 | One photo; a joined photo of 3 to 90 pictures; a burst of 3 | never readable |
@@ -137,7 +142,7 @@ More: [components](docs/05_COMPONENTS.md), [decisions](docs/11_DECISIONS.md).
 
 | Suite | Command | Result (29 Nov 2026) |
 |---|---|---|
-| Logic, with a simulated phone camera and photo attacks | `npm test` | 126 of 126 |
+| Logic, with a simulated phone camera and photo attacks | `npm test` | 131 of 131 |
 | Rules of the local server, with 40 automatic students at once | `cd server && python -m unittest` | 23 of 23 |
 | **The real store and Firebase's rules:** a whole lesson with eight Google accounts, and every cheat straight against the database, on Google's own Firestore emulator (GitHub runs it on every push) | `npm run test:rules` (here without the emulator: `npm run test:real`, 128 checks) | 236 checks on GitHub |
 | Automatic lessons in a real browser (a lecturer and students; the camera is a moving picture of the board; the real sign-in page) | `npm run test:browser` | 76 of 76 checks |
@@ -146,7 +151,7 @@ More: [components](docs/05_COMPONENTS.md), [decisions](docs/11_DECISIONS.md).
 | **The class photo pop-up, the student's course page, the AI's review** (no ID, e-mail or phone reaches the AI) | `npm run test:course` | 31 of 31 checks |
 | Phone-size screens: every control that is shown can be reached | `npm run test:reach` | 33 of 33 checks |
 | An update: a browser that holds the old version gets the new one | `npm run test:update` | 4 of 4 checks |
-| Planted bugs: a test must catch each | `python tools/planted_bugs.py` | 20 of 20 caught |
+| Planted bugs: a test must catch each | `python tools/planted_bugs.py` | 21 of 21 caught |
 
 **One command runs them and keeps a short report:** `npm run report` (add `-- --all` for the planted bugs).
 It measures the time of each suite, names the tests that failed, and adds a row to
