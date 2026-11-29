@@ -129,9 +129,9 @@ More: [components](docs/05_COMPONENTS.md), [decisions](docs/11_DECISIONS.md).
 
 | Suite | Command | Result (29 Nov 2026) |
 |---|---|---|
-| Logic, with a simulated phone camera and photo attacks | `npm test` | 95 of 95 |
+| Logic, with a simulated phone camera and photo attacks | `npm test` | 96 of 96 |
 | Rules of the local server, with 40 automatic students at once | `cd server && python -m unittest` | 22 of 22 |
-| Automatic lessons in a real browser (a lecturer and students; the camera is a moving picture of the board) | `npm run test:browser` | 60 of 60 checks |
+| Automatic lessons in a real browser (a lecturer and students; the camera is a moving picture of the board) | `npm run test:browser` | 61 of 61 checks |
 | One day with two lessons on separate devices and the real local server | `npm run test:devices` | 18 of 18 checks |
 | Planted bugs: a test must catch each | `python tools/planted_bugs.py` | 11 of 11 caught |
 
@@ -152,7 +152,8 @@ web/        the website (plain HTML, CSS, JavaScript)
 server/     the local class server (Python standard library) and its tests
 worker/     the AI Worker (Cloudflare): keeps the AI key away from every browser
 tools/      test_report.cjs (runs every suite, keeps the report), planted_bugs.py,
-            manual_screenshots.cjs (makes the pictures of the manual)
+            manual_screenshots.cjs (makes the pictures of the manual),
+            flicker_measure.mjs (what a gentler flicker costs the scanner)
 docs/       the documents above; docs/manual holds the manual's pictures, docs/test-reports the test reports
 .github/    the workflow that runs the tests on every push
 firestore.rules, firebase.json
@@ -172,6 +173,8 @@ Branches: `main` is the work. `android-app` holds an Android app we started and 
   sees "registered 38 · in the photo 37".
 - **The count of people is not exact.** Faces that look down are missed; the lecturer taps to add them.
   A difference of up to 3% is not a mismatch.
-- **The flicker is not pleasant to look at.** It is on the board for the attendance minute only.
+- **The flicker is not pleasant to look at.** It is on the board for the attendance minute only, and the
+  lecturer can switch to a gentler one (white and grey). We measured the price: the grey reads as fast in a
+  normal room and from less far in a dim one, so black stays the default ([decision 36](docs/11_DECISIONS.md)).
 - **One course, one lecturer.** The checker's batch check of a whole class's repositories is not built.
 - **The AI's new requests** (28 Nov) were tested with faked answers, not yet again with the real AI.

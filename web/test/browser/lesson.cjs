@@ -127,11 +127,12 @@ async function enter(ctx, base, email, errors)
  * @param {object} page - a student's page
  * @param {boolean} live - true = the code flickers and changes as on the board;
  *        false = one frozen frame of it (a photo of the board held to the camera)
+ * @param {boolean} [gentle] - true = the board shows the gentle flicker (white against grey)
  * @returns {Promise<void>}
  */
-async function pointCameraAtBoard(page, live)
+async function pointCameraAtBoard(page, live, gentle = false)
 {
-    await page.evaluate(async (isLive) =>
+    await page.evaluate(async ([isLive, isGentle]) =>
     {
         await new Promise((ok) =>
         {
@@ -146,6 +147,7 @@ async function pointCameraAtBoard(page, live)
         code.width = 300;
         code.height = 300;
         const qr = new NoisyQrDisplay(code, globalThis.qrcode);
+        qr.setGentle(isGentle);
         // what the board shows now: the open lesson and its newest code (the demo keeps them in this browser)
         const onBoard = () =>
         {
@@ -190,7 +192,7 @@ async function pointCameraAtBoard(page, live)
         };
         draw();
         navigator.mediaDevices.getUserMedia = async () => room.captureStream(30);    // a fresh camera every time it is opened
-    }, live);
+    }, [live, gentle]);
 }
 
 /**
@@ -367,11 +369,28 @@ async function main()
     // a second lesson on the same day: a student of the first lesson registers again
     await S.waitForSelector('#scan-start:not([hidden])');
     check('a second lesson on the same day: the student is offered to register again', await S.isHidden('#me-state'));
-    await pointCameraAtBoard(S, true);
+    // in this lesson the lecturer chose the gentle flicker: the code is white and grey, not white and black
+    await L.check('#qr-gentle');
+    await L.waitForTimeout(200);
+    const darkest = await L.evaluate(() =>
+    {
+        const c = document.querySelector('#qr');
+        const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        let low = 255;
+        for (let i = 0; i < d.length; i += 4)
+        {
+            low = Math.min(low, d[i]);
+        }
+        return low;
+    });
+    await pointCameraAtBoard(S, true, true);
     await S.click('#scan-start');
     await S.waitForSelector('#me-state:not([hidden])', { timeout: 25000 });
     await L.waitForFunction(() => document.querySelector('#n-present').textContent.startsWith('1/'));
     check('the same student is registered in the second lesson too', (await S.textContent('#me-state-sub')).includes('Lesson 2'));
+    check('the gentle flicker: the code has no black (grey 128 and white), the hint is shown, and a student who films it is registered',
+        darkest === 128 && await L.isVisible('#qr-gentle-hint') && await S.isVisible('#me-state'));
+    await L.uncheck('#qr-gentle');
     await S.reload();                                 // he leaves the site and comes back
     await S.waitForSelector('#me-state:not([hidden])');
     check('a student who leaves and comes back is still registered, with no scan button', await S.isHidden('#scan-start'));

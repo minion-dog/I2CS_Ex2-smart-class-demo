@@ -405,7 +405,9 @@ const STRINGS = {
         demoHow: 'איך מנסים לבד: כמרצה לוחצים "התחל שיעור" ואז "הדגמה: סטודנטים לדוגמה". כסטודנט לוחצים "שיעור תרגול". כדי לראות מרצה וסטודנט יחד, פותחים שני חלונות בדפדפן הזה.',
         lanSampleHint: 'לניסיון עם הכיתה לדוגמה מקלידים: dana@demo (ובטלפון שני: yossi@demo).',
         photoLegend: 'ריבוע ירוק: סטודנט סימן את עצמו. צהוב: עוד לא סומן. לחיצה על ריבוע מראה מי סימן אותו; אחרי הגדלה (+) מופיעים השמות.',
-        qrExit: 'לחיצה בכל מקום מחזירה את הדף'
+        qrExit: 'לחיצה בכל מקום מחזירה את הדף',
+        qrGentle: 'הבהוב עדין (נעים יותר לעיניים)',
+        qrGentleHint: 'הקוד מהבהב עכשיו בלבן ואפור במקום לבן ושחור. מהשורות האחרונות או בחדר חשוך קשה יותר לקרוא אותו: אם טלפונים מתקשים, מבטלים את הסימון.'
     },
     en: {
         appName: 'SmartClass',
@@ -806,7 +808,9 @@ const STRINGS = {
         demoHow: 'Trying it alone: as the lecturer press "Start lesson" and then "Demo: sample students". As a student press "Practice lesson". To see both together, open two windows of this browser.',
         lanSampleHint: 'To try with the sample class type: dana@demo (and on a second phone: yossi@demo).',
         photoLegend: 'A green box: a student marked himself. Yellow: not marked yet. A click on a box shows who marked it; after zooming in (+) the names appear.',
-        qrExit: 'Click anywhere to bring the page back'
+        qrExit: 'Click anywhere to bring the page back',
+        qrGentle: 'Gentle flicker (easier on the eyes)',
+        qrGentleHint: 'The code now flickers in white and grey instead of white and black. From the last rows or in a dark room it is harder to read: if phones struggle, clear this box.'
     }
 };
 

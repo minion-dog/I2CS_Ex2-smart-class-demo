@@ -63,6 +63,7 @@ a summary and report of the recorded lesson, and a homework check before submitt
 | A-18 | download everything of the course as one ZIP file (no pictures of people). | N | TC-ZIP-1..3 |
 | A-19 | tell a registered student in one line where he stands and what is left, and never hold him: after the scan, and after each action in the photo (marked himself, asked for a box, "I am not in the photo"), the photo closes and he may leave the site. | C | TC-FACE-13; browser; two devices |
 | A-20 | keep **one lesson open** at a time: starting a lesson ends the one before it; a lecturer who opens the site on a lesson that is open for more than **20 minutes** is asked whether it is the same lesson; a lesson open for **6 hours** is closed by itself. | I | TC-SCH-5, 6; browser (a lesson left open) |
+| A-21 | let the lecturer choose a **gentle flicker** for the code (white against grey instead of black), kept on his computer; black unless he chooses. | N | TC-QR-13; browser |
 
 ### 3.2 Comments
 

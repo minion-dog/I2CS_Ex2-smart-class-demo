@@ -1,5 +1,58 @@
 [
  {
+  "when": "2026-11-29 00:06",
+  "code": "d7f8e9e+",
+  "seconds": 327.307,
+  "warnings": 0,
+  "suites": [
+   {
+    "key": "logic",
+    "total": 96,
+    "pass": 96,
+    "seconds": 25.359,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "server",
+    "total": 22,
+    "pass": 22,
+    "seconds": 1.165,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "browser",
+    "total": 61,
+    "pass": 61,
+    "seconds": 62.765,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "devices",
+    "total": 18,
+    "pass": 18,
+    "seconds": 21.496,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "planted",
+    "total": 11,
+    "pass": 11,
+    "seconds": 216.505,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   }
+  ]
+ },
+ {
   "when": "2026-11-28 23:45",
   "code": "81f5b07+",
   "seconds": 308.983,

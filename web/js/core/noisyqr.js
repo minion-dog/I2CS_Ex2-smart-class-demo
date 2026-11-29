@@ -33,7 +33,14 @@ export const NOISE = Object.freeze({
     ERROR_CORRECTION: 'Q',     // QR error correction Q (25 %): with the short text the code is 25x25 squares
     QUIET_ZONE: 2,             // flickering border in squares (2 is enough for our readers; bigger squares)
     DARK: 0,
-    LIGHT: 255
+    LIGHT: 255,
+    // "Gentle flicker" (the lecturer's switch): white against a middle grey instead of black.
+    // To the eye the step is about half as strong. Measured with the camera simulation
+    // (29 Nov 2026, tools/flicker_measure.mjs): with a normal camera grey 128 reads as fast as
+    // black from every seat, and a lighter grey (158, the first suggestion) takes twice as long
+    // from the very back. With a noisy camera (a dim room) grey 128 reads only to about half
+    // the distance of black. So black stays the default, and the grey is the lecturer's choice.
+    GENTLE_DARK: 128
 });
 
 // ---------------------------------------------------------------------
@@ -134,9 +141,10 @@ export class FlickerSchedule
  * @param {Uint8Array} squares - total*total values, 1 = black
  * @param {number} total - squares per side (border included)
  * @param {number} scale - pixels per square
+ * @param {number} [dark] - the grey level of a "black" square (NOISE.GENTLE_DARK for the gentle flicker)
  * @returns {{side:number, pixels:Uint8ClampedArray}} the image
  */
-export function squaresToGrey(squares, total, scale)
+export function squaresToGrey(squares, total, scale, dark = NOISE.DARK)
 {
     const side = total * scale;
     const pixels = new Uint8ClampedArray(side * side);
@@ -144,7 +152,7 @@ export function squaresToGrey(squares, total, scale)
     {
         for (let c = 0; c < total; c++)
         {
-            const v = squares[r * total + c] === 1 ? NOISE.DARK : NOISE.LIGHT;
+            const v = squares[r * total + c] === 1 ? dark : NOISE.LIGHT;
             for (let y = r * scale; y < (r + 1) * scale; y++)
             {
                 pixels.fill(v, y * side + c * scale, y * side + (c + 1) * scale);

@@ -16,9 +16,9 @@ One website for a physical lesson, with the five features of the assignment:
 
 | Check | Result |
 |---|---|
-| Logic tests | 95 of 95 |
+| Logic tests | 96 of 96 |
 | Rules tests, including 40 automatic students at once | 22 of 22 |
-| Automatic lessons in a real browser (a lecturer and students, the camera replaced by a picture of the board) | 60 of 60 checks |
+| Automatic lessons in a real browser (a lecturer and students, the camera replaced by a picture of the board) | 61 of 61 checks |
 | One day with two lessons on separate devices and the real local server | 18 of 18 checks |
 | Eleven planted bugs | 11 of 11 caught |
 | A photo, joined photos, a film sent to a friend | Never registered |
@@ -44,7 +44,7 @@ The full list, with dates and costs: [decision log](11_DECISIONS.md).
 ## 4. Limits, said openly
 
 - **A student in the room can still help a friend cheat** by showing him the code live on a video call that keeps the flicker. The friend then has no box to mark in the class photo, and the lecturer sees "registered 38 · in the photo 37".
-- **The flicker is not pleasant to look at.** It is on the board for the attendance minute only. We did not test it with people who are sensitive to flicker; a student who should not look at it tells the lecturer and is added by hand.
+- **The flicker is not pleasant to look at.** It is on the board for the attendance minute only, and the lecturer can switch to a gentler one (white against grey; decision 36). We did not test it with people who are sensitive to flicker; a student who should not look at it tells the lecturer and is added by hand.
 - **The count of people is not exact.** Faces that look down are missed; the lecturer taps to add them. A difference of up to 3% is not a mismatch.
 - **The full system is not switched on yet.** The public site runs in demo mode (data stays in each browser, no AI). The real mode needs three steps of ours, written in the [setup guide](SETUP_HE.md): publish the rules, switch Firebase on in the site, switch the AI Worker on.
 - **The new AI requests of 28 Nov** (summary with chapter times, the lecturer's report, the student's check) were tested with faked answers and not yet with the real AI.

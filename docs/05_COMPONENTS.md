@@ -90,7 +90,7 @@ The AI key is in one of three places, best first: the AI Worker (no browser ever
 
 ## 4. Why it is built this way
 
-- **Pages, logic and data are separate.** The logic is tested with no browser (95 tests). The pages were tested on real phones before the cloud database existed, by changing only the store.
+- **Pages, logic and data are separate.** The logic is tested with no browser (96 tests). The pages were tested on real phones before the cloud database existed, by changing only the store.
 - **No server of our own in the real course.** The free plan has no server code; the rules do every check that matters (who, once, with a real code, in time).
 - **A person decides.** The computer counts and compares; a mismatch, a taken box or a missing box goes to the lecturer.
 - More reasons, with dates: [decisions](11_DECISIONS.md).
