@@ -8,14 +8,20 @@
 // Yellow is almost as bright as white, but has no blue: in the blue colour of the camera
 // picture it is as dark as black (decision 51).
 //
+// Yellow on white was still too strong to the eye, so Maor compared five pairs playing side by
+// side (the "Flicker Colour Picker" page) and chose yellow on pale yellow: "they almost blend
+// in". Beige squares, his first idea for a softer colour, have blue in them, so a phone that
+// over-exposes the screen loses them, as it lost the grey.
+//
 // This script films each colour with the colour camera of web/test/color-camera.js
 // (light adds up, the phone may over-expose a bright screen, colour at half the
 // resolution, noise) and reads it with the real scan engine (core/scan-engine.js), which
 // looks at brightness and at blue and chooses. For each colour it prints how many runs were
 // read, how long it took, and in which picture.
 //
-//   node tools/flicker_measure.mjs near          the code fills the picture     (about 2 minutes)
+//   node tools/flicker_measure.mjs near          the code fills the picture     (about 3 minutes)
 //   node tools/flicker_measure.mjs far 0.15      the code is 15% of the picture (about 10 minutes)
+//   node tools/flicker_measure.mjs pairs         the five pairs Maor compared   (about 10 minutes)
 //   node tools/flicker_measure.mjs eyes          how bright each colour is (the WCAG flash test)
 //
 // The results of 29 Nov 2026 are in docs/08_TESTING_STRATEGY.md; decisions 36 and 51 follow from them.
@@ -23,17 +29,27 @@
 import { createRequire } from 'node:module';
 import { matrixFromText, FlickerSchedule, seededRandom, NOISE } from '../web/js/core/noisyqr.js';
 import { ScanEngine, CHANNELS } from '../web/js/core/scan-engine.js';
-import { colourCamera, luminance } from '../web/test/color-camera.js';
+import { colourCamera, luminance, toLight } from '../web/test/color-camera.js';
 
 const require = createRequire(import.meta.url);
 const qrcode = require('../web/vendor/qrcode.js');
 const jsQR = require('../web/vendor/jsQR.js');
 
 const TEXT = 'SC2/K7Q2M9X4TB/8F3KQ2M9X4TB7Z';     // the real format of our code: 25x25 squares
+const YELLOW_ON_WHITE = { dark: [255, 255, 0], light: [246, 246, 255] };
 const LOOKS = [
     ['black', NOISE.LOOKS.black],
-    ['grey 128 (the old switch)', { dark: [128, 128, 128], light: [255, 255, 255] }],
-    ['yellow (the new switch)', NOISE.LOOKS.yellow]
+    ['grey 128 (the first switch)', { dark: [128, 128, 128], light: [255, 255, 255] }],
+    ['yellow on white (the second)', YELLOW_ON_WHITE],
+    ['yellow on pale yellow (the switch)', NOISE.LOOKS.yellow]
+];
+// the five pairs of the "Flicker Colour Picker" page
+const PAIRS = [
+    ['A black on white', NOISE.LOOKS.black],
+    ['B yellow on white', YELLOW_ON_WHITE],
+    ['C yellow on cream', { dark: [255, 255, 0], light: [255, 248, 200] }],
+    ['D yellow on pale yellow (chosen)', NOISE.LOOKS.yellow],
+    ['E beige squares on white', { dark: [232, 214, 170], light: [255, 255, 255] }]
 ];
 // the real scanner looks at both pictures; one picture alone shows what each one can do
 const READERS = [
@@ -191,7 +207,8 @@ function block(title, run)
         for (const [reader, channels] of READERS)
         {
             // one picture alone: brightness for yellow (why blue is needed), blue for black (what blue costs it)
-            const useful = reader === 'the scanner' || (reader === 'brightness only' && look === NOISE.LOOKS.yellow)
+            const yellow = look.dark[2] === 0 && look.dark[0] === 255;
+            const useful = reader === 'the scanner' || (reader === 'brightness only' && yellow)
                 || (reader === 'blue only' && look === NOISE.LOOKS.black);
             if (useful)
             {
@@ -202,7 +219,30 @@ function block(title, run)
 }
 
 const what = process.argv[2] || 'near';
-if (what === 'eyes')
+if (what === 'pairs')
+{
+    // the page's table: each pair, what the eye gets, and five seats for the phone (6 runs each)
+    const NEAR = { lumaNoise: 24, chromaNoise: 12 };
+    const DIM = { lumaNoise: 48, chromaNoise: 24 };
+    const LIT = { lumaNoise: 16, chromaNoise: 8 };
+    const DARK = { lumaNoise: 16, chromaNoise: 8, overExpose: 4 };
+    const DARK_NOISY = { lumaNoise: 32, chromaNoise: 16, overExpose: 4 };
+    const scanner = [CHANNELS.LUMA, CHANNELS.BLUE];
+    for (const [name, look] of PAIRS)
+    {
+        const d = luminance(look.dark);
+        const l = luminance(look.light);
+        const blue = Math.abs(toLight(look.light[2]) - toLight(look.dark[2]));
+        console.log(name + ' · brightness step ' + (100 * Math.abs(l - d)).toFixed(1) + '% · colour (blue) jump '
+            + (100 * blue).toFixed(0) + '% of yellow on white');
+        console.log('   near                          ' + summary(seeds(6).map((s) => nearRun(s, look, scanner, NEAR, 0))));
+        console.log('   near, dim room, shaking hand  ' + summary(seeds(6, 101).map((s) => nearRun(s, look, scanner, DIM, 0.3))));
+        console.log('   back of the room (15%)        ' + summary(seeds(6).map((s) => farRun(0.15, s, look, scanner, LIT, 1.2))));
+        console.log('   back, dark room (over-exposed) ' + summary(seeds(6).map((s) => farRun(0.15, s, look, scanner, DARK, 1.2))));
+        console.log('   back, dark room, noisy camera ' + summary(seeds(6).map((s) => farRun(0.15, s, look, scanner, DARK_NOISY, 1.2))));
+    }
+}
+else if (what === 'eyes')
 {
     // WCAG 2.3.1: a "general flash" is a change of 10% or more of the brightest white,
     // where the darker of the two is below 0.80 (relative luminance)
@@ -211,7 +251,7 @@ if (what === 'eyes')
         const d = luminance(look.dark);
         const l = luminance(look.light);
         const flash = Math.abs(l - d) >= 0.1 && Math.min(l, d) < 0.8;
-        console.log(name.padEnd(28) + ' dark ' + d.toFixed(3) + '  light ' + l.toFixed(3) + '  step ' + (100 * Math.abs(l - d)).toFixed(1)
+        console.log(name.padEnd(36) + ' dark ' + d.toFixed(3) + '  light ' + l.toFixed(3) + '  step ' + (100 * Math.abs(l - d)).toFixed(1)
             + '%  a flash by WCAG 2.3.1: ' + (flash ? 'yes' : 'no'));
     }
 }

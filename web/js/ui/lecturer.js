@@ -402,7 +402,7 @@ document.addEventListener('fullscreenchange', () =>
 });
 
 /**
- * The gentle flicker: the code in yellow and white instead of black and white (decision 51);
+ * The gentle flicker: yellow squares on a pale yellow ground instead of black and white (decision 51);
  * the scanner reads yellow as black in the blue colour of the picture. The lecturer's choice
  * is kept on this computer. Off unless chosen, until real phones in a real class have read it.
  * @param {boolean} on - true for the gentle colours

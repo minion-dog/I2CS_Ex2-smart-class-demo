@@ -159,6 +159,7 @@ function ourScanner(frames, side)
 }
 
 const TWO_SECONDS = 60;     // camera frames
+const THREE_SECONDS = 90;   // the gentle code is softer: it is given 3 s near, as in tools/flicker_measure.mjs
 
 test('TC-QR-1: the QR itself is valid (a clean drawing decodes)', () =>
 {
@@ -616,13 +617,13 @@ test('TC-QR-14: the engine chooses by itself: black in brightness, yellow in blu
 {
     const black = filmColour(7, TWO_SECONDS, 0.3, NOISE.LOOKS.black);
     assert.deepEqual(engineReads(black.frames, black.side), { text: TEXT, channel: CHANNELS.LUMA });
-    const yellow = filmColour(7, TWO_SECONDS, 0.3, NOISE.LOOKS.yellow);
+    const yellow = filmColour(7, THREE_SECONDS, 0.3, NOISE.LOOKS.yellow);
     assert.deepEqual(engineReads(yellow.frames, yellow.side), { text: TEXT, channel: CHANNELS.BLUE });
     // brightness alone hardly sees the yellow code: that is why the engine also looks at blue
     assert.equal(engineReads(yellow.frames, yellow.side, [CHANNELS.LUMA]).text, null);
     // the lecturer switches from black to yellow while a student scans: the first second is
     // black, then yellow; the engine is not told and still reads (in blue)
-    const switched = black.frames.slice(0, 30).concat(filmColour(8, TWO_SECONDS, 0.3, NOISE.LOOKS.yellow).frames);
+    const switched = black.frames.slice(0, 30).concat(filmColour(8, THREE_SECONDS, 0.3, NOISE.LOOKS.yellow).frames);
     assert.deepEqual(engineReads(switched.slice(25), black.side).channel, CHANNELS.BLUE);
     assert.equal(engineReads(switched, black.side).text, TEXT);
     // WCAG 2.3.1: a flash is a change of 10% of white or more, with the darker below 0.80

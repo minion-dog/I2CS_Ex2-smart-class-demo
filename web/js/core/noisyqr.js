@@ -36,17 +36,19 @@ export const NOISE = Object.freeze({
     DARK: 0,
     LIGHT: 255,
     // The colours of the board, [red, green, blue]. "black" is the default. "yellow" is the
-    // lecturer's gentle switch (decision 51, Maor's idea, 29 Nov 2026): yellow is almost as
-    // bright as white, so to the eye the flicker is a soft colour shimmer, not a flash; but
-    // yellow has no blue, so in the blue colour of the camera picture it is as dark as black,
-    // and the scanner reads it there (core/scan-engine.js). Its white is dimmed a little
-    // (246, 246, 255), so on a normal screen the two are exactly as bright: what is left
-    // is the colour change. (Before, the switch showed grey 128: on real phones it was not
-    // read, and the flicker still hurt. A phone over-exposes a bright screen, and a grey
-    // then looks white to it; the blue of yellow stays dark, like black.)
+    // lecturer's gentle switch (decision 51, Maor's idea, 29 Nov 2026): yellow squares on a
+    // pale yellow ground. The two are exactly as bright on a normal screen, so to the eye the
+    // flicker is a soft colour shimmer, not a flash ("they almost blend in", Maor's pick of
+    // five pairs). But yellow has no blue, so in the blue colour of the camera picture it is as
+    // dark as black, and the scanner reads it there (core/scan-engine.js); the pale ground
+    // keeps some blue, which a phone that over-exposes the screen turns white. Measured with
+    // the colour camera (tools/flicker_measure.mjs pairs): read near and from the back, also
+    // over-exposed; near in a dim room it is the slowest of the pairs. (First the switch was
+    // grey 128: on real phones it was not read, and it still hurt. Then yellow on white: still
+    // too strong to the eye.)
     LOOKS: Object.freeze({
         black: Object.freeze({ dark: Object.freeze([0, 0, 0]), light: Object.freeze([255, 255, 255]) }),
-        yellow: Object.freeze({ dark: Object.freeze([255, 255, 0]), light: Object.freeze([246, 246, 255]) })
+        yellow: Object.freeze({ dark: Object.freeze([255, 255, 0]), light: Object.freeze([255, 251, 160]) })
     })
 });
 

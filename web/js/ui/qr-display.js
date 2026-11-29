@@ -39,8 +39,8 @@ export class NoisyQrDisplay
     }
 
     /**
-     * Chooses the colours of the code: white against black, or (the gentle switch) white
-     * against yellow. The scanner reads both by itself (core/scan-engine.js).
+     * Chooses the colours of the code: black on white, or (the gentle switch) yellow on pale
+     * yellow. The scanner reads both by itself (core/scan-engine.js).
      * @param {boolean} on - true for the gentle flicker
      */
     setGentle(on)

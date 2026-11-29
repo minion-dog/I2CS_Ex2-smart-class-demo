@@ -9,9 +9,9 @@
 // has no workers it runs right here, as before.
 //
 // Two pictures of every frame (decision 51, 29 Nov 2026): the BRIGHTNESS of the camera
-// picture, and its BLUE colour alone. The board shows the code in white and black, or,
-// with the lecturer's gentle switch, in white and yellow. Yellow is almost as bright as
-// white, so in brightness the yellow code hardly flickers; but yellow has no blue, so in
+// picture, and its BLUE colour alone. The board shows the code in black and white, or,
+// with the lecturer's gentle switch, in yellow on pale yellow. The two yellows are equally
+// bright, so in brightness the gentle code hardly flickers; but yellow has no blue, so in
 // the blue colour it is as dark as black: there the scanner reads yellow as black (Maor's
 // idea). The engine keeps a change map of each picture and reads the code from the one in
 // which it flickers much more strongly; on a near tie, brightness (it is sharper: phones
