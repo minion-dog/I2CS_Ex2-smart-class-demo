@@ -51,6 +51,10 @@ export const NOISE = Object.freeze({
     // the scanner "the other way around"). The two are equally bright, and both dark: the screen
     // sends 7% of white's light. The scanner reads blue in brightness minus blue, where it is
     // dark like black. The softest blue pair: near in a dim room the slowest for the phone.
+    // The still frame around the code (decision 54, Maor's idea): a margin, a black ring that
+    // never flickers, a gap, then the code; in squares. The scanner finds the ring in every
+    // picture and looks only inside it (core/frame.js).
+    FRAME: Object.freeze({ MARGIN: 1, RING: 2, GAP: 1 }),
     LOOKS: Object.freeze({
         black: Object.freeze({ dark: Object.freeze([0, 0, 0]), light: Object.freeze([255, 255, 255]) }),
         yellow: Object.freeze({ dark: Object.freeze([255, 255, 0]), light: Object.freeze([255, 251, 160]) }),
@@ -193,12 +197,15 @@ export class ChangeMap
      * @param {number} length - pixels per frame
      * @param {number} capacity - frames to look at
      * @param {number} [blurSigma] - how much image() smooths square edges (a smaller picture, a smaller blur)
+     * @param {boolean} [align] - line each picture up with the last one (false: the pictures come
+     *        straightened already, cut out inside the frame by core/frame.js)
      */
-    constructor(length, capacity, blurSigma = NOISE.BLUR_SIGMA)
+    constructor(length, capacity, blurSigma = NOISE.BLUR_SIGMA, align = true)
     {
         this.length = length;
         this.capacity = capacity;
         this.blurSigma = blurSigma;
+        this.align = align;
         this.reset();
     }
 
@@ -252,7 +259,7 @@ export class ChangeMap
         this.meanCache = null;
         if (this.last !== null)
         {
-            const s = bestShift(frame, this.last, this.side);
+            const s = this.align ? bestShift(frame, this.last, this.side) : { dx: 0, dy: 0 };
             this.cx += s.dx;
             this.cy += s.dy;
             if (Math.abs(this.cx) > MAX_DRIFT || Math.abs(this.cy) > MAX_DRIFT)

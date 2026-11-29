@@ -514,20 +514,33 @@ async function main()
         const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
         let redGreen = 0;
         let blue = 255;
-        for (let i = 0; i < d.length; i += 4)
+        let ring = false;
+        for (let y = 0; y < c.height; y++)
         {
-            redGreen = Math.max(redGreen, d[i], d[i + 1]);
-            blue = Math.min(blue, d[i + 2]);
+            for (let x = 0; x < c.width; x++)
+            {
+                const i = (y * c.width + x) * 4;
+                const middle = Math.abs(x - c.width / 2) < 0.3 * c.width && Math.abs(y - c.height / 2) < 0.3 * c.height;
+                if (middle)
+                {
+                    redGreen = Math.max(redGreen, d[i], d[i + 1]);       // the code itself
+                    blue = Math.min(blue, d[i + 2]);
+                }
+                else if (d[i] + d[i + 1] + d[i + 2] === 0)
+                {
+                    ring = true;                                     // the still black frame around it
+                }
+            }
         }
-        return { redGreen: redGreen, blue: blue };
+        return { redGreen: redGreen, blue: blue, ring: ring };
     });
     await pointCameraAtBoard(S, true, true);
     await S.click('#scan-start');
     await registered(S, 25000);
     await L.waitForFunction(() => document.querySelector('#n-present').textContent.startsWith('1/'));
     check('the same student is registered in the second lesson too', (await S.textContent('#me-state-sub')).includes('Lesson 2'));
-    check('the gentle flicker: the code is blue on a softer blue (no black, no white: red and green never above 46, blue never below 210), the hint is shown, and a student who films it is registered',
-        colours.redGreen <= 46 && colours.blue >= 210 && await L.isVisible('#qr-gentle-hint') && await S.evaluate(() => !document.querySelector('#me-state').hidden));
+    check('the gentle flicker: the code is blue on a softer blue (no black, no white: red and green never above 46, blue never below 210) inside the still black frame, the hint is shown, and a student who films it is registered',
+        colours.redGreen <= 46 && colours.blue >= 210 && colours.ring && await L.isVisible('#qr-gentle-hint') && await S.evaluate(() => !document.querySelector('#me-state').hidden));
     await L.uncheck('#qr-gentle');
     await S.reload();                                 // he leaves the site and comes back
     await registered(S);

@@ -59,7 +59,8 @@ export class NoisyQrDisplay
         const seed = new Uint32Array(1);
         crypto.getRandomValues(seed);
         this.plan = new FlickerSchedule(m, seed[0]);
-        const side = this.plan.total * PIXELS_PER_SQUARE;
+        const f = NOISE.FRAME;
+        const side = (this.plan.total + 2 * (f.MARGIN + f.RING + f.GAP)) * PIXELS_PER_SQUARE;
         this.canvas.width = side;
         this.canvas.height = side;
         this.lastPhase = -1;
@@ -106,16 +107,25 @@ export class NoisyQrDisplay
         const squares = this.plan.frame(phase);
         const n = this.plan.total;
         const ctx = this.ctx;
+        const p = PIXELS_PER_SQUARE;
+        const f = NOISE.FRAME;
         ctx.fillStyle = colour(this.look.light);
         ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+        // the still frame (decision 54): a black ring between two margins; it never flickers
+        const ring = (n + 2 * (f.RING + f.GAP)) * p;
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(f.MARGIN * p, f.MARGIN * p, ring, ring);
+        ctx.fillStyle = colour(this.look.light);
+        ctx.fillRect((f.MARGIN + f.RING) * p, (f.MARGIN + f.RING) * p, (n + 2 * f.GAP) * p, (n + 2 * f.GAP) * p);
         ctx.fillStyle = colour(this.look.dark);
+        const o = (f.MARGIN + f.RING + f.GAP) * p;
         for (let r = 0; r < n; r++)
         {
             for (let c = 0; c < n; c++)
             {
                 if (squares[r * n + c] === 1)
                 {
-                    ctx.fillRect(c * PIXELS_PER_SQUARE, r * PIXELS_PER_SQUARE, PIXELS_PER_SQUARE, PIXELS_PER_SQUARE);
+                    ctx.fillRect(o + c * p, o + r * p, p, p);
                 }
             }
         }

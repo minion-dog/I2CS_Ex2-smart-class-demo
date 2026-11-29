@@ -44,10 +44,20 @@
 // distance where the screen's edges are out of the picture. Nothing tells the scanner which
 // colour the board shows, so a lecturer can switch while students scan.
 //
+// The still frame (decision 54, Maor's idea, 29 Nov evening): his phone read the gentle code only
+// very close, and "a human moves too much for it". The board now draws a black ring around the
+// code that never flickers. When the engine sees it in 3 pictures in a row (a random dark blob of
+// the flicker does not stay), it straightens the inside of the ring onto a fixed square
+// (core/frame.js) and keeps a second set of change maps there, with no lining up: the pictures
+// lie on the same squares however the hand moves or turns. The frame also shows where the code
+// is from the first pictures, so the scanner zooms in at once, and the straightened maps are kept
+// across the zoom. A board without the frame (an old page) is read the old way.
+//
 // Messages: { rgba, gen, reset, decode } in; for a decode request the answer is
-// { gen, ready, box, text, view, channel }.
+// { gen, ready, box, text, view, channel, framed }.
 
 import { ChangeMap, NOISE } from './noisyqr.js';
+import { FRAME, findFrame, straighten } from './frame.js';
 
 /** The pictures, how the first is chosen, and when another one is tried. */
 export const CHANNELS = Object.freeze({
@@ -74,21 +84,19 @@ export class ScanEngine
      * @param {function(Uint8ClampedArray, number, number):(string|null)} read - QR reader (RGBA in, text out)
      * @param {string[]} [channels] - the pictures to look at, in the order preferred on a tie
      *        (all three by default; fewer only for measurements)
+     * @param {boolean} [useFrame] - look for the still frame around the code (false only for measurements)
      */
-    constructor(side, read, channels = [CHANNELS.LUMA, CHANNELS.BLUE, CHANNELS.BLUE_INVERTED])
+    constructor(side, read, channels = [CHANNELS.LUMA, CHANNELS.BLUE, CHANNELS.BLUE_INVERTED], useFrame = true)
     {
         this.side = side;
         this.read = read;
-        this.maps = channels.map((name) =>
-        {
-            const scale = name === CHANNELS.LUMA ? 1 : CHANNELS.BLUE_SCALE;
-            const s = Math.floor(side / scale);
-            return { name: name, scale: scale, side: s, map: new ChangeMap(s * s, NOISE.FRAMES, NOISE.BLUR_SIGMA / scale) };
-        });
-        this.current = null;        // the picture being read now (null = choose again)
-        this.misses = 0;            // its failed reads in a row
-        this.seen = new Set();      // the colour pictures being made (their colour was seen)
-        this.colours = this.maps.filter((m) => m.name !== CHANNELS.LUMA).map((m) => m.name);
+        this.useFrame = useFrame;
+        this.plain = new Pictures(side, channels, true);            // the camera picture, lined up by shifting
+        this.framed = new Pictures(FRAME.CANON, channels, false);   // the inside of the frame, straightened
+        this.ring = null;           // the frame in the last picture that showed it (once steady)
+        this.lost = 0;              // pictures in a row without the frame
+        this.last = null;           // the frame found in the last picture (steady or not)
+        this.streak = 0;            // pictures in a row in which it was found in about the same place
     }
 
     /**
@@ -100,18 +108,121 @@ export class ScanEngine
     {
         if (msg.reset)
         {
-            this.current = null;
-            this.misses = 0;
-            this.seen.clear();
-            for (const m of this.maps)
-            {
-                m.map.reset();
-            }
+            // a new part of the camera picture. The straightened pictures do not depend on it,
+            // so they are kept while the frame is still seen (a zoom costs no time)
+            this.plain.reset();
         }
+        const ring = this.useFrame ? findFrame(toGrey(msg.rgba), this.side) : null;
+        this.streak = ring !== null && this.last !== null && similar(ring.box, this.last.box) ? this.streak + 1 : (ring !== null ? 1 : 0);
+        this.last = ring;
+        if (ring !== null && this.streak >= STEADY_FRAMES)
+        {
+            this.ring = ring;
+            this.lost = 0;
+            this.framed.push(straighten(msg.rgba, this.side, ring.corners));
+        }
+        else
+        {
+            this.lost++;
+            if (this.lost > LOST_FRAMES)
+            {
+                this.ring = null;
+                this.framed.reset();
+            }
+            this.plain.push(msg.rgba);
+        }
+        if (!msg.decode)
+        {
+            return null;
+        }
+        if (this.ring !== null && this.lost <= LOST_FRAMES)
+        {
+            // the frame shows where the code is at once: the scanner can zoom in on it now
+            const r = this.framed.decode(this.read);
+            const view = r.bw === null ? null : toRgba(enlarge(r.bw, FRAME.CANON, this.side));
+            return { gen: msg.gen, ready: true, box: this.ring.box, text: r.text, view: view, channel: r.channel, framed: true };
+        }
+        const r = this.plain.decode(this.read);
+        if (!r.ready)
+        {
+            return { gen: msg.gen, ready: false };
+        }
+        if (r.box === null)
+        {
+            return { gen: msg.gen, ready: true, box: null, text: null, view: null, channel: null };
+        }
+        // the scanner shows the map and moves its box in full-size pixels
+        const view = toRgba(r.scale === 1 ? r.bw : enlarge(r.bw, r.side, this.side));
+        return { gen: msg.gen, ready: true, box: scaleBox(r.box, r.scale), text: r.text, view: view, channel: r.channel };
+    }
+}
+
+/** Pictures in a row without the frame before the straightened pictures are forgotten (0.5 s). */
+const LOST_FRAMES = 15;
+/** The frame counts once it is found in this many pictures in a row, in about the same place. */
+const STEADY_FRAMES = 3;
+
+/**
+ * Two boxes of the frame in pictures one after the other: about the same place and size
+ * (a hand moves little in 33 ms; a random blob of the flicker does not stay).
+ * @param {{cx:number, cy:number, size:number}} a - one box
+ * @param {{cx:number, cy:number, size:number}} b - the other
+ * @returns {boolean} true when they match
+ */
+function similar(a, b)
+{
+    const size = Math.max(a.size, b.size);
+    return Math.abs(a.size - b.size) <= 0.2 * size && Math.hypot(a.cx - b.cx, a.cy - b.cy) <= 0.2 * size;
+}
+
+/**
+ * The change maps of one kind of picture (the camera picture, or the straightened inside of the
+ * frame): brightness, and the colour pictures once their colour is seen; which one is read.
+ */
+class Pictures
+{
+    /**
+     * @param {number} side - pictures are side x side pixels
+     * @param {string[]} channels - the pictures, in the order preferred on a tie
+     * @param {boolean} align - line each picture up with the last one (the camera picture)
+     */
+    constructor(side, channels, align)
+    {
+        this.side = side;
+        this.maps = channels.map((name) =>
+        {
+            // the colour pictures of the camera picture are half the size (phones send colour at half
+            // the resolution, and the work matters); the inside of the frame is small anyway
+            const scale = name === CHANNELS.LUMA || !align ? 1 : CHANNELS.BLUE_SCALE;
+            const s = Math.floor(side / scale);
+            return { name: name, scale: scale, side: s, map: new ChangeMap(s * s, NOISE.FRAMES, NOISE.BLUR_SIGMA / scale, align) };
+        });
+        this.colours = this.maps.filter((m) => m.name !== CHANNELS.LUMA).map((m) => m.name);
+        this.reset();
+    }
+
+    /** Forgets everything. */
+    reset()
+    {
+        this.current = null;        // the picture being read now (null = choose again)
+        this.misses = 0;            // its failed reads in a row
+        this.seen = new Set();      // the colour pictures being made (their colour was seen)
+        for (const m of this.maps)
+        {
+            m.map.reset();
+        }
+    }
+
+    /**
+     * Adds one picture.
+     * @param {Uint8ClampedArray} rgba - side x side x 4
+     */
+    push(rgba)
+    {
         // a colour picture only once its colour was seen (black and white: one picture)
         if (this.maps.length > 1 && this.seen.size < this.colours.length)
         {
-            for (const name of seesColours(msg.rgba, this.side))
+            for (const name of seesColours(rgba, this.side))
             {
                 if (this.colours.includes(name))
                 {
@@ -119,25 +230,37 @@ export class ScanEngine
                 }
             }
         }
-        const active = this.maps.filter((m) => m.name === CHANNELS.LUMA || this.seen.has(m.name) || this.maps.length === 1);
-        const planes = toPlanes(msg.rgba, active.map((m) => m.name), this.side);
+        const active = this.active();
+        const planes = toPlanes(rgba, active.map((m) => m.name), this.side, this.maps.some((m) => m.scale > 1) ? CHANNELS.BLUE_SCALE : 1);
         for (const m of active)
         {
             m.map.push(planes[m.name]);
         }
-        if (!msg.decode)
-        {
-            return null;
-        }
-        const full = active.filter((m) => m.map.count() >= NOISE.FRAMES);
+    }
+
+    /** @returns {object[]} the maps being made now */
+    active()
+    {
+        return this.maps.filter((m) => m.name === CHANNELS.LUMA || this.seen.has(m.name) || this.maps.length === 1);
+    }
+
+    /**
+     * Finds the code and tries to read it.
+     * @param {function(Uint8ClampedArray, number, number):(string|null)} read - QR reader
+     * @returns {{ready:boolean, box:object|null, bw:Uint8ClampedArray|null, text:string|null, channel:string|null, scale:number, side:number}} what was found
+     */
+    decode(read)
+    {
+        const none = { ready: false, box: null, bw: null, text: null, channel: null, scale: 1, side: this.side };
+        const full = this.active().filter((m) => m.map.count() >= NOISE.FRAMES);
         if (full.length === 0)
         {
-            return { gen: msg.gen, ready: false };
+            return none;
         }
         const found = codes(full.filter((m) => m.map.hasSignal()));
         if (found.length === 0)
         {
-            return { gen: msg.gen, ready: true, box: null, text: null, view: null, channel: null };
+            return { ...none, ready: true };
         }
         let best = found.find((f) => f.name === this.current);
         if (best === undefined)
@@ -147,14 +270,12 @@ export class ScanEngine
             this.misses = 0;
         }
         const bw = best.map.image(best.side, best.box, best.range);
-        const text = this.read(toRgba(bw), best.side, best.side);
+        const text = read(toRgba(bw), best.side, best.side);
         if (text === null)
         {
             this.missed(found, best);
         }
-        // the scanner shows the map and moves its box in full-size pixels
-        const view = toRgba(best.scale === 1 ? bw : enlarge(bw, best.side, this.side));
-        return { gen: msg.gen, ready: true, box: scaleBox(best.box, best.scale), text: text, view: view, channel: best.name };
+        return { ready: true, box: best.box, bw: bw, text: text, channel: best.name, scale: best.scale, side: best.side };
     }
 
     /**
@@ -322,9 +443,10 @@ function strongest(found)
  * @param {Uint8ClampedArray} rgba - 4 values per pixel, side x side
  * @param {string[]} names - which pictures (CHANNELS.LUMA, CHANNELS.BLUE, CHANNELS.BLUE_INVERTED)
  * @param {number} side - pixels per side
- * @returns {Object<string, Uint8ClampedArray>} brightness (side x side) and the colour pictures (half the size)
+ * @param {number} [k] - the colour pictures are k times smaller (CHANNELS.BLUE_SCALE for the camera picture)
+ * @returns {Object<string, Uint8ClampedArray>} brightness (side x side) and the colour pictures
  */
-export function toPlanes(rgba, names, side)
+export function toPlanes(rgba, names, side, k = CHANNELS.BLUE_SCALE)
 {
     const out = {};
     const luma = toGrey(rgba);
@@ -336,9 +458,8 @@ export function toPlanes(rgba, names, side)
     const wantInverted = names.includes(CHANNELS.BLUE_INVERTED);
     if (wantBlue || wantInverted)
     {
-        // blue minus brightness, over a 2x2 block: what all three colours share (noise, the
-        // room's light) cancels, and the four pixels' noise averages out
-        const k = CHANNELS.BLUE_SCALE;
+        // blue minus brightness, over a k x k block: what all three colours share (noise, the
+        // room's light) cancels, and the pixels' noise averages out
         const half = Math.floor(side / k);
         const blue = wantBlue ? new Uint8ClampedArray(half * half) : null;
         const inverted = wantInverted ? new Uint8ClampedArray(half * half) : null;
