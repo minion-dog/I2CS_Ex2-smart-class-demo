@@ -8,7 +8,7 @@
 
 import { el, fill, when, toast } from './dom.js';
 import { t } from './i18n.js';
-import { REACTIONS, toggleEmoji, tally } from '../core/reactions.js';
+import { REACTIONS, toggleEmoji, tally, byLikes } from '../core/reactions.js';
 
 /**
  * Connects a feed, a text box and a send button to a session's comments.
@@ -16,7 +16,8 @@ import { REACTIONS, toggleEmoji, tally } from '../core/reactions.js';
  * @param {object} user - signed-in user
  * @param {string} sid - session id
  * @param {{feed:Element, input:HTMLInputElement, send:HTMLButtonElement,
- *          visibility?:HTMLSelectElement, anonymous?:HTMLInputElement}} ui - elements
+ *          visibility?:HTMLSelectElement, anonymous?:HTMLInputElement, top?:HTMLInputElement}} ui - elements
+ *          (top: the lecturer's "most 👍 first", decision 61)
  * @returns {function():void} stop watching
  */
 export function bindComments(store, user, sid, ui)
@@ -26,11 +27,21 @@ export function bindComments(store, user, sid, ui)
     {
         const grew = view.comments.length !== view.shown;
         view.shown = view.comments.length;
-        render(ui.feed, view.comments, user, tally(view.reactions, user.uid), (cid, mine, key) =>
+        const tallies = tally(view.reactions, user.uid);
+        const top = ui.top ? ui.top.checked : false;
+        render(ui.feed, top ? byLikes(view.comments, tallies) : view.comments, user, tallies, (cid, mine, key) =>
         {
             store.react(sid, cid, toggleEmoji(mine, key)).catch((e) => toast(t('error') + ': ' + e.message, 'error'));
-        }, grew);
+        }, grew && !top);
     };
+    if (ui.top)
+    {
+        ui.top.onchange = () =>
+        {
+            draw();
+            ui.feed.scrollTop = ui.top.checked ? 0 : ui.feed.scrollHeight;
+        };
+    }
     const stopComments = store.watchComments(sid, (list) =>
     {
         view.comments = list;

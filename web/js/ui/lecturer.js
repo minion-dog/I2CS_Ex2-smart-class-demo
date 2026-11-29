@@ -13,7 +13,7 @@ import { startPage, setHero } from './page.js';
 import { el, fill, toast, when, setupTabs, download, ask } from './dom.js';
 import { t, lang } from './i18n.js';
 import { NoisyQrDisplay } from './qr-display.js';
-import { greyLook, offerStrongCode } from '../core/noisyqr.js';
+import { greyLook, offerStrongCode, joinedPhoto } from '../core/noisyqr.js';
 import { showJoinCode, drawQr } from './join.js';
 import { bindComments } from './comments.js';
 import { LectureRecorder, transcribeUpload } from './recorder.js';
@@ -426,6 +426,81 @@ function showGentle(on)
     checkStrongOffer();
 }
 
+// ------------------------------------------------- what a photo of the code shows (decision 60)
+// The anti-cheat made visible: the lecturer shows the class one frame of the board and ten frames
+// joined like a long exposure, and a normal QR reader (jsQR, trying dark-on-light and light-on-dark
+// as phone apps do) finds nothing in either. Our scanner reads only the change between live pictures.
+const PHOTO_TEST = Object.freeze({ FRAMES: 10, EVERY_MS: 40 });
+
+/**
+ * Loads the QR reader the first time it is needed (the student's page always has it).
+ * @returns {Promise<void>} when window.jsQR is there
+ */
+function loadQrReader()
+{
+    if (window.jsQR)
+    {
+        return Promise.resolve();
+    }
+    return new Promise((resolve, reject) =>
+    {
+        const s = document.createElement('script');
+        s.src = 'vendor/jsQR.js';
+        s.onload = () => resolve();
+        s.onerror = () => reject(new Error('jsQR'));
+        document.head.append(s);
+    });
+}
+
+/**
+ * Shows a picture of the board and what a normal QR reader made of it.
+ * @param {string} id - the canvas
+ * @param {Uint8ClampedArray} rgba - the picture
+ * @param {number} w - width
+ * @param {number} h - height
+ */
+function showPhotoTest(id, rgba, w, h)
+{
+    const c = $(id);
+    c.width = w;
+    c.height = h;
+    c.getContext('2d').putImageData(new ImageData(rgba, w, h), 0, 0);
+    const found = window.jsQR(rgba, w, h, { inversionAttempts: 'attemptBoth' });
+    const v = $(id + '-v');
+    v.textContent = found && found.data ? t('photoTestYes').replace('{text}', found.data) : t('photoTestNo');
+    v.className = found && found.data ? 'pt-verdict read' : 'pt-verdict';
+}
+
+$('qr-photo-test').onclick = async () =>
+{
+    const board = $('qr');
+    if (!board.width || current === null || current.endedAt !== null)
+    {
+        toast(t('photoTestNoCode'), 'warn');
+        return;
+    }
+    $('qr-photo-test').disabled = true;
+    try
+    {
+        await loadQrReader();
+        const shots = [];
+        for (let k = 0; k < PHOTO_TEST.FRAMES; k++)
+        {
+            shots.push(board.getContext('2d').getImageData(0, 0, board.width, board.height).data);
+            await new Promise((resolve) => setTimeout(resolve, PHOTO_TEST.EVERY_MS));
+        }
+        showPhotoTest('pt-one', new Uint8ClampedArray(shots[0]), board.width, board.height);
+        showPhotoTest('pt-many', joinedPhoto(shots), board.width, board.height);
+        $('photo-test').showModal();
+    }
+    catch (e)
+    {
+        toast(t('error') + ': ' + e.message, 'error');
+    }
+    $('qr-photo-test').disabled = false;
+};
+$('photo-test-close').onclick = () => $('photo-test').close();
+
 let gentleOnAt = null;          // when the gentle look was turned on (null: it is off)
 let codeShownAt = null;         // when the open lesson's code started to show (null: no code)
 
@@ -532,7 +607,7 @@ function openLive(s)
     }
     stopWatchers.push(store.watchAttendance(s.id, renderAttendance));
     stopWatchers.push(bindComments(store, user, s.id, {
-        feed: $('comment-feed'), input: $('comment-text'), send: $('comment-send')
+        feed: $('comment-feed'), input: $('comment-text'), send: $('comment-send'), top: $('comments-top')
     }));
     $('comments-live').checked = s.commentsLive !== false;
     stopWatchers.push(store.watchTranscript(s.id, renderTranscript));
@@ -1729,7 +1804,7 @@ async function renderSheet()
     const check = lastSheet.summary.map((r) => el('tr', {}, r.map((c) =>
         el('td', { class: c === CHECK.MISMATCH ? 'mismatch' : '', text: String(c) }))));
     fill($('sheet-table'), el('thead', {}, [head]), el('tbody', {}, rows), el('tfoot', {}, check));
-    // "needs attention" above the table (an idea of Tzoofe, a classmate): from the third lesson on
+    // "needs attention" above the table (an idea of Tzoofe, a classmate): from the fourth lesson on
     const low = lowAttendance(lastSheet);
     const lessons = lastSheet.header.length - 5;
     $('sheet-low').hidden = lessons < LOW.MIN_LESSONS || lastSheet.rows.length === 0;

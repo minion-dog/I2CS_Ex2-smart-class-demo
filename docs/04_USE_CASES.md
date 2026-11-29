@@ -31,7 +31,7 @@ are explained in the [SRS](03_SRS.md), section 1. Names in "quotes" are the butt
 2. He presses "Scan the code".
 3. He points the phone at the code on the board. A frame lights up around the code.
 4. After about 2 seconds the phone vibrates and says "✓ You are registered for the lesson. This is your course page.", and the site moves to his **course page**: the course's name, his attendance in every lesson, the lessons with their recordings, summaries and transcripts, and the assignments. On "The lesson now" the status says "✓ You are registered", with the lesson's name and the time; the scan button is gone.
-5. His name appears on the lecturer's screen.
+5. His name appears on the lecturer's screen. Under his attendance he sees one line of what was checked: "✓ your Google account · ✓ the live code on the board (a photo would not work) · ✓ one phone, one student".
 6. He is done and may close the site. When the class photo is up, his course page says so in one line with one button: "The class photo is waiting for you" → use case 3.
 
 **Otherwise**
@@ -68,6 +68,8 @@ are explained in the [SRS](03_SRS.md), section 1. Names in "quotes" are the butt
 - 5b. The automatic count did not work (no internet): he taps each person to add a box, or goes on without a photo.
 - 4a. Students came in late: he takes another photo. Everyone marks himself again on the new photo.
 - 2a. The network drops for a moment: the code on the board stays and is replaced when the network is back.
+- 2b. A student asks "can't I just send a photo to a friend?". He presses "What does a photo of the code show?" under the code: one frame and ten frames joined appear, and under each "✗ A normal QR reader found no code".
+- 2c. He chose the gentle flicker and after a minute fewer than a third registered: under the code a button says so and brings back the strong (black and white) code in one tap.
 - 8a. He forgot to end the lesson. When he opens the site later and the lesson is open for more than 20 minutes, the page asks: "The lesson ... is open since 10:00. Is this the same lesson?" with "Yes, go on" and "No. End it and start a new lesson". A lesson that is open for 6 hours is closed by itself.
 - 1a. A lesson is already open when he opens the site: he sees it, not the "A new lesson" page. Two lessons are never open together; starting a lesson ends the one before it.
 
@@ -103,7 +105,7 @@ are explained in the [SRS](03_SRS.md), section 1. Names in "quotes" are the butt
 **Steps**
 1. He opens "Attendance sheet".
 2. He sees a table: a row for each student, a column for each lesson (V = scanned, M = added by hand), and a total.
-3. Under the students he sees, for each lesson: registered, in the photo, and "✓" or "Mismatch".
+3. Under the students he sees, for each lesson: registered, in the photo, and "✓" or "Mismatch". From the fourth lesson, above the table: "Needs attention": the students who came to less than 70% of the lessons, fewest first.
 4. A lesson with a mismatch is written in red. He decides what to do about that lesson.
 5. He presses "Download XLSX" and gets the same table as an Excel file.
 
@@ -161,7 +163,7 @@ are explained in the [SRS](03_SRS.md), section 1. Names in "quotes" are the butt
 **Otherwise**
 - 1a. The lecturer asked for comments only after the lesson: the box is closed and says so. It opens when the lesson ends.
 - 3a. No internet: the comment waits on the phone and is sent when the connection returns.
-- 4a. Other students agree with a public comment: they tap 👍. Everyone sees how many, not who.
+- 4a. Other students agree with a public comment: they tap 👍. Everyone sees how many, not who. The lecturer ticks "Most 👍 first": the question the class shares most stands on top.
 - 4b. After the lesson the lecturer presses "Download the comments (Excel)" and reads them at home.
 
 **At the end:** the lecturer knows what was not understood. An anonymous comment has no name anywhere in the system.
@@ -194,7 +196,7 @@ are explained in the [SRS](03_SRS.md), section 1. Names in "quotes" are the butt
 **Steps**
 1. In the lesson he presses "Upload a transcript (Zoom / Meet)" and chooses the file.
 2. At once he sees four numbers: minutes, words per minute, filler words per minute, repeated words per minute, and up to four tips ("Fast pace: 162 words per minute").
-3. He presses "Summary for students". A short summary with the times of the chapters appears. The students see it in the lesson's page.
+3. He presses "Summary for students". A short summary with the times of the chapters appears; when students wrote public questions in the lesson, it answers them from the lesson and lists the ones the lesson did not answer (no names). The students see it in the lesson's page.
 4. He presses "Report for the lecturer". On one screen he reads: what the lesson covered, what worked well, what to improve next time, what was not clear (with the time), what was promised and not done, language.
 5. In "Over the semester" he sees the pace and the filler words of all his lessons, one line per lesson.
 

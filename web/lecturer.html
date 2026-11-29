@@ -143,6 +143,8 @@
                             <!-- white against grey instead of black: easier on the eyes; off until the lecturer chooses it -->
                             <label class="check qr-gentle"><input type="checkbox" id="qr-gentle"> <span data-i18n="qrGentle"></span></label>
                             <p class="hint" id="qr-gentle-hint" data-i18n="qrGentleHint" hidden></p>
+                            <!-- the anti-cheat, visible (decision 60): what a photo of this code shows -->
+                            <p class="shield"><span data-i18n="qrShield"></span> <button type="button" class="secondary small" id="qr-photo-test" data-i18n="qrPhotoTest"></button></p>
                         </div>
                         <div class="card now-card t-violet">
                             <h2 data-i18n="nowInLecture"></h2>
@@ -192,6 +194,7 @@
                         </div>
                         <div class="row wrap">
                             <label class="check grow"><input type="checkbox" id="comments-live" checked> <span data-i18n="commentsLive"></span></label>
+                            <label class="check"><input type="checkbox" id="comments-top"> <span data-i18n="commentsTop"></span></label>
                             <button id="comments-xlsx" class="secondary small" data-i18n="commentsXlsx"></button>
                         </div>
                     </div>
@@ -359,6 +362,21 @@
         </section>
         <!-- the class photo: a pop-up of its own, not a section of the page (Maor, 29 Nov 2026:
              "it's a pop up, easier and more convenient"). "The class photo" on the live tab opens it. -->
+        <!-- what a photo of the code shows: one frame and ten joined, each tried by a normal QR reader (decision 60) -->
+        <dialog id="photo-test" class="pop photo-test" aria-labelledby="photo-test-title">
+            <div class="pop-head">
+                <h2 id="photo-test-title" class="grow" data-i18n="photoTestTitle"></h2>
+                <button id="photo-test-close" class="secondary small" type="button" data-i18n="close"></button>
+            </div>
+            <div class="pop-body">
+                <p class="hint" data-i18n="photoTestHint"></p>
+                <div class="pt-shots">
+                    <figure><canvas id="pt-one"></canvas><figcaption><b data-i18n="photoTestOne"></b><span id="pt-one-v"></span></figcaption></figure>
+                    <figure><canvas id="pt-many"></canvas><figcaption><b data-i18n="photoTestMany"></b><span id="pt-many-v"></span></figcaption></figure>
+                </div>
+                <p data-i18n="photoTestWhy"></p>
+            </div>
+        </dialog>
         <dialog id="photo-dialog" class="pop" aria-labelledby="photo-pop-title">
             <div class="pop-head">
                 <h2 id="photo-pop-title" class="grow" data-i18n="classPhoto"></h2>

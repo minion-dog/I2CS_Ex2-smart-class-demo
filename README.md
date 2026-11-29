@@ -93,6 +93,11 @@ the code.
 | From far (a simulated 720p camera, with zoom) | readable at 10% of the picture's height |
 | Through a Zoom call (a real test) | not readable |
 
+**The class can see it.** Under the code, **"What does a photo of the code show?"** freezes one frame of the board
+and ten frames joined like a long exposure, and a normal QR reader tries both in front of the class: it finds no code
+([decision 60](docs/11_DECISIONS.md)). A registered student sees one line of what was checked: his Google account,
+the live code, one phone per student.
+
 ## Documents (the Ex2 list)
 
 | # | Task | Document |
@@ -142,16 +147,16 @@ More: [components](docs/05_COMPONENTS.md), [decisions](docs/11_DECISIONS.md).
 
 | Suite | Command | Result (30 Nov 2026) |
 |---|---|---|
-| Logic, with a simulated phone camera and photo attacks | `npm test` | 136 of 136 |
+| Logic, with a simulated phone camera and photo attacks | `npm test` | 138 of 138 |
 | Rules of the local server, with 40 automatic students at once | `cd server && python -m unittest` | 23 of 23 |
 | **The real store and Firebase's rules:** a whole lesson with eight Google accounts, and every cheat straight against the database, on Google's own Firestore emulator (GitHub runs it on every push) | `npm run test:rules` (here without the emulator: `npm run test:real`, 128 checks) | 236 checks on GitHub |
-| Automatic lessons in a real browser (a lecturer and students; the camera is a moving picture of the board; the real sign-in page) | `npm run test:browser` | 78 of 78 checks |
+| Automatic lessons in a real browser (a lecturer and students; the camera is a moving picture of the board; the real sign-in page) | `npm run test:browser` | 80 of 80 checks |
 | One day with two lessons on separate devices and the real local server | `npm run test:devices` | 19 of 19 checks |
 | **The live site's real mode on four devices** (Google's sign-in and database replaced by stand-ins): sign-in, a request to join, a scan, one phone one student, the lesson's end | `npm run test:real-browser` | 18 of 18 checks |
 | **The class photo pop-up, the student's course page, the AI's review** (no ID, e-mail or phone reaches the AI) | `npm run test:course` | 31 of 31 checks |
 | Phone-size screens: every control that is shown can be reached | `npm run test:reach` | 33 of 33 checks |
 | An update: a browser that holds the old version gets the new one | `npm run test:update` | 4 of 4 checks |
-| Planted bugs: a test must catch each | `python tools/planted_bugs.py` | 25 of 25 caught |
+| Planted bugs: a test must catch each | `python tools/planted_bugs.py` | 26 of 26 caught |
 
 **One command runs them and keeps a short report:** `npm run report` (add `-- --all` for the planted bugs).
 It measures the time of each suite, names the tests that failed, and adds a row to

@@ -20,7 +20,7 @@ export const CHECK = Object.freeze({ REGISTERED: 'נרשמו', IN_PHOTO: 'בתמ
 /** "Needs attention": a student who came to less than this share of the lessons (an idea of Tzoofe, a classmate). */
 export const LOW = Object.freeze({
     SHARE: 0.7,         // under 70% of the lessons held
-    MIN_LESSONS: 3      // before the third lesson nobody is listed: one missed lesson of two is not a pattern
+    MIN_LESSONS: 4      // before the fourth lesson nobody is listed: one missed lesson of three (67%) is not a pattern
 });
 
 /**

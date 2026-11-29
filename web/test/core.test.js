@@ -104,7 +104,7 @@ test('TC-SH-5: under the students, each lecture shows registered, people in the 
     assert.ok(sheet.summary.every((r) => r.length === sheet.header.length), 'aligned with the columns');
 });
 
-test('TC-SH-6: "needs attention" lists the students under 70% of the lessons, fewest first, from the third lesson on', () =>
+test('TC-SH-6: "needs attention" lists the students under 70% of the lessons, fewest first, from the fourth lesson on', () =>
 {
     const roster = [
         { email: 'a@x', first: 'Dana', last: 'Levi', id: '1', staff: false },
@@ -114,9 +114,11 @@ test('TC-SH-6: "needs attention" lists the students under 70% of the lessons, fe
     ];
     const lesson = (id, t) => ({ id: id, title: id, startedAt: t, headcount: null });
     const came = (...emails) => Object.fromEntries(emails.map((e) => [e, { status: STATUS.PRESENT }]));
-    // two lessons: nobody is listed yet, even a student who missed both
+    // two or three lessons: nobody is listed yet, even a student who missed them all
     const two = buildAttendanceSheet(roster, [lesson('a', 1), lesson('b', 2)], { a: came('a@x'), b: came('a@x') });
     assert.deepEqual(lowAttendance(two), []);
+    const three = buildAttendanceSheet(roster, [lesson('a', 1), lesson('b', 2), lesson('c', 3)], { a: came('a@x'), b: came('a@x'), c: came('a@x') });
+    assert.deepEqual(lowAttendance(three), []);
     // four lessons: Dana 4 of 4, Avi 2 of 4 (one by hand), Noa 0 of 4; 70% of 4 is 2.8
     const att = { a: came('a@x', 'b@x'), b: came('a@x'), c: came('a@x'), d: { ...came('a@x'), 'b@x': { status: STATUS.MANUAL } } };
     const four = buildAttendanceSheet(roster, [lesson('a', 1), lesson('b', 2), lesson('c', 3), lesson('d', 4)], att);

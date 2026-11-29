@@ -1,7 +1,7 @@
-// Tests for emoji reactions on comments (core/reactions.js). TC-RX-1..3. Run: npm test
+// Tests for emoji reactions on comments (core/reactions.js). TC-RX-1..4. Run: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { REACTIONS, reactionId, cleanEmojis, toggleEmoji, tally } from '../js/core/reactions.js';
+import { REACTIONS, reactionId, cleanEmojis, toggleEmoji, tally, byLikes } from '../js/core/reactions.js';
 
 test('TC-RX-1: only known emojis, each once, in the shown order', () =>
 {
@@ -35,3 +35,18 @@ test('TC-RX-3: counts per comment and emoji, one per user, and which ones are mi
     assert.deepEqual(t.get('b').counts, {});
     assert.equal(t.get('c'), undefined);
 });
+
+test('TC-RX-4: "most 👍 first" for the lecturer: the most "me too" on top, equal counts keep their order', () =>
+{
+    // decision 61: the question that most of the class shares stands on top
+    const comments = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
+    const records = [
+        { cid: 'c', uid: 'u1', emojis: ['like'] }, { cid: 'c', uid: 'u2', emojis: ['like', 'wow'] },
+        { cid: 'b', uid: 'u1', emojis: ['like'] }, { cid: 'd', uid: 'u3', emojis: ['like'] },
+        { cid: 'a', uid: 'u2', emojis: ['haha'] }
+    ];
+    assert.deepEqual(byLikes(comments, tally(records, 'u1')).map((c) => c.id), ['c', 'b', 'd', 'a']);
+    assert.deepEqual(byLikes(comments, new Map()).map((c) => c.id), ['a', 'b', 'c', 'd'], 'no 👍 at all: the order is kept');
+    assert.deepEqual(comments.map((c) => c.id), ['a', 'b', 'c', 'd'], 'the list itself is not changed');
+});
+

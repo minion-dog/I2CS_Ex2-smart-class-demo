@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { matrixFromText, FlickerSchedule, squaresToGrey, ChangeMap, seededRandom, greyLook, offerStrongCode, NOISE } from '../js/core/noisyqr.js';
+import { matrixFromText, FlickerSchedule, squaresToGrey, ChangeMap, seededRandom, greyLook, offerStrongCode, joinedPhoto, NOISE } from '../js/core/noisyqr.js';
 import { ScanEngine, CHANNELS } from '../js/core/scan-engine.js';
 import { colourCamera, luminance } from './color-camera.js';
 
@@ -793,3 +793,31 @@ test('TC-QR-18: the board offers the strong code a minute after the gentle one w
     assert.equal(offerStrongCode(up, up + minute, 0, 0), true, 'no class list and nobody registered');
     assert.equal(offerStrongCode(up, up + minute, 1, 0), false, 'no class list, someone registered: it is read');
 });
+
+test('TC-QR-19: "what a photo of the code shows": one frame of the board and ten joined are read by no normal QR reader', () =>
+{
+    // decision 60: the lecturer shows the class one frame and ten frames joined like a long exposure
+    assert.deepEqual([...joinedPhoto([[0, 10, 20, 255], [100, 30, 21, 0]])], [50, 20, 21, 255], 'the average of each colour; alpha 255');
+    for (let seed = 1; seed <= 3; seed++)
+    {
+        const plan = new FlickerSchedule(matrixFromText(qrcode, TEXT), seed * 31);
+        const photos = [];
+        let side = 0;
+        for (let k = 0; k < 10; k++)                  // a photo every 40 ms, like the board's button
+        {
+            const g = squaresToGrey(plan.frame(Math.floor(k * 40 / NOISE.PHASE_MS)), plan.total, SCALE);
+            side = g.side;
+            const rgba = new Uint8ClampedArray(g.side * g.side * 4);
+            for (let i = 0; i < g.side * g.side; i++)
+            {
+                rgba[4 * i] = rgba[4 * i + 1] = rgba[4 * i + 2] = g.pixels[i];
+                rgba[4 * i + 3] = 255;
+            }
+            photos.push(rgba);
+        }
+        const read = (rgba) => jsQR(rgba, side, side, { inversionAttempts: 'attemptBoth' });
+        assert.equal(read(photos[0]), null, 'one photo, seed ' + seed);
+        assert.equal(read(joinedPhoto(photos)), null, 'ten photos joined, seed ' + seed);
+    }
+});
+

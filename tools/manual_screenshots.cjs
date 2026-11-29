@@ -350,6 +350,12 @@ async function main()
     await shot(L, '05b-gentle-dark');
     await L.click('#qr-wrap');
     await L.uncheck('#qr-gentle');
+    // what a photo of the code shows (decision 60): one frame and ten joined, and a normal QR reader's answer
+    await L.click('#qr-photo-test');
+    await L.waitForSelector('#photo-test[open]');
+    await L.waitForTimeout(300);
+    await shot(L, '05c-photo-test');
+    await L.click('#photo-test-close');
 
     // a phone that scans: the camera is a picture of a board with a code that is not valid,
     // so the picture shows the scanner at work and nothing is registered by it

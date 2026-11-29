@@ -89,3 +89,20 @@ export function tally(records, myUid)
     }
     return out;
 }
+
+/**
+ * The comments with the most 👍 ("me too") first, for the lecturer (decision 61): the question that
+ * most of the class shares stands on top. Equal counts keep their order (oldest first), so the list
+ * does not jump around; a comment with no 👍 stays where it was among the others.
+ * @param {{id:string}[]} comments - oldest first
+ * @param {Map<string, {counts:Object<string,number>}>} tallies - from tally()
+ * @returns {{id:string}[]} a new list, the most 👍 first
+ */
+export function byLikes(comments, tallies)
+{
+    const likes = (c) => ((tallies.get(c.id) || { counts: {} }).counts.like || 0);
+    return (comments || []).map((c, i) => ({ c: c, i: i, n: likes(c) }))
+        .sort((a, b) => b.n - a.n || a.i - b.i)
+        .map((x) => x.c);
+}
+

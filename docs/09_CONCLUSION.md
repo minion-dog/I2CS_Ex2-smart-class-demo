@@ -6,10 +6,10 @@ One website for a physical lesson, with the five features of the assignment:
 
 | Feature | What works |
 |---|---|
-| Attendance | A flickering code that a photo cannot copy; one class photo; "registered 38 · in the photo 32"; each student marks himself and is never held by the site; the lecturer adds a student by his name; an Excel sheet with a mismatch mark per lesson |
-| Comments | With a name or without, for everyone or for the lecturer, during the lesson or only after it; an Excel file |
+| Attendance | A flickering code that a photo cannot copy, with a button that shows the class what a photo of it gives (nothing); one class photo; "registered 38 · in the photo 32"; each student marks himself and is never held by the site; the lecturer adds a student by his name; an Excel sheet with a mismatch mark per lesson and "needs attention" under 70% |
+| Comments | With a name or without, for everyone or for the lecturer, during the lesson or only after it; 👍 "me too", and the lecturer can show the most 👍 first; an Excel file |
 | Polls | One tap on a ready question; closes after two minutes; live counts on the board |
-| Recorded lesson | Zoom's text file in; a short summary for students and a one-screen report for the lecturer out; pace and filler words counted with no AI; the recording's link on the students' course page |
+| Recorded lesson | Zoom's text file in; a short summary for students that also answers the questions they wrote in the lesson, and a one-screen report for the lecturer out; pace and filler words counted with no AI; the recording's link on the students' course page |
 | Homework | The lecturer gives a PDF and a date; every submission gets the AI's review, kept for the student only, with no grade, compared with the class without names; the student's ID, e-mail, phone and name are taken out before the AI reads the work |
 | The student's course page | Where he lands after the scan: his attendance in every lesson, each lesson's recording, summary, transcript and questions, and the assignments |
 
@@ -17,16 +17,16 @@ One website for a physical lesson, with the five features of the assignment:
 
 | Check | Result |
 |---|---|
-| Logic tests | 136 of 136 |
+| Logic tests | 138 of 138 |
 | Rules tests, including 40 automatic students at once | 23 of 23 |
 | The real store and Firebase's rules on Google's own emulator (a whole lesson with ten accounts, and every cheat) | 236 checks on GitHub |
 | The live site's real mode on four devices, Google replaced by stand-ins | 18 of 18 checks |
-| Automatic lessons in a real browser (a lecturer and students, the camera replaced by a picture of the board) | 78 of 78 checks |
+| Automatic lessons in a real browser (a lecturer and students, the camera replaced by a picture of the board) | 80 of 80 checks |
 | One day with two lessons on separate devices and the real local server | 19 of 19 checks |
 | The class photo pop-up, the course page and the AI's review (no ID reaches the AI) | 31 of 31 checks |
 | Every control on a phone-size screen can be reached | 33 of 33 checks |
 | An update of the site in a browser that still holds the old version | 4 of 4 checks |
-| Twenty-five planted bugs | 25 of 25 caught |
+| Twenty-six planted bugs | 26 of 26 caught |
 | A photo, joined photos, a film sent to a friend | Never registered |
 | Real phones | The scanner reads the code; a normal camera sees blur |
 
@@ -69,6 +69,8 @@ The full list, with dates and costs: [decision log](11_DECISIONS.md).
 - **A test that starts clean does not test an update.** Every suite passed, on our computer and on GitHub, and two minutes after we published no button worked on the one browser that mattered: it still held files of the old version and mixed them with the new ones. All our tests began with an empty browser. Now one suite begins with yesterday's version in the browser, and the site repairs a mixed page by itself.
 - **Make the pictures of the manual by a script.** The pictures showed that the "big code" was small. A picture taken by hand a month ago would not have.
 - **Decide who decides.** The computer counts and flags; a person decides. This made the rules simple.
+- **A defence nobody sees does not count in a demo.** The code was safe against a photo from the first week, but nothing on the screen showed it. One button that tries a normal QR reader on the board's own picture, in front of the class, says more than the tests behind it.
+- **Read what the others built.** Reading 22 classmates' repositories gave us five ideas, each credited: the strong code offered when the gentle one is not read, the students' questions in the summary, "needs attention", the most 👍 first, and CSV cells that cannot run as formulas.
 - **AI writes fast, so the checks are our job.** Every step the AI did is in [AI_USAGE.md](AI_USAGE.md), with how we checked it.
 
 ## 6. If we continue
@@ -77,3 +79,5 @@ The full list, with dates and costs: [decision log](11_DECISIONS.md).
 2. Run the same homework check over a list of repositories, for the checker.
 3. Groups (lecture and tutorial) in one course.
 4. **"Find me", on the student's own phone only** (our idea of 29 Nov, not built). A student who cannot find himself in the class photo takes a picture of himself. His phone compares it with the faces in the photo and suggests a box; he confirms as today. The picture is deleted at once, and nothing leaves the phone, so no collection of faces exists anywhere. Why it is not in this version: the lecturer ruled out recognising faces (4, 11 and 15 Nov); faces in a class photo are small, so wrong suggestions are likely; and a student already has the zoom, "there is no box on me", and the lecturer's list of names.
+5. **The lecturer sees the refused tries** (an idea of nilco142199-wq, a classmate): an old code (a photo), a second account on a phone. Each refused phone would write one line that only the lecturer reads; this needs a new rule in Firestore, so we left it for after the deadline.
+6. **A surprise second check during the lesson** (SALDMAN, inonsh01): the code shows again at a moment the lecturer picks; who scanned before but not now "left early".
