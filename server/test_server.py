@@ -312,6 +312,44 @@ class RulesTest(unittest.TestCase):
             srv.now_ms = clock
             srv.PDFS.clear()
 
+    def test_tc_srv_24_the_course_page(self):
+        """TC-SRV-24 (29 Nov 2026): the course's name, a lesson's recording link (http(s) only), a
+        PDF in a submission, and the AI's review: kept for the student, never shown to the lecturer."""
+        with self.assertRaises(srv.Denied):
+            srv.apply_action(self.s, self.dana, {"type": "saveCourse", "name": "Mine"})
+        srv.apply_action(self.s, LECTURER, {"type": "saveCourse", "name": "  Intro   to SE "})
+        self.assertEqual(srv.view_for(self.s, self.dana)["course"], {"name": "Intro to SE"})
+        srv.apply_action(self.s, LECTURER, {"type": "updateSession", "sid": self.sid, "fields": {"recordingUrl": "https://zoom.us/rec/1"}})
+        self.assertEqual(srv.view_for(self.s, self.dana)["sessions"][self.sid]["recordingUrl"], "https://zoom.us/rec/1")
+        with self.assertRaises(srv.Denied):
+            srv.apply_action(self.s, LECTURER, {"type": "updateSession", "sid": self.sid, "fields": {"recordingUrl": "javascript:alert(1)"}})
+        aid = srv.apply_action(self.s, LECTURER, {"type": "createAssignment", "assignment": {"title": "Ex2"}})
+        try:
+            with self.assertRaises(srv.Denied):
+                srv.apply_action(self.s, self.dana, {"type": "subPdfPart", "aid": aid, "index": srv.SUB_PDF_PARTS, "data": "x"})
+            srv.apply_action(self.s, self.dana, {"type": "subPdfPart", "aid": aid, "index": 0, "data": "JVBE"})
+            srv.apply_action(self.s, self.dana, {"type": "subPdfPart", "aid": aid, "index": 1, "data": "Ri0x"})
+            srv.apply_action(self.s, self.dana, {"type": "submit", "aid": aid, "repoUrl": "", "files": [],
+                                                 "pdf": {"name": "hw.pdf", "size": 6, "parts": 2}})
+            self.assertEqual(srv.sub_pdf_parts(self.s, aid, "dana@demo"), ["JVBE", "Ri0x"])
+            self.assertNotIn("JVBE", json.dumps(srv.view_for(self.s, LECTURER)))     # fetched on demand, not polled
+            with self.assertRaises(srv.Denied):
+                srv.apply_action(self.s, self.dana, {"type": "submit", "aid": aid, "repoUrl": "", "files": [],
+                                                     "pdf": {"name": "big.pdf", "size": 6, "parts": srv.SUB_PDF_PARTS + 1}})
+        finally:
+            srv.PDFS.clear()
+        check = {"requirements": [{"req": "README", "status": "met", "where": ""}], "fix": [], "quality": [], "compare": "", "next": [], "summary": ""}
+        with self.assertRaises(srv.Denied):
+            srv.apply_action(self.s, LECTURER, {"type": "saveReview", "aid": aid, "review": {"kind": "submitted", "check": check}})
+        with self.assertRaises(srv.Denied):
+            srv.apply_action(self.s, self.dana, {"type": "saveReview", "aid": aid, "review": {"kind": "grade", "check": check}})
+        srv.apply_action(self.s, self.dana, {"type": "saveReview", "aid": aid,
+                                             "review": {"kind": "submitted", "check": check, "removed": {"ids": 2, "names": -4}}})
+        mine = srv.view_for(self.s, self.dana)["assignments"][aid]["reviews"]
+        self.assertEqual((mine["dana@demo"]["kind"], mine["dana@demo"]["removed"]), ("submitted", {"ids": 2, "emails": 0, "phones": 0, "names": 0}))
+        self.assertEqual(srv.view_for(self.s, self.yossi)["assignments"][aid]["reviews"], {})
+        self.assertNotIn("reviews", srv.view_for(self.s, LECTURER)["assignments"][aid])
+
     def test_tc_srv_19_the_ai_check_is_the_students(self):
         """TC-SRV-19: a student gets CHECKS_PER_DAY checks a day per assignment; the class digest is
         anonymous (no keys, not my own sentence); the lecturer cannot write an AI review any more."""

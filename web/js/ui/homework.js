@@ -1,29 +1,40 @@
 // =====================================================================
 //  homework.js - the student's assignments (phone first)
 // =====================================================================
-// Decision (ours, 28 Nov 2026): the AI check is the STUDENT's tool. Before
-// submitting, the student lets the AI go over their work against the
-// assignment sheet (the PDF the lecturer uploaded) and against what the
-// rest of the class did (anonymous sentences only). They see what is met,
-// partly done or missing, fix it, and only then submit. The check is
-// private: it is kept on this device and never shown to the lecturer, who
-// sees the submission itself, whether it was on time, and gives the grade.
+// Decision (ours, 28 Nov 2026): the AI check is the STUDENT's tool. The student lets the
+// AI go over their work against the assignment sheet (the PDF the lecturer uploaded) and
+// against what the rest of the class did (anonymous sentences only), sees what is met,
+// partly done or missing, and fixes it. The lecturer never sees it: the lecturer sees the
+// submission itself, whether it was on time, and gives the grade.
+// Decision (Maor, 29 Nov 2026): "in the assignment he can send and look at his review from
+// the AI". Submitting runs the AI's review of exactly what was submitted, and the review is
+// KEPT (assignments/{a}/reviews/{e-mail}), so the student reads it again later, on any of his
+// devices; a resubmission before the deadline gets a new review. "AI check without
+// submitting" reviews work that was not submitted yet. A submission may hold one PDF: its
+// text goes to the AI, the PDF itself to the lecturer.
+// Idea of Maayan Cohen (29 Nov 2026): before any work reaches the AI, the student's ID
+// number, e-mail, phone and name are taken out of it (core/privacy.js), and the student is
+// told what was taken out.
 //
-// Each card: the deadline, open the PDF, GitHub link and/or files,
-// "AI check before submitting", "Submit", and my submission's status.
+// Each card: the deadline, open the PDF, GitHub link, files and/or a PDF, "Submit",
+// "AI check without submitting", my submission's status, and the AI's review.
 
 import { el, fill, toast, when, notify } from './dom.js';
 import { t, lang } from './i18n.js';
-import { openPdf } from './pdf-open.js';
+import { openPdf, openSubmissionPdf } from './pdf-open.js';
 import { initAi, aiReady, aiSource, chat, AI } from '../ai/ai.js';
 import { checkPrompt, submissionText } from '../ai/prompts.js';
 import { fetchRepoFiles } from '../ai/github.js';
-import { HW, STATUS, dueMs, lateBy, timeLeft, span, checksUsed, parseCheck, checkScore } from '../core/assignments.js';
+import { HW, STATUS, dueMs, lateBy, timeLeft, span, checksUsed, parseCheck, checkScore, bytesToBase64 } from '../core/assignments.js';
+import { stripPersonal, removedCount } from '../core/privacy.js';
+import { stillToDo } from '../core/course.js';
 
 /** Total size of the text files a student may attach (they are stored with the submission). */
 const MAX_UPLOAD_BYTES = 500 * 1024;
-/** Where the last check of an assignment is kept on this device. */
-const CHECK_KEY = 'smartclass-check:';
+/** The largest PDF a submission may hold (kept in pieces; the rules allow up to 3 MB). */
+const MAX_PDF_BYTES = 2.5 * 1024 * 1024;
+/** How much of a PDF's text goes to the AI. */
+const PDF_TEXT_CHARS = 60000;
 /** How often the "time left" labels are refreshed. */
 const TICK_MS = 60000;
 
@@ -95,8 +106,11 @@ export function setupHomework(store, user, list)
         const mine = el('div');
         const checkBtn = el('button', { class: 'secondary', type: 'button', text: t('checkBtn') });
         const submitBtn = el('button', { type: 'button', text: t('submit') });
-        checkBtn.onclick = () => runCheck(a, repo, files, result, checkBtn);
-        submitBtn.onclick = () => submit(a, repo, files, submitBtn);
+        const busy = { running: false };          // a review runs in this card: the kept one waits
+        // the card itself, first: the live answers below already mark it "to do" or not
+        const node = el('div', { class: 'card hw-card', 'data-todo': stillToDo(a, null, Date.now()) ? '1' : '0' });
+        checkBtn.onclick = () => runCheck(a, repo, files, result, checkBtn, busy);
+        submitBtn.onclick = () => submit(a, repo, files, submitBtn, result, checkBtn, busy);
 
         const drawLeft = () =>
         {
@@ -116,11 +130,14 @@ export function setupHomework(store, user, list)
         drawLeft();
         slot.tick = drawLeft;
 
-        const saved = loadCheck(a.id);
-        if (saved !== null)
+        // the AI's last review of my work, kept for me (from any of my devices)
+        watchers.push(store.watchReview(a.id, (review) =>
         {
-            drawCheck(result, saved.check, saved.at);
-        }
+            if (!busy.running)
+            {
+                drawReview(result, review);
+            }
+        }));
         watchers.push(store.watchChecks(a.id, (counter) =>
         {
             const n = Math.max(0, HW.CHECKS_PER_DAY - checksUsed(counter, Date.now()));
@@ -137,6 +154,7 @@ export function setupHomework(store, user, list)
                 notify(t('newGrade') + ': ' + a.title);           // the lecturer graded while the page is open
             }
             lastGrade = grade;
+            node.dataset.todo = stillToDo(a, s || null, Date.now()) ? '1' : '0';    // counted on top of the course page
             if (!s)
             {
                 fill(mine);
@@ -158,13 +176,17 @@ export function setupHomework(store, user, list)
                         : (dueMs(a) > 0 ? el('span', { class: 'badge present', text: t('onTime') }) : null),
                     ' ' + when(at)
                 ]),
+                s.pdf ? el('p', {}, [el('button', {
+                    class: 'secondary small', type: 'button', text: t('openMyPdf').replace('{name}', s.pdf.name || 'PDF'),
+                    onclick: () => openSubmissionPdf(store, a.id, user.email, s.pdf.name).catch(() => toast(t('pdfBad'), 'error'))
+                })]) : null,
                 grade !== null ? el('p', {}, [el('b', { text: t('grade') + ': ' + s.grade })]) : null,
                 s.feedback ? el('p', { text: t('feedback') + ': ' + s.feedback }) : null
             ]));
         }));
 
         const due = dueMs(a);
-        return el('div', { class: 'card hw-card' }, [
+        [
             el('div', { class: 'row' }, [el('h2', { class: 'grow', text: a.title }), left]),
             el('p', { class: 'muted', text: due > 0 ? t('due') + ': ' + when(due) : t('noDue') }),
             a.pdf ? el('p', {}, [el('button', {
@@ -176,22 +198,25 @@ export function setupHomework(store, user, list)
             ]) : null,
             el('label', { text: t('repoUrl') }), repo,
             el('label', { text: t('files') }), files,
-            el('div', { class: 'row hw-actions' }, [checkBtn, submitBtn]),
+            el('div', { class: 'row hw-actions' }, [submitBtn, checkBtn]),
+            el('p', { class: 'hint', text: t('privacyNote') }),
             quota,
-            result,
-            mine
-        ]);
+            mine,
+            result
+        ].forEach((c) => c && node.append(c));
+        return node;
     }
 
     /**
-     * Runs the AI check of the work in the form (not saved anywhere but this device).
+     * "AI check without submitting": reviews the work in the form, without submitting it.
      * @param {object} a - assignment
      * @param {HTMLInputElement} repo - URL field
      * @param {HTMLInputElement} filesInput - file picker
-     * @param {Element} out - where the result goes
+     * @param {Element} out - where the review goes
      * @param {HTMLButtonElement} button - the check button
+     * @param {{running:boolean}} busy - the card's "a review is running"
      */
-    async function runCheck(a, repo, filesInput, out, button)
+    async function runCheck(a, repo, filesInput, out, button, busy)
     {
         if (!aiReady() && !await initAi(store))
         {
@@ -199,22 +224,48 @@ export function setupHomework(store, user, list)
             return;
         }
         const url = repo.value.trim();
-        const picked = await readFiles(filesInput);
+        const picked = await readWork(filesInput);
         if (picked === null)
         {
             return;
         }
-        if (url === '' && picked.length === 0)
+        if (url === '' && picked.files.length === 0 && picked.pdf === null)
         {
             toast(t('checkNeedWork'), 'warn');
             return;
         }
         button.disabled = true;
+        await review(a, url, picked, 'draft', out, busy);
+        button.disabled = false;
+    }
+
+    /**
+     * Reviews work with the AI and keeps the review for the student.
+     * Before the work goes to the AI, the personal details are taken out of it (idea of
+     * Maayan Cohen): ID numbers, e-mails, phone numbers and the student's name.
+     * @param {object} a - assignment
+     * @param {string} url - GitHub link, or ''
+     * @param {{files:{name:string,text:string}[], pdf:?object}} picked - from readWork
+     * @param {string} kind - 'submitted' (what was just submitted) | 'draft' (not submitted)
+     * @param {Element} out - where the review goes
+     * @param {{running:boolean}} busy - the card's "a review is running"
+     */
+    async function review(a, url, picked, kind, out, busy)
+    {
         const say = (key) => fill(out, el('p', { class: 'hint working', role: 'status', text: t(key) }));
+        busy.running = true;
         try
         {
             say('checkReading');
-            const work = url === '' ? picked : picked.concat(await fetchRepoFiles(url));
+            let work = picked.files.slice();
+            if (picked.pdf !== null)
+            {
+                work.push({ name: picked.pdf.name, text: await pdfAsText(picked.pdf) });
+            }
+            if (url !== '')
+            {
+                work = work.concat(await fetchRepoFiles(url));
+            }
             if (work.length === 0)
             {
                 throw new Error('empty-work');
@@ -224,15 +275,24 @@ export function setupHomework(store, user, list)
                 await store.takeCheck(a.id);              // through the Worker, the Worker counts the check itself
             }
             say('checkThinking');
+            const clean = stripPersonal(submissionText(work), { name: user.name, email: user.email });
             const peers = await store.classDigest(a.id).catch(() => []);
-            const answer = await chat(checkPrompt(a.title, a.requirements, submissionText(work), peers, lang()), { json: true, check: a.id });
+            const answer = await chat(checkPrompt(a.title, a.requirements, clean.text, peers, lang(), kind), { json: true, check: a.id });
             const check = parseCheck(answer);
             if (check === null)
             {
                 throw new Error('unreadable');
             }
-            saveCheck(a.id, check);
-            drawCheck(out, check, Date.now());
+            const kept = { kind: kind, check: check, removed: clean.removed, at: Date.now() };
+            drawReview(out, kept);
+            try
+            {
+                await store.saveReview(a.id, kept);
+            }
+            catch (e)
+            {
+                console.warn('the review was shown but not kept:', e.message);
+            }
             if (check.summary !== '')
             {
                 store.saveDigest(a.id, check.summary).catch(() => {});   // my anonymous sentence, for the class comparison
@@ -242,25 +302,28 @@ export function setupHomework(store, user, list)
         {
             fill(out, el('p', { class: 'banner error', text: checkError(e) }));
         }
-        button.disabled = false;
+        busy.running = false;
     }
 
     /**
-     * Reads the form and submits.
+     * Reads the form, submits, and then lets the AI review exactly what was submitted.
      * @param {object} a - assignment
      * @param {HTMLInputElement} repo - URL field
      * @param {HTMLInputElement} filesInput - file picker
      * @param {HTMLButtonElement} button - the submit button
+     * @param {Element} out - where the review goes
+     * @param {HTMLButtonElement} checkButton - the other button (off while the review runs)
+     * @param {{running:boolean}} busy - the card's "a review is running"
      */
-    async function submit(a, repo, filesInput, button)
+    async function submit(a, repo, filesInput, button, out, checkButton, busy)
     {
-        const picked = await readFiles(filesInput);
+        const picked = await readWork(filesInput);
         if (picked === null)
         {
             return;
         }
         const url = repo.value.trim();
-        if (url === '' && picked.length === 0)
+        if (url === '' && picked.files.length === 0 && picked.pdf === null)
         {
             toast(t('checkNeedWork'), 'warn');
             return;
@@ -271,75 +334,91 @@ export function setupHomework(store, user, list)
             return;
         }
         button.disabled = true;
+        checkButton.disabled = true;
         try
         {
-            await store.submit(a.id, { repoUrl: url, files: picked });
+            await store.submit(a.id, {
+                repoUrl: url, files: picked.files,
+                pdf: picked.pdf ? { name: picked.pdf.name, size: picked.pdf.size, data: picked.pdf.data } : null
+            });
             toast('✓ ' + t('submitted'));
+            filesInput.value = '';
+            if (aiReady() || await initAi(store))
+            {
+                await review(a, url, picked, 'submitted', out, busy);
+            }
+            else
+            {
+                fill(out, el('p', { class: 'banner', text: t('reviewOff') }));
+            }
         }
         catch (e)
         {
             toast(t('error') + ': ' + e.message, 'error');
         }
         button.disabled = false;
-    }
-
-    /**
-     * Keeps the last check of an assignment on this device.
-     * @param {string} aid - assignment
-     * @param {object} check - from parseCheck
-     */
-    function saveCheck(aid, check)
-    {
-        try
-        {
-            localStorage.setItem(CHECK_KEY + user.uid + ':' + aid, JSON.stringify({ at: Date.now(), check: check }));
-        }
-        catch (e)
-        {
-            // private window or full storage: the check is still shown now
-        }
-    }
-
-    /**
-     * Reads the last check of an assignment kept on this device.
-     * @param {string} aid - assignment
-     * @returns {{at:number, check:object}|null} the check, or null
-     */
-    function loadCheck(aid)
-    {
-        try
-        {
-            const raw = localStorage.getItem(CHECK_KEY + user.uid + ':' + aid);
-            const saved = raw ? JSON.parse(raw) : null;
-            return saved && saved.check && Array.isArray(saved.check.requirements) ? saved : null;
-        }
-        catch (e)
-        {
-            return null;
-        }
+        checkButton.disabled = false;
     }
 }
 
 /**
- * Reads the picked files as text.
+ * Reads the picked files: text files as text, and at most one PDF (kept whole for the
+ * lecturer; its text is read only when the AI reviews it).
  * @param {HTMLInputElement} input - file picker
- * @returns {Promise<{name:string, text:string}[]|null>} files, or null when they are too big (the user was told)
+ * @returns {Promise<{files:{name:string, text:string}[], pdf:?{name:string, size:number, data:string, bytes:Uint8Array}}|null>}
+ *          the work, or null when it is too big or has two PDFs (the user was told)
  */
-async function readFiles(input)
+async function readWork(input)
 {
-    const out = [];
+    const files = [];
+    let pdf = null;
     let total = 0;
     for (const f of input.files)
     {
+        if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf')
+        {
+            if (pdf !== null)
+            {
+                toast(t('onePdf'), 'warn');
+                return null;
+            }
+            if (f.size > MAX_PDF_BYTES)
+            {
+                toast(t('subPdfTooBig'), 'warn');
+                return null;
+            }
+            const bytes = new Uint8Array(await f.arrayBuffer());
+            pdf = { name: f.name, size: f.size, data: bytesToBase64(bytes), bytes: bytes };
+            continue;
+        }
         total += f.size;
         if (total > MAX_UPLOAD_BYTES)
         {
             toast(t('filesTooBig'), 'warn');
             return null;
         }
-        out.push({ name: f.name, text: await f.text() });
+        files.push({ name: f.name, text: await f.text() });
     }
-    return out;
+    return { files: files, pdf: pdf };
+}
+
+/**
+ * The text of a submitted PDF, for the AI (pdf.js is loaded only now: it is large).
+ * @param {{bytes:Uint8Array}} pdf - from readWork
+ * @returns {Promise<string>} the text, or a note when the PDF has no text (a scan)
+ */
+async function pdfAsText(pdf)
+{
+    try
+    {
+        const { pdfText } = await import('./pdf-text.js');
+        const read = await pdfText(pdf.bytes.buffer, PDF_TEXT_CHARS);
+        return read.text.trim() !== '' ? read.text : '(this PDF has no text that can be read: it is probably a scan)';
+    }
+    catch (e)
+    {
+        return '(this PDF could not be read)';
+    }
 }
 
 /**
@@ -378,29 +457,59 @@ function checkError(e)
 }
 
 /**
- * Shows a check: how many requirements are met, each requirement with its mark,
- * what to fix, quality notes, the comparison with the class and the next steps.
- * @param {Element} out - container
- * @param {object} check - from parseCheck
- * @param {number} at - when the check ran (ms)
+ * The line that tells the student what was taken out of his work before the AI read it.
+ * @param {?{ids:number, emails:number, phones:number, names:number}} removed - counts
+ * @returns {string} the line
  */
-function drawCheck(out, check, at)
+export function removedLine(removed)
 {
+    if (removedCount(removed) === 0)
+    {
+        return t('removedNone');
+    }
+    const parts = [];
+    for (const [k, key] of [['ids', 'removedIds'], ['emails', 'removedEmails'], ['phones', 'removedPhones'], ['names', 'removedNames']])
+    {
+        if (removed[k] > 0)
+        {
+            parts.push(t(key).replace('{n}', removed[k]));
+        }
+    }
+    return t('removedBefore') + ' ' + parts.join(', ');
+}
+
+/**
+ * Shows the AI's review: of what was submitted or of work not submitted, when, what was
+ * taken out of the work first, how many requirements are met, each requirement with its
+ * mark, what to fix, quality notes, the comparison with the class and the next steps.
+ * @param {Element} out - container
+ * @param {?{kind:string, check:object, removed:object, at:number}} review - the review, or null for none
+ */
+function drawReview(out, review)
+{
+    if (!review || !review.check || !Array.isArray(review.check.requirements))
+    {
+        fill(out);
+        return;
+    }
+    const check = review.check;
     const score = checkScore(check);
     const marks = { [STATUS.MET]: '✓', [STATUS.PARTLY]: '~', [STATUS.MISSING]: '✕' };
     const section = (title, body) => (body ? el('div', { class: 'check-part' }, [el('h3', { text: title }), body]) : null);
     const bullets = (items) => (items.length > 0 ? el('ul', {}, items.map((x) => el('li', { text: x }))) : null);
-    fill(out, el('div', { class: 'check-box' }, [
+    const what = t(review.kind === 'submitted' ? 'reviewOfSubmission' : 'reviewOfDraft').replace('{date}', when(review.at));
+    fill(out, el('div', { class: 'check-box', 'data-kind': review.kind }, [
         el('div', { class: 'row check-head' }, [
             el('b', { class: 'grow', text: t('checkTitle') }),
             score.total > 0 ? el('span', { class: 'check-score', text: t('checkScore').replace('{a}', score.met).replace('{b}', score.total) }) : null
         ]),
-        el('p', { class: 'hint', text: when(at) + ' · ' + t('checkNotGrade') }),
+        el('p', { class: 'hint review-what', text: what + ' · ' + t('checkNotGrade') }),
+        el('p', { class: 'hint review-removed', text: '🔒 ' + removedLine(review.removed) }),
         section(t('checkReqs'), check.requirements.length > 0 ? el('ul', { class: 'reqs' }, check.requirements.map((r) => el('li', { class: 'req ' + r.status }, [
             el('span', { class: 'req-mark', title: t('st_' + r.status), text: marks[r.status] + ' ' + t('st_' + r.status) }),
             el('span', { class: 'req-text' }, [el('b', { text: r.req }), r.where ? el('small', { text: r.where }) : null])
         ]))) : null),
-        section(t('checkFix'), bullets(check.fix)),
+        section(t(review.kind === 'submitted' ? 'checkFixAfter' : 'checkFix'), bullets(check.fix)),
         section(t('checkQuality'), bullets(check.quality)),
         section(t('checkClass'), check.compare ? el('p', { text: check.compare }) : null),
         section(t('checkNext'), check.next.length > 0 ? el('ol', {}, check.next.map((x) => el('li', { text: x }))) : null)

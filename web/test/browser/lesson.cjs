@@ -26,6 +26,9 @@
 // lesson's code in it, drawn by the site's own display code (the one the
 // lecturer's screen uses), so the real scanner reads real flicker.
 // Not here: real AI answers (no key is used in tests; the answers are faked).
+// Since 29 Nov 2026 the class photo is a pop-up of the lecturer's page, and a student has two
+// pages, "The lesson now" and his course page, where he lands once registered (course.cjs
+// tests those changes themselves; here the lesson goes on through them).
 //
 // Run:  npm run test:browser
 // Needs Playwright once:  npm i --no-save playwright && npx playwright install chromium
@@ -147,6 +150,55 @@ async function enter(ctx, base, email, errors)
         await page.waitForURL(/student/);
     }
     return page;
+}
+
+/**
+ * Waits until a student's page says he is registered (on either of his two pages).
+ * @param {object} page - the student's page
+ * @param {number} [timeout] - ms
+ * @returns {Promise<void>}
+ */
+function registered(page, timeout)
+{
+    return page.waitForFunction(() => !document.querySelector('#me-state').hidden, null, { timeout: timeout || 10000 }).then(() => {});
+}
+
+/**
+ * The page a student's site shows now.
+ * @param {object} page - the student's page
+ * @returns {Promise<string>} 'scan' (the lesson now) | 'course' | ''
+ */
+function shownTab(page)
+{
+    return page.evaluate(() => (document.querySelector('#tabs [aria-selected="true"]') || { dataset: {} }).dataset.tab || '');
+}
+
+/**
+ * Opens the lecturer's class photo (a pop-up since 29 Nov 2026).
+ * @param {object} page - the lecturer's page
+ * @returns {Promise<void>}
+ */
+async function openPhoto(page)
+{
+    if (!await page.evaluate(() => document.querySelector('#photo-dialog').open))
+    {
+        await page.click('#act-photo');
+    }
+    await page.waitForSelector('#photo-dialog[open]');
+}
+
+/**
+ * Closes the lecturer's class photo.
+ * @param {object} page - the lecturer's page
+ * @returns {Promise<void>}
+ */
+async function closePhoto(page)
+{
+    if (await page.evaluate(() => document.querySelector('#photo-dialog').open))
+    {
+        await page.click('#photo-close');
+    }
+    await page.waitForFunction(() => !document.querySelector('#photo-dialog').open);
 }
 
 /**
@@ -288,11 +340,12 @@ async function main()
     const filmer = await enter(ctx, site.url, emails[2], errors);
     await pointCameraAtBoard(filmer, true);
     await filmer.click('#scan-start');
-    await filmer.waitForSelector('#me-state:not([hidden])', { timeout: 25000 });
+    await registered(filmer, 25000);
     await L.waitForFunction(() => document.querySelector('#n-present').textContent.startsWith('1/'));
     check('a student who films the live code is registered as in class', await L.locator('#attendance-list .badge.present').count() === 1);
-    check('once registered the student is done: no scan button, the camera is off, nothing to wait for',
-        await filmer.isHidden('#scan-start') && await filmer.isHidden('#scanner') && await filmer.isHidden('#face-step'));
+    check('once registered the student is done: he is on his course page, no scan button, the camera is off',
+        await shownTab(filmer) === 'course' && await filmer.evaluate(() => document.querySelector('#scan-start').hidden
+            && document.querySelector('#scanner').hidden && document.querySelector('#face-step').hidden));
     await filmer.close();
     const cheater = await enter(ctx, site.url, emails[3], errors);
     await pointCameraAtBoard(cheater, false);
@@ -342,6 +395,7 @@ async function main()
     await L.evaluate(() => document.querySelector('#tabs [data-tab="live"]').click());
     check('and he is taken out of the lesson and off the class list right there', await L.textContent('#n-present') === roomBefore);
     await L.click('#manual-open');
+    await openPhoto(L);                               // "The class photo" opens its pop-up
     await L.setInputFiles('#photo-file', PHOTO);      // "upload a photo from this device"
     await L.waitForSelector('#face-edit:not([hidden])');
     await L.waitForTimeout(1200);
@@ -353,6 +407,8 @@ async function main()
     }
     check('a photo uploaded from the device opens, and the lecturer added two boxes by tapping', await L.textContent('#face-count') === '2');
     await L.click('#face-save');
+    await L.waitForFunction(() => !document.querySelector('#photo-dialog').open);      // saved: the pop-up closes
+    await openPhoto(L);
     await L.waitForSelector('#face-live:not([hidden])');
     const line = await L.textContent('#head-compare');
     // the same line stands at the top of the page too, where nobody has to scroll for it
@@ -371,14 +427,17 @@ async function main()
     await L.waitForFunction(() => document.querySelector('#f-confirmed').textContent === '1');
     check('the student marked himself and the lecturer sees it', true);
     await S.waitForFunction(() => document.querySelector('#face-step').hidden);
-    check('after marking, the photo closes and the page says he is done',
-        await S.isVisible('#next-step.ok') && await S.isHidden('#scan-start') && await S.isVisible('#face-open'));
+    const after = await shownTab(S);
+    await S.click('#tabs [data-tab="scan"]');
+    check('after marking, the photo closes, he is back on his course page, and "The lesson now" says he is done',
+        after === 'course' && await S.isVisible('#next-step.ok') && await S.isHidden('#scan-start') && await S.isVisible('#face-open'));
     const S2 = await enter(ctx, site.url, emails[1], errors);
     await S2.waitForSelector('#face-step:not([hidden])');
     check('a classmate sees that box as taken', await S2.locator('#face-pick-view .fv-box.taken').count() === 1);
     const stored = () => L.evaluate(() => JSON.stringify(localStorage).includes('data:image'));
     // the question before ending is a box of the page, so a browser that blocks pop-ups still
     // asks it; "Cancel" keeps the lesson open
+    await closePhoto(L);
     await L.evaluate(() =>
     {
         window.__askByHand = true;
@@ -397,9 +456,12 @@ async function main()
         window.__askByHand = false;
     });
     await L.click('#end-session');
+    await L.waitForSelector('#close-view:not([hidden])');
+    await openPhoto(L);
     await L.waitForSelector('#photo-kept:not([hidden])');
     check('after the lesson the photo is kept for appeals, and the screen says until when', await stored()
         && await L.isVisible('#face-live') && await L.isHidden('#photo-take') && await L.isVisible('#photo-forget'));
+    await closePhoto(L);
     // the appeal week: a student who did not mark himself in class can still do it
     await S2.waitForSelector('#face-after:not([hidden])');
     await S2.evaluate(() => document.querySelector('#face-pick-view').scrollIntoView());
@@ -459,22 +521,23 @@ async function main()
     });
     await pointCameraAtBoard(S, true, true);
     await S.click('#scan-start');
-    await S.waitForSelector('#me-state:not([hidden])', { timeout: 25000 });
+    await registered(S, 25000);
     await L.waitForFunction(() => document.querySelector('#n-present').textContent.startsWith('1/'));
     check('the same student is registered in the second lesson too', (await S.textContent('#me-state-sub')).includes('Lesson 2'));
     check('the gentle flicker: the code has no black (grey 128 and white), the hint is shown, and a student who films it is registered',
-        darkest === 128 && await L.isVisible('#qr-gentle-hint') && await S.isVisible('#me-state'));
+        darkest === 128 && await L.isVisible('#qr-gentle-hint') && await S.evaluate(() => !document.querySelector('#me-state').hidden));
     await L.uncheck('#qr-gentle');
     await S.reload();                                 // he leaves the site and comes back
-    await S.waitForSelector('#me-state:not([hidden])');
-    check('a student who leaves and comes back is still registered, with no scan button', await S.isHidden('#scan-start'));
+    await registered(S);
+    check('a student who leaves and comes back is still registered: his course page opens, with no scan button',
+        await shownTab(S) === 'course' && await S.evaluate(() => document.querySelector('#scan-start').hidden));
     await S2.waitForSelector('#demo-join:not([hidden])');
     await S2.click('#demo-join');                     // demo only: a second window of one browser registers with one press
-    await S2.waitForSelector('#me-state:not([hidden])');
+    await registered(S2);
     await L.waitForFunction(() => document.querySelector('#n-present').textContent.startsWith('2/'));
     check('demo: a window of the same browser registers with one press (it cannot film its own screen)', true);
-    await S.click('#tabs button[data-tab="lecture"]');
-    await S.waitForFunction(() => !document.querySelector('#lecture-body').hidden);
+    await S.click('#tabs button[data-tab="scan"]');
+    await S.waitForSelector('#live-card:not([hidden])');
     await S.fill('#comment-text', 'I did not understand the last part');
     await S.check('#comment-anon');
     await S.click('#comment-send');
@@ -516,7 +579,11 @@ async function main()
     check('the report is still shown when the AI answer is unusable', await L.isVisible('#coach-box'));
     const transcript = await L.textContent('#transcript-box');
     check('no speaker name is stored in the transcript', !/דנה|יוסי/.test(transcript) && /דובר 1/.test(transcript));
-    await S.waitForFunction(() => document.querySelector('#transcript-box').textContent.length > 100);
+    await S.click('#tabs button[data-tab="course"]');
+    const today = S.locator('#lesson-list details.lesson').first();
+    await today.locator('summary.lesson-head').click();
+    await today.locator('details.lesson-more').first().locator('summary').click();
+    await S.waitForFunction(() => document.querySelector('#lesson-list details.lesson .transcript-text').textContent.length > 100);
     const studentPage = await S.content();
     check('students get the transcript but never the lecturer\'s report', !studentPage.includes('coach-box'));
 
@@ -536,10 +603,10 @@ async function main()
     const before = aiCalls.length;
     for (const [page, repo] of [[S, 'https://github.com/student-a/ex3'], [S2, 'https://github.com/student-b/ex3']])
     {
-        await page.click('[data-tab="assignments"]');
+        await page.click('[data-tab="course"]');
         await page.waitForSelector('.hw-card');
         await page.fill('.hw-card input[type=url]', repo);
-        await page.click('.hw-card .hw-actions button.secondary');
+        await page.click('.hw-card .hw-actions button.secondary');          // "AI check without submitting"
         await page.waitForSelector('.check-box');
     }
     check('the check lists every requirement: 1 met, 1 partly, 1 missing', await S.locator('.req.met').count() === 1
@@ -554,9 +621,9 @@ async function main()
     await L.click('#a-list .a-item .a-actions button:last-child');
     await L.waitForSelector('#a-subs .sub');
     check('the lecturer sees the submission, on time', await L.locator('#a-subs .badge.present').count() === 1);
-    // in demo mode the shared "database" is one entry of the browser's storage; the check is kept apart, per student
-    const shared = await L.evaluate(() => localStorage.getItem('smartclass-demo-v1'));
-    check('the student\'s check is not in the shared data, so the lecturer never gets it', !shared.includes('results are not saved'));
+    // the lecturer's page never shows a student's check (the rules and the local server keep it
+    // from the lecturer as well: real-store.mjs, server/test_server.py)
+    check('the lecturer\'s page shows nothing of the students\' checks', !(await L.textContent('#tab-assignments')).includes('results are not saved'));
 
     // Two buttons bring the class photo, and each does what it says on every device (29 Nov):
     // "take a photo now" is the computer's own camera in the page, or the phone's camera.
@@ -579,6 +646,7 @@ async function main()
         draw();
         navigator.mediaDevices.getUserMedia = async () => room.captureStream(15);
     }, 'test/assets/class-sample.jpg');
+    await openPhoto(L);
     await L.click('#photo-now');
     await L.waitForSelector('#cam-box:not([hidden])');
     await L.waitForFunction(() => document.querySelector('#cam-video').videoWidth > 0);
@@ -597,6 +665,8 @@ async function main()
     await P.waitForURL(/lecturer/);
     await P.tap('#start-session');
     await P.waitForSelector('#live:not([hidden])');
+    await P.tap('#act-photo');
+    await P.waitForSelector('#photo-dialog[open] #photo-now');
     const [chooser] = await Promise.all([P.waitForEvent('filechooser', { timeout: 8000 }), P.tap('#photo-now')]);
     check('on a phone "take a photo now" opens the phone\'s own camera', await chooser.element().getAttribute('capture') === 'environment');
     await pocket.close();
@@ -607,9 +677,11 @@ async function main()
     const again = await (await L.$('#face-edit-view img')).boundingBox();
     await L.mouse.click(again.x + 0.07 * again.width, again.y + 0.76 * again.height);
     await L.click('#face-save');
-    await L.waitForSelector('#face-live:not([hidden])');
+    await L.waitForFunction(() => !document.querySelector('#photo-dialog').open);
     await L.evaluate(() => window.scrollTo(0, 0));
     await L.click('#end-session');
+    await L.waitForSelector('#close-view:not([hidden])');
+    await openPhoto(L);
     await L.waitForSelector('#photo-forget:not([hidden])');
     check('the photo is still there after "End lesson"', await stored());
     await L.click('#photo-forget');                   // the page asks "delete now?"; the test answers yes
@@ -617,6 +689,7 @@ async function main()
     await L.waitForFunction(() => document.querySelector('#photo-forget').hidden);
     check('"Delete the photo now" removes it at once; the numbers stay on the screen',
         /1/.test(await L.textContent('#photo-kept')) && await L.isHidden('#face-live'));
+    await closePhoto(L);
 
     // -------------------------------------------------- 6. a lesson left open
     scene = 'a lesson left open';
@@ -641,10 +714,10 @@ async function main()
     await S2.click('#tabs button[data-tab="scan"]');
     await S2.waitForSelector('#demo-join:not([hidden])');
     await S2.click('#demo-join');
-    await S2.waitForSelector('#me-state:not([hidden])');
+    await registered(S2);
     await moveStart(7 * 60);
     await S2.reload();                                // a student opens the site seven hours later; nobody ended the lesson
-    await S2.waitForSelector('#scan-title');
+    await S2.waitForSelector('#scan-title', { state: 'attached' });
     await S2.waitForTimeout(800);
     check('a lesson that was forgotten open is not shown to a student as today\'s lesson',
         await S2.isHidden('#me-state') && !(await S2.textContent('#hero-title')).includes('Lesson 3'));
@@ -666,16 +739,20 @@ async function main()
     await L.waitForTimeout(500);
     check('a page opened in the middle of a lesson shows the lesson as it is: 43 of 44, the code, the list',
         await L.textContent('#n-present') === '43/44' && await L.locator('#attendance-list tr').count() === 43 && await L.isVisible('#qr'));
+    await openPhoto(L);
     await L.click('#demo-photo');
     await L.waitForSelector('#face-edit:not([hidden])');
     await L.waitForFunction(() => document.querySelector('#face-count').textContent === '43');
     await L.click('#face-save');
+    await L.waitForFunction(() => !document.querySelector('#photo-dialog').open);
+    await openPhoto(L);
     await L.waitForSelector('#face-live:not([hidden])');
     check('the sample photo: 43 people against 43 registered is a match',
         (await L.getAttribute('#head-compare', 'class')).includes('ok-text')
         && (await L.getAttribute('#head-top', 'class')).includes('ok-text') && /43/.test(await L.textContent('#head-top')));
     await L.waitForFunction(() => document.querySelector('#f-confirmed').textContent === '41', null, { timeout: 10000 });
     check('the sample students mark themselves in the photo; two do not', await L.textContent('#k-waiting') === '2');
+    await closePhoto(L);
     await L.click('#quiz-presets button');
     await L.waitForSelector('#quiz-stage:not([hidden]) .qz-bars');
     await L.waitForFunction(() => parseInt(document.querySelector('#quiz-stage').innerText.match(/(\d+) /)[1], 10) >= 30, null, { timeout: 15000 }).catch(() => {});
@@ -696,7 +773,7 @@ async function main()
     await asStudent.click('#demo-join');
     await asStudent.waitForSelector('#face-step:not([hidden])');
     await asStudent.reload();                         // a phone that comes back while it still has to mark itself
-    await asStudent.waitForSelector('#me-state:not([hidden])');
+    await registered(asStudent);
     await asStudent.waitForTimeout(500);
     check('a student who comes back before marking himself gets the photo at once', await asStudent.isVisible('#face-step'));
     await asStudent.close();

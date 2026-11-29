@@ -1,16 +1,19 @@
 // =====================================================================
 //  student.js - the student's website (phone first)
 // =====================================================================
-// Scan: camera -> the flickering code -> registered. From that moment the student is
-// done and may close the site: the page says so in one line. The class photo opens only
-// while he still has to mark himself in it, and closes by itself afterwards.
-// Lecture: comments (public/private, anonymous or not), polls & quizzes, summary
-// and transcript, also for past lectures.
-// Assignments (homework.js): open the PDF, let the AI check the work before
-// submitting, submit a GitHub link and/or text files, see the grade and feedback.
+// Two pages (decision of Maor, 29 Nov 2026: "after the student successfully took the
+// attendance there would be a page for him, the main class page"):
+//   The lesson now: camera -> the flickering code -> registered. The class photo opens only
+//     while he still has to mark himself in it, and closes by itself afterwards. Questions
+//     to the lecturer (public/private, anonymous or not) and the quiz of the open lesson.
+//   The course page: where he lands once he is registered, and whenever no lesson needs him:
+//     his attendance in every lesson; each lesson with its recording link, AI summary,
+//     transcript and questions; the assignments (homework.js): open the PDF, submit a link,
+//     files or a PDF, read the AI's review of what he submitted, the grade and feedback.
 
 import { startPage, setHero } from './page.js';
 import { el, fill, toast, when, setupTabs, notify } from './dom.js';
+import { lessonRows, attendanceTally, landingPage, cleanRecordingUrl } from '../core/course.js';
 import { t } from './i18n.js';
 import { AveragingScanner } from './scanner.js';
 import { bindComments } from './comments.js';
@@ -27,6 +30,8 @@ import { canCommentNow } from '../core/sheet.js';
 // ---------------------------------------------------------------------
 
 const OLD_CHOICE_MS = 5000;     // how long the previous (removed) choice stays shown, dashed
+const FIRST_PAGE_MS = 2500;     // with no answer from the server by then, the course page is shown
+const MAX_LESSONS = 60;         // lessons whose attendance the course page follows (a semester and more)
 const DEMO_CLASSMATES = 8;      // demo practice photo: boxes already chosen by classmates (green)
 const DEMO_ANSWER_MS = 2500;    // demo practice: a box request is answered after this long (there is no lecturer)
 const ZOOM_STEP = 0.5;          // one press on + or - of the scanner
@@ -45,12 +50,18 @@ const $ = (id) => document.getElementById(id);
 const { store, user } = await startPage('student');
 let sessions = [];
 let scanner = null;
-let lectureWatchers = [];
-const myRecords = new Map();     // session id -> unsubscribe
+let liveWatchers = [];           // the open lesson's questions on "The lesson now"
+let liveSid = null;
+const myRecords = new Map();     // session id -> unsubscribe of my attendance record
+const myRows = new Map();        // session id -> my attendance record (null = none)
+const lessonCards = new Map();   // session id -> the lesson's card on the course page
+let page = null;                 // the page shown: 'scan' (the lesson now) | 'course'
+let pageChosen = false;          // the first page was chosen (when the lessons arrived)
+const landed = new Set();        // lessons after whose registration this visit moved to the course page
 // The lesson the scan page is about, and my state in it. viewOpen = the student opened the
 // photo himself (to change his choice); acted = he did something in the photo on this visit.
 const face = { sid: null, photo: null, record: null, taken: new Set(), stops: [], stopTaken: null, chosen: 0, request: null, placed: null,
-    acted: false, viewOpen: false };
+    acted: false, viewOpen: false, known: false, step: '' };
 let scanning = false;            // the camera is on
 let zoom = 1;                    // the scanner's zoom
 const fingers = new Map();       // fingers on the scanner (pinch to zoom)
@@ -64,14 +75,25 @@ const pickView = new FaceView($('face-pick-view'), { mode: 'pick', onPick: askIs
 //  ENTRY
 // ---------------------------------------------------------------------
 
-setupTabs($('tabs'), (name) =>
+const showTab = setupTabs($('tabs'), (name) =>
 {
+    page = name;
+    pageChosen = true;
     if (name !== 'scan' && scanner)
     {
-        scanner.stop();
-        $('scanner').hidden = true;
+        stopCamera();
+        setResult('', '');
     }
-});
+    drawCourseNote();
+}, null);
+// The first page is chosen when the lessons arrive; a server that does not answer gets the course page.
+setTimeout(() =>
+{
+    if (!pageChosen)
+    {
+        showTab('course');
+    }
+}, FIRST_PAGE_MS);
 
 
 // ---------------------------------------------------------------------
@@ -357,8 +379,14 @@ function followFaces(sid)
     }
     stopFaces();
     face.sid = sid;
+    // every answer is checked to belong to the lesson followed now (an answer of the lesson
+    // that was followed before must never be taken for this one)
     face.stops.push(store.watchPhoto(sid, (p) =>
     {
+        if (face.sid !== sid)
+        {
+            return;
+        }
         const isNew = p && (!face.photo || face.photo.v !== p.v);
         face.photo = p;
         if (isNew)
@@ -371,11 +399,20 @@ function followFaces(sid)
     }));
     face.stops.push(store.watchAttendance(sid, (list) =>
     {
+        if (face.sid !== sid)
+        {
+            return;
+        }
         face.record = list[0] || null;
+        face.known = true;                      // the server answered: registered or not
         drawScan(false);
     }));
     face.stops.push(store.watchBoxRequests(sid, (list) =>
     {
+        if (face.sid !== sid)
+        {
+            return;
+        }
         face.request = list[0] || null;
         drawScan(false);
     }));
@@ -389,8 +426,13 @@ function watchTaken()
     {
         face.stopTaken();
     }
-    face.stopTaken = store.watchTakenFaces(face.sid, face.photo.v, (ids) =>
+    const sid = face.sid;
+    face.stopTaken = store.watchTakenFaces(sid, face.photo.v, (ids) =>
     {
+        if (face.sid !== sid)
+        {
+            return;
+        }
         face.taken = ids;
         drawScan(false);
     });
@@ -408,7 +450,7 @@ function stopFaces()
         face.stopTaken();
     }
     Object.assign(face, { old: null, sid: null, photo: null, record: null, taken: new Set(), stops: [], stopTaken: null, chosen: 0, request: null, placed: null,
-        acted: false, viewOpen: false });
+        acted: false, viewOpen: false, known: false, step: '' });
     $('face-confirm').hidden = true;
     $('place-confirm').hidden = true;
 }
@@ -492,6 +534,69 @@ function drawScan(newPhoto)
     if (newPhoto && registered && step === 'mark')
     {
         notify(t('newPhoto'));
+    }
+    face.step = registered ? step : '';
+    choosePage(open, step);
+    drawCourseNote();
+}
+
+/**
+ * The page a student sees (decision of Maor, 29 Nov 2026). At the start: "The lesson now"
+ * while an open lesson still needs him (not registered, or the class photo waits for him),
+ * otherwise his course page. Later, once in a lesson: the moment he is registered and the
+ * lesson needs nothing more, he moves to his course page by himself.
+ * @param {?object} open - the open lesson, or null
+ * @param {string} step - from nextStep for the followed lesson ('scan' when not registered)
+ */
+function choosePage(open, step)
+{
+    if (open === null || face.sid !== open.id || !face.known)
+    {
+        return;                                 // not known yet; with no open lesson the lessons' list decides
+    }
+    const want = landingPage(true, step);
+    if (!pageChosen)
+    {
+        if (want === 'course')
+        {
+            landed.add(open.id);
+        }
+        showTab(want === 'lesson' ? 'scan' : 'course');
+        return;
+    }
+    if (want === 'course' && !landed.has(open.id))
+    {
+        landed.add(open.id);
+        if (page === 'scan')
+        {
+            showTab('course');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            toast('✓ ' + t('landedCourse'), 'ok');
+        }
+    }
+}
+
+/** On the course page: one line and one button when the class photo waits for this student. */
+function drawCourseNote()
+{
+    const waiting = face.step === 'mark' || face.step === 'refused';
+    $('course-photo-note').hidden = !(waiting && page === 'course');
+    $('lesson-dot').hidden = !(waiting && page !== 'scan');
+}
+
+$('course-photo-go').onclick = () =>
+{
+    showTab('scan');
+    $('face-step').scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+
+/** Done in the photo (marked, asked for a box, or not in it): back to the course page. */
+function doneInPhoto()
+{
+    if (page === 'scan')
+    {
+        showTab('course');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 }
 
@@ -578,6 +683,7 @@ $('place-send').onclick = async () =>
         // the request waits for the lecturer; the student does not: the photo closes
         face.acted = true;
         face.viewOpen = false;
+        doneInPhoto();
         const lesson = sessions.find((x) => x.id === sid);
         if (store.kind === 'demo' && lesson && lesson.practice)
         {
@@ -651,7 +757,7 @@ async function choose(id)
             setTimeout(() => drawScan(false), OLD_CHOICE_MS + 50);
         }
         drawScan(false);
-        $('tab-scan').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        doneInPhoto();
         if (navigator.vibrate)
         {
             navigator.vibrate(id > 0 ? [60, 40, 60] : 200);
@@ -669,52 +775,6 @@ async function choose(id)
     }
 }
 
-/** Shows my attendance in the recent lectures (with "waiting to send"). */
-function watchMyAttendance()
-{
-    const recent = sessions.slice(0, 5);
-    const keep = new Set(recent.map((s) => s.id));
-    for (const [id, stop] of myRecords)
-    {
-        if (!keep.has(id))
-        {
-            stop();
-            myRecords.delete(id);
-        }
-    }
-    const rows = new Map();
-    const draw = () =>
-    {
-        const items = [];
-        for (const s of recent)
-        {
-            const r = rows.get(s.id);
-            let badge = el('span', { class: 'muted', text: s.endedAt === null ? '●' : t('absent') });
-            if (r)
-            {
-                const label = { present: t('inClass'), manual: t('manual') }[r.status];
-                badge = el('span', { class: 'badge ' + (r.pending ? 'pending' : r.status), text: r.pending ? '⏳ ' + label : label });
-            }
-            items.push(el('li', {}, [el('span', { class: 'grow', text: s.title }), el('span', { class: 'muted', text: when(s.startedAt) }), badge]));
-        }
-        fill($('my-attendance'), ...items);
-        $('my-attendance-title').hidden = items.length === 0;
-        drawTicket(recent, rows);
-    };
-    for (const s of recent)
-    {
-        if (!myRecords.has(s.id))
-        {
-            myRecords.set(s.id, store.watchAttendance(s.id, (list) =>
-            {
-                rows.set(s.id, list[0]);
-                draw();
-            }));
-        }
-    }
-    draw();
-}
-
 /**
  * Shows the scan result.
  * @param {string} text - message
@@ -728,112 +788,289 @@ function setResult(text, kind)
 }
 
 // ---------------------------------------------------------------------
-//  LECTURE (comments, polls, summary)
+//  THE LESSON NOW: questions to the lecturer, and the quiz
 // ---------------------------------------------------------------------
 
-/** Fills the lecture picker (open lecture first). */
-function fillSessionPicker()
+/**
+ * Shows the open lesson's questions on "The lesson now" (nothing when no lesson is open).
+ * @param {?string} sid - the open lesson, or null
+ */
+function bindLive(sid)
 {
-    const pick = $('session-pick');
-    const chosen = pick.value;
-    fill(pick, el('option', { value: '', text: '—' }), ...sessions.map((s) =>
-        el('option', { value: s.id, text: (s.endedAt === null ? '● ' : '') + s.title + ' · ' + when(s.startedAt) })));
-    if (chosen)
+    if (sid !== liveSid)
     {
-        pick.value = chosen;
+        for (const stop of liveWatchers)
+        {
+            stop();
+        }
+        liveWatchers = [];
+        liveSid = sid;
+        if (sid !== null)
+        {
+            liveWatchers.push(bindComments(store, user, sid, {
+                feed: $('comment-feed'), input: $('comment-text'), send: $('comment-send'),
+                visibility: $('comment-visibility'), anonymous: $('comment-anon')
+            }));
+        }
     }
-    else if (openLesson(sessions, Date.now()) !== null)
-    {
-        pick.value = openLesson(sessions, Date.now()).id;
-        openLecture(pick.value);
-    }
-    const s = sessions.find((x) => x.id === pick.value);
-    if (s)
-    {
-        showSummary(s.summary);
-    }
-    lockComments();                     // the lecturer may have switched live comments on or off
-    const live = openLesson(sessions, Date.now());
-    setHero(live ? live.title : null, live ? when(live.startedAt) + ' · ' + t('heroLive') : '');
+    $('live-card').hidden = sid === null;
+    const s = sessions.find((x) => x.id === sid);
+    $('live-title').textContent = t('liveTitle') + (s ? ' · ' + s.title : '');
+    lockComments(s, { input: $('comment-text'), send: $('comment-send'), visibility: $('comment-visibility'), anon: $('comment-anon'), later: $('comments-later') });
 }
 
-$('session-pick').onchange = () => openLecture($('session-pick').value);
+/**
+ * Closes a comment box while the lecturer asked for "comments only after the lesson" (the
+ * comments already written stay visible), and opens it when the lesson ends.
+ * @param {?object} s - the lesson
+ * @param {{input:Element, send:Element, visibility:Element, anon:Element, later:Element}} box - its controls
+ */
+function lockComments(s, box)
+{
+    const open = !s || canCommentNow(s);
+    box.later.hidden = open;
+    for (const k of ['input', 'send', 'visibility', 'anon'])
+    {
+        box[k].disabled = !open;
+    }
+}
+
+// ---------------------------------------------------------------------
+//  THE COURSE PAGE: my attendance, the lessons, the assignments
+// ---------------------------------------------------------------------
+
+/** Follows my attendance record in every lesson of the course (not the demo's practice lessons). */
+function watchAllAttendance()
+{
+    const keep = new Set(sessions.filter((s) => s.practice !== true).slice(0, MAX_LESSONS).map((s) => s.id));
+    for (const [id, stop] of myRecords)
+    {
+        if (!keep.has(id))
+        {
+            stop();
+            myRecords.delete(id);
+            myRows.delete(id);
+        }
+    }
+    for (const id of keep)
+    {
+        if (!myRecords.has(id))
+        {
+            myRecords.set(id, store.watchAttendance(id, (list) =>
+            {
+                myRows.set(id, list[0] || null);
+                drawCourse();
+            }));
+        }
+    }
+    drawCourse();
+}
+
+/** Draws the course page: the numbers on top, then a card for every lesson, newest first. */
+function drawCourse()
+{
+    const rows = lessonRows(sessions, myRows, Date.now());
+    const tally = attendanceTally(rows);
+    $('tile-att-v').textContent = tally.counted > 0 ? tally.came + '/' + tally.counted : '–';
+    $('tile-lessons-n').textContent = rows.length;
+    drawTicket(tally);
+    for (const [id, c] of lessonCards)
+    {
+        if (!rows.some((r) => r.id === id))
+        {
+            stopCard(c);
+            lessonCards.delete(id);
+        }
+    }
+    const list = $('lesson-list');
+    if (rows.length === 0)
+    {
+        fill(list, el('p', { class: 'att-empty', text: t('noLessonsYet') }));
+        return;
+    }
+    const empty = list.querySelector('.att-empty');
+    if (empty)
+    {
+        empty.remove();
+    }
+    rows.forEach((r, i) =>
+    {
+        let c = lessonCards.get(r.id);
+        if (!c)
+        {
+            c = lessonCard(r.id);
+            lessonCards.set(r.id, c);
+        }
+        drawLessonHead(c, r);
+        if (c.node.open)
+        {
+            drawLessonInfo(c);
+        }
+        if (list.children[i] !== c.node)
+        {
+            list.insertBefore(c.node, list.children[i] || null);   // kept, with what is open in it
+        }
+    });
+    while (list.children.length > rows.length)
+    {
+        list.lastElementChild.remove();
+    }
+}
 
 /**
- * Shows one lecture's comments, polls, summary and transcript.
- * @param {string} sid - session id
+ * The card of one lesson: its line (name, date, my attendance) opens it; inside: the
+ * recording, the summary, the transcript and the questions, read only when opened.
+ * @param {string} sid - the lesson
+ * @returns {object} the card's parts
  */
-function openLecture(sid)
+function lessonCard(sid)
 {
-    for (const stop of lectureWatchers)
+    const head = el('summary', { class: 'lesson-head' });
+    const info = el('div', { class: 'lesson-info' });
+    const trText = el('div', { class: 'comment transcript-text' });
+    const tr = el('details', { class: 'lesson-more' }, [el('summary', { text: t('transcriptOnly') }), trText]);
+    const box = {
+        feed: el('div', { class: 'feed' }),
+        later: el('p', { class: 'hint', hidden: true, text: t('commentsLater') }),
+        input: el('input', { type: 'text', placeholder: t('writeComment'), 'aria-label': t('writeComment') }),
+        visibility: el('select', { class: 'grow', 'aria-label': t('public') + ' / ' + t('private') }, [
+            el('option', { value: 'public', text: t('public') }), el('option', { value: 'private', text: t('private') })]),
+        anon: el('input', { type: 'checkbox' }),
+        send: el('button', { type: 'button', text: t('send') })
+    };
+    const questions = el('details', { class: 'lesson-more' }, [
+        el('summary', { text: t('lessonQuestions') }),
+        box.feed, box.later, box.input,
+        el('div', { class: 'row' }, [box.visibility, el('label', { class: 'check' }, [box.anon, ' ', el('span', { text: t('anonymous') })]), box.send])
+    ]);
+    const node = el('details', { class: 'card lesson', 'data-sid': sid }, [head, el('div', { class: 'lesson-body' }, [info, tr, questions])]);
+    const c = { sid: sid, node: node, head: head, info: info, tr: tr, trText: trText, questions: questions, box: box, stopTr: null, stopQ: null, headKey: '' };
+    node.addEventListener('toggle', () =>
     {
-        stop();
+        if (node.open)
+        {
+            drawLessonInfo(c);
+        }
+    });
+    tr.addEventListener('toggle', () =>
+    {
+        if (tr.open && c.stopTr === null)
+        {
+            c.stopTr = store.watchTranscript(sid, (pieces) =>
+            {
+                trText.textContent = pieces.length > 0 ? pieces.map((p) => p.text).join('\n') : t('noTranscript');
+            });
+        }
+        else if (!tr.open && c.stopTr !== null)
+        {
+            c.stopTr();
+            c.stopTr = null;
+        }
+    });
+    questions.addEventListener('toggle', () =>
+    {
+        if (questions.open && c.stopQ === null)
+        {
+            c.stopQ = bindComments(store, user, sid, { feed: box.feed, input: box.input, send: box.send, visibility: box.visibility, anonymous: box.anon });
+        }
+        else if (!questions.open && c.stopQ !== null)
+        {
+            c.stopQ();
+            c.stopQ = null;
+        }
+        lockComments(sessions.find((x) => x.id === sid), box);
+    });
+    return c;
+}
+
+/**
+ * Stops what a lesson's card was reading.
+ * @param {object} c - the card
+ */
+function stopCard(c)
+{
+    if (c.stopTr)
+    {
+        c.stopTr();
     }
-    lectureWatchers = [];
-    $('lecture-body').hidden = sid === '';
-    if (sid === '')
+    if (c.stopQ)
+    {
+        c.stopQ();
+    }
+}
+
+/** The badge of my attendance in a lesson: [class, text key]. */
+const ATTENDED = Object.freeze({
+    now: ['open', 'lessonNowBadge'],
+    present: ['present', 'inClass'],
+    manual: ['manual', 'manual'],
+    pending: ['pending', 'attPending'],
+    absent: ['over', 'absent'],
+    unknown: ['', 'attUnknown']
+});
+
+/**
+ * The line of a lesson's card: its name and date, what it has (recording, summary), and
+ * whether I was there.
+ * @param {object} c - the card
+ * @param {object} r - the lesson's row (lessonRows)
+ */
+function drawLessonHead(c, r)
+{
+    const key = JSON.stringify(r);
+    if (key === c.headKey)
     {
         return;
     }
-    lectureWatchers.push(bindComments(store, user, sid, {
-        feed: $('comment-feed'), input: $('comment-text'), send: $('comment-send'),
-        visibility: $('comment-visibility'), anonymous: $('comment-anon')
-    }));
-    lectureWatchers.push(store.watchTranscript(sid, (pieces) =>
-    {
-        $('transcript-box').textContent = pieces.map((p) => p.text).join('\n');
-    }));
-    const s = sessions.find((x) => x.id === sid);
-    showSummary(s ? s.summary : null);
-    lockComments();
+    c.headKey = key;
+    const [cls, text] = ATTENDED[r.state];
+    fill(c.head,
+        el('span', { class: 'lesson-name grow' }, [el('b', { text: r.title }), el('small', { text: when(r.startedAt) })]),
+        el('span', { class: 'lesson-chips' }, [
+            r.recording ? el('span', { class: 'chip', text: '▶ ' + t('chipRecording') }) : null,
+            r.summary ? el('span', { class: 'chip', text: t('chipSummary') }) : null
+        ]),
+        el('span', { class: 'badge ' + cls, text: t(text) }));
 }
 
 /**
- * Closes the comment box while the lecturer asked for "comments only after the lesson"
- * (the comments already written stay visible), and opens it when the lesson ends.
+ * The inside of an opened lesson: the recording link and the summary (they change when the
+ * lecturer adds them, so they are drawn again with the lessons).
+ * @param {object} c - the card
  */
-function lockComments()
+function drawLessonInfo(c)
 {
-    const s = sessions.find((x) => x.id === $('session-pick').value);
-    const open = !s || canCommentNow(s);
-    $('comments-later').hidden = open;
-    for (const id of ['comment-text', 'comment-send', 'comment-visibility', 'comment-anon'])
+    const s = sessions.find((x) => x.id === c.sid);
+    if (!s)
     {
-        $(id).disabled = !open;
+        return;
     }
+    const url = cleanRecordingUrl(s.recordingUrl);
+    const live = openLesson(sessions, Date.now());
+    fill(c.info,
+        live && live.id === s.id ? el('p', { class: 'banner' }, [
+            el('span', { class: 'grow', text: t('lessonOpenNow') }),
+            el('button', { class: 'small', type: 'button', text: t('toLessonNow'), onclick: () => showTab('scan') })
+        ]) : null,
+        el('h3', { text: t('recordingTitle') }),
+        url ? el('p', {}, [el('a', { class: 'btn secondary rec-open', href: url, target: '_blank', rel: 'noopener noreferrer', text: '▶ ' + t('openRecording') })])
+            : el('p', { class: 'muted', text: t('noRecording') }),
+        el('h3', { text: t('summary') }),
+        el('div', { class: 'comment' }, [el('p', { class: s.summary ? 'summary-text' : 'muted', dir: 'auto', text: s.summary || t('noSummary') })]));
+    lockComments(s, c.box);
 }
 
 /**
- * Shows the summary of the chosen lecture.
- * @param {string|null} summary - text
+ * The card under the course band: today's status, and a ring of how many lessons I came to
+ * (an open lesson I have not scanned yet is not counted as missed).
+ * @param {{came:number, counted:number}} tally - from attendanceTally
  */
-function showSummary(summary)
+function drawTicket(tally)
 {
-    fill($('summary-box'), el('p', { class: summary ? '' : 'muted', text: summary || t('noSummary') }));
-}
-
-// ---------------------------------------------------------------------
-//  ASSIGNMENTS (see homework.js: open the PDF, AI check before submitting, submit)
-// ---------------------------------------------------------------------
-
-setupHomework(store, user, $('assignment-list'));
-
-/**
- * The card under the course band: today's status and a ring of how many of
- * the recent lectures I attended (an open lecture I have not scanned yet is
- * not counted as missed).
- * @param {object[]} recent - recent sessions, newest first
- * @param {Map<string, object>} rows - my attendance record per session id
- */
-function drawTicket(recent, rows)
-{
-    const counted = recent.filter((s) => s.endedAt !== null || rows.get(s.id));
-    const came = counted.filter((s) => rows.get(s.id)).length;
-    $('me-count').textContent = counted.length > 0 ? came + '/' + counted.length : '–';
-    $('me-ring').style.setProperty('--p', counted.length > 0 ? String(Math.round(came * 100 / counted.length)) : '0');
-    const open = openLesson(recent, Date.now());
-    const mine = open ? rows.get(open.id) : null;
-    const ticket = $('me-ticket');
+    $('me-count').textContent = tally.counted > 0 ? tally.came + '/' + tally.counted : '–';
+    $('me-ring').style.setProperty('--p', tally.counted > 0 ? String(Math.round(tally.came * 100 / tally.counted)) : '0');
+    const open = openLesson(sessions, Date.now());
+    const mine = open ? myRows.get(open.id) : null;
     let state = 'none';
     if (open && mine)
     {
@@ -843,43 +1080,37 @@ function drawTicket(recent, rows)
     {
         state = 'out';
     }
-    ticket.dataset.state = state;
-    // The card below says whether I am registered now; the ticket is my attendance so far.
+    $('me-ticket').dataset.state = state;
+    // the lesson page says whether I am registered now; the ticket is my attendance so far
     $('me-title').textContent = t({ in: 'ticketNone', pending: 'ticketPending', out: 'ticketOut', none: 'ticketNone' }[state]);
-    $('me-sub').textContent = counted.length > 0 ? t('ticketRing').replace('{a}', came).replace('{b}', counted.length) : t('ticketEmpty');
+    $('me-sub').textContent = tally.counted > 0 ? t('ticketRing').replace('{a}', tally.came).replace('{b}', tally.counted) : t('ticketEmpty');
 }
 
-// the three small boxes on the lecture tab: questions, quiz, assignments
+// the three boxes on top of the course page: my attendance, the lessons, the assignments to do
 {
-    const countKids = (id, out, selector) =>
+    const go = (id) => $(id).scrollIntoView({ behavior: 'smooth', block: 'start' });
+    $('tile-att').onclick = () => go('lessons-title');
+    $('tile-lessons').onclick = () => go('lessons-title');
+    $('tile-tasks').onclick = () => go('tasks-title');
+    const countTasks = () =>
     {
-        const box = $(id);
-        const update = () =>
-        {
-            $(out).textContent = box.querySelectorAll(selector).length;
-        };
-        new MutationObserver(update).observe(box, { childList: true });
-        update();
+        $('tile-tasks-n').textContent = $('assignment-list').querySelectorAll('.hw-card[data-todo="1"]').length;
     };
-    countKids('comment-feed', 'tile-q-n', ':scope > *');
-    countKids('assignment-list', 'tile-tasks-n', ':scope > .hw-card');
-    const quizBtn = $('quiz-reopen');
-    const quizState = () =>
-    {
-        $('tile-quiz-v').textContent = quizBtn.hidden ? '—' : t('quizOpenNow');
-    };
-    new MutationObserver(quizState).observe(quizBtn, { attributes: true, attributeFilter: ['hidden'] });
-    quizState();
-    $('tile-questions').onclick = () => $('comment-text').focus();
-    $('tile-quiz').onclick = () =>
-    {
-        if (!quizBtn.hidden)
-        {
-            quizBtn.click();
-        }
-    };
-    $('tile-tasks').onclick = () => document.querySelector('[data-tab="assignments"]').click();
+    new MutationObserver(countTasks).observe($('assignment-list'), { childList: true, subtree: true, attributes: true, attributeFilter: ['data-todo'] });
+    countTasks();
 }
+
+/** The course's name on top of the course page (the lecturer names it once). */
+store.watchCourse((c) =>
+{
+    $('course-name').textContent = c.name || t('courseDefault');
+});
+
+// ---------------------------------------------------------------------
+//  ASSIGNMENTS (see homework.js: open the PDF, submit, the AI's review)
+// ---------------------------------------------------------------------
+
+setupHomework(store, user, $('assignment-list'));
 
 // ---------------------------------------------------------------------
 //  START
@@ -891,8 +1122,6 @@ function drawTicket(recent, rows)
 store.watchSessions((list) =>
 {
     sessions = list;
-    fillSessionPicker();
-    watchMyAttendance();
     for (const id of newlyOpened(seenOpen, list))
     {
         seenOpen.add(id);
@@ -902,11 +1131,8 @@ store.watchSessions((list) =>
             if (!started.practice)
             {
                 notify(t('lectureStarted') + ' ' + (started.title || ''));   // from our first SRS
+                showTab('scan');                // a new lesson: the scan is on "The lesson now"
             }
-            // a page left open since the last lesson moves to the new one, so a comment
-            // written now belongs to today's lesson
-            $('session-pick').value = id;
-            openLecture(id);
             stopFaces();
         }
     }
@@ -915,6 +1141,13 @@ store.watchSessions((list) =>
     // a new lesson with its own registration), and not one that was forgotten open for hours
     const open = openLesson(list, Date.now());
     followQuiz(open ? open.id : null);       // a quiz of the open lecture pops up by itself
+    bindLive(open ? open.id : null);
+    setHero(open ? open.title : null, open ? when(open.startedAt) + ' · ' + t('heroLive') : '');
+    watchAllAttendance();
+    if (!pageChosen && open === null)
+    {
+        showTab('course');                  // no lesson needs the student now: his course page
+    }
     // The photo step follows the open lesson, or the last lesson whose photo is still kept
     // for appeals: a student who registered and could not mark himself can still do it.
     // (a lesson that was forgotten open for hours is not followed: nobody can scan into it,

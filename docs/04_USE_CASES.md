@@ -16,7 +16,7 @@ are explained in the [SRS](03_SRS.md), section 1. Names in "quotes" are the butt
 | 8 | The lecturer asks the class a question (poll) | Lecturer, students |
 | 9 | The lecturer gets a summary and a report of a recorded lesson | Lecturer |
 | 10 | The lecturer gives an assignment | Lecturer |
-| 11 | A student checks his work before submitting, then submits | Student |
+| 11 | A student submits and reads the AI's review of what he submitted | Student |
 | 12 | Before the first lesson: the class list | Lecturer |
 
 ---
@@ -30,9 +30,9 @@ are explained in the [SRS](03_SRS.md), section 1. Names in "quotes" are the butt
 1. He opens the site on his phone (the same link every week). The page "Attendance scan" has one button.
 2. He presses "Scan the code".
 3. He points the phone at the code on the board. A frame lights up around the code.
-4. After about 2 seconds the phone vibrates. The page now says "✓ You are registered", with the lesson's name and the time. The scan button is gone.
+4. After about 2 seconds the phone vibrates and says "✓ You are registered for the lesson. This is your course page.", and the site moves to his **course page**: the course's name, his attendance in every lesson, the lessons with their recordings, summaries and transcripts, and the assignments. On "The lesson now" the status says "✓ You are registered", with the lesson's name and the time; the scan button is gone.
 5. His name appears on the lecturer's screen.
-6. He is done and may close the site. One line under the status says what is left, if anything: "The lecturer has not taken the class photo yet. When it is up, mark yourself in it. [...] You may close the site for now."
+6. He is done and may close the site. When the class photo is up, his course page says so in one line with one button: "The class photo is waiting for you" → use case 3.
 
 **Otherwise**
 - 1a. No lesson is open: the page says "No lesson is open right now" and has no scan button.
@@ -223,26 +223,28 @@ are explained in the [SRS](03_SRS.md), section 1. Names in "quotes" are the butt
 
 **At the end:** the assignment is given the way it is given today: a PDF and a date. There is no AI on the lecturer's side.
 
-## 11. A student checks his work before submitting, then submits
+## 11. A student submits and reads the AI's review of what he submitted
 
-- **Who:** a student. **Uses:** a phone or a computer; his public GitHub repository, or his files.
+- **Who:** a student. **Uses:** a phone or a computer; his public GitHub repository, his files, or one PDF.
 - **Before:** the lecturer published the assignment; the deadline has not passed.
 
 **Steps**
-1. He opens the assignment and pastes the link to his repository.
-2. He presses "AI check before submitting".
-3. In under a minute he gets: each requirement of the assignment marked Met, Partly or Missing, and where it was seen; what to fix first; notes on quality; how his work compares with the class; next steps.
-4. He fixes his work and checks again.
-5. He presses "Submit". The site shows "Submitted · On time".
+1. On his course page he opens the assignment and pastes the link to his repository (and/or picks files, or one PDF).
+2. He presses "Submit and get the AI review". The site shows "Submitted · On time".
+3. Before the work goes to the AI, his ID numbers, e-mails, phone numbers and name are taken out of it (an idea of Maayan Cohen, a classmate).
+4. In under a minute he gets the review of what he submitted: each requirement of the assignment marked Met, Partly or Missing, and where it was seen; what to fix (he may submit again until the deadline); notes on quality; how his work compares with the class; next steps; and a line saying what was taken out before the AI read it.
+5. The review is kept for him: he reads it again later, on any of his devices.
 
 **Otherwise**
 - 2a. His repository is private: "The link is not a public GitHub repository. You can upload files instead."
-- 3a. Few classmates checked so far: the comparison says that it is limited for now.
-- 4a. He used his 5 checks of today for this assignment: "No checks left today. Try again tomorrow."
-- 5a. He submits after the deadline: "Late by 3 hours". The time is the server's, not the phone's.
-- 5b. He submits again: the new submission replaces the old one, with the new time.
+- 2b. He wants a review before submitting: "AI check without submitting" reviews the work in the form; nothing is submitted.
+- 2c. He submits after the deadline: "Late by 3 hours". The time is the server's, not the phone's.
+- 2d. He submits again: the new submission replaces the old one, with the new time, and gets a new review.
+- 4a. Few classmates checked so far: the comparison says that it is limited for now.
+- 4b. He used his 5 reviews of today for this assignment: "No checks left today. Try again tomorrow." The submission itself is kept.
+- 4c. The AI is not set up on this site: "Submitted ✓. The AI review does not work on this site yet."
 
-**At the end:** the lecturer sees the submission and its time. The check itself stays on the student's device: the lecturer never sees it, and it is not a grade. Other students were compared only through one sentence each, with no names.
+**At the end:** the lecturer sees the submission, its time and its PDF. The review is the student's: the lecturer never sees it, and it is not a grade. Other students were compared only through one sentence each, with no names.
 
 ## 12. Before the first lesson: the class list
 

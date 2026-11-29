@@ -19,10 +19,12 @@
         <button class="secondary small" id="lang" data-i18n="langSwitch">English</button>
         <button class="secondary small" id="signout" data-i18n="signOut">יציאה</button>
     </header>
+    <!-- Two pages (29 Nov 2026): the lesson in the room now, and the student's course page,
+         where he lands once he is registered (his attendance, the lessons with their recording,
+         summary and transcript, the assignments with the AI's review). -->
     <nav class="tabs" id="tabs" role="tablist">
-        <button data-tab="scan" role="tab"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 12h8"/></svg><span data-i18n="tabScan"></span></button>
-        <button data-tab="lecture" role="tab"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span data-i18n="tabLecture"></span></button>
-        <button data-tab="assignments" role="tab"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8l4 4v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M8 13l3 3 5-6"/></svg><span data-i18n="tabAssignments"></span></button>
+        <button data-tab="scan" role="tab"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 12h8"/></svg><span data-i18n="tabLesson"></span><span class="tab-dot" id="lesson-dot" hidden></span></button>
+        <button data-tab="course" role="tab"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 4l9 6.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-5h4v5"/></svg><span data-i18n="tabCourse"></span></button>
     </nav>
     <main>
         <header class="hero" id="hero"><div class="hero-text" aria-live="polite"><p class="hero-hi" id="hero-hi"></p><h1 class="hero-title" id="hero-title"></h1><p class="hero-sub" id="hero-sub"></p></div></header>
@@ -32,117 +34,116 @@
         </div>
         <div id="demo-banner" class="banner" hidden><span data-i18n="demoBanner"></span> <button id="demo-again" class="secondary small" data-i18n="demoAgain"></button></div>
 
-        <!-- ============================ SCAN ============================ -->
-        <section id="tab-scan" class="card">
-            <h2 id="scan-title"></h2>
-            <p class="hint" id="scan-hint"></p>
-            <div class="scanner" id="scanner" hidden>
-                <video id="video" muted playsinline></video>
-                <div class="frame" id="frame"></div>
-                <div class="finder" id="finder" hidden><i></i><i></i><i></i><i></i></div>
-                <div class="scan-guide" id="scan-guide" role="status" aria-live="polite"></div>
-                <div class="zoom-buttons">
-                    <button type="button" id="zoom-in" aria-label="zoom in">+</button>
-                    <span id="zoom-now" dir="ltr">1×</span>
-                    <button type="button" id="zoom-out" aria-label="zoom out">−</button>
+        <!-- ============================ THE LESSON NOW ============================ -->
+        <section id="tab-scan" hidden>
+            <div class="card" id="scan-card">
+                <h2 id="scan-title"></h2>
+                <p class="hint" id="scan-hint"></p>
+                <div class="scanner" id="scanner" hidden>
+                    <video id="video" muted playsinline></video>
+                    <div class="frame" id="frame"></div>
+                    <div class="finder" id="finder" hidden><i></i><i></i><i></i><i></i></div>
+                    <div class="scan-guide" id="scan-guide" role="status" aria-live="polite"></div>
+                    <div class="zoom-buttons">
+                        <button type="button" id="zoom-in" aria-label="zoom in">+</button>
+                        <span id="zoom-now" dir="ltr">1×</span>
+                        <button type="button" id="zoom-out" aria-label="zoom out">−</button>
+                    </div>
+                    <figure class="sees">
+                        <canvas id="sees" width="120" height="120"></canvas>
+                        <figcaption data-i18n="scannerSees"></figcaption>
+                    </figure>
                 </div>
-                <figure class="sees">
-                    <canvas id="sees" width="120" height="120"></canvas>
-                    <figcaption data-i18n="scannerSees"></figcaption>
-                </figure>
-            </div>
-            <p class="center"><button id="scan-stop" class="secondary small" hidden data-i18n="cancel"></button></p>
-            <div class="scan-result" id="scan-result" role="status" aria-live="polite"></div>
-            <div class="where" id="scan-read" hidden></div>
-            <p><button id="scan-start" class="big" data-i18n="startCamera" hidden></button></p>
+                <p class="center"><button id="scan-stop" class="secondary small" hidden data-i18n="cancel"></button></p>
+                <div class="scan-result" id="scan-result" role="status" aria-live="polite"></div>
+                <div class="where" id="scan-read" hidden></div>
+                <p><button id="scan-start" class="big" data-i18n="startCamera" hidden></button></p>
 
-            <!-- registered: one clear status, then the one thing that is left (if any) -->
-            <div class="me-state" id="me-state" role="status" aria-live="polite" hidden>
-                <b id="me-state-title"></b>
-                <span id="me-state-sub"></span>
-            </div>
-            <p class="next-step" id="next-step" role="status" aria-live="polite" hidden></p>
-            <p class="center"><button id="face-open" class="secondary small" type="button" hidden></button></p>
+                <!-- registered: one clear status, then the one thing that is left (if any) -->
+                <div class="me-state" id="me-state" role="status" aria-live="polite" hidden>
+                    <b id="me-state-title"></b>
+                    <span id="me-state-sub"></span>
+                </div>
+                <p class="next-step" id="next-step" role="status" aria-live="polite" hidden></p>
+                <p class="center"><button id="face-open" class="secondary small" type="button" hidden></button></p>
 
-            <!-- the class photo: open only while the student has something to do in it -->
-            <div id="face-step" hidden>
-                <h3 id="face-title" data-i18n="pickTitle"></h3>
-                <p class="banner" id="face-after" hidden></p>
-                <p class="hint" id="face-hint" data-i18n="pickHint"></p>
-                <div id="face-pick-view"></div>
-                <div id="face-confirm" class="face-confirm" hidden>
-                    <div id="face-crop"></div>
-                    <div>
-                        <p><b data-i18n="isThisYou"></b></p>
-                        <p id="face-change-note" class="warn-text" hidden data-i18n="changeWarn"></p>
-                        <div class="row">
-                            <button id="face-yes" data-i18n="yesMe"></button>
-                            <button id="face-no" class="secondary" data-i18n="notMe"></button>
+                <!-- the class photo: open only while the student has something to do in it -->
+                <div id="face-step" hidden>
+                    <h3 id="face-title" data-i18n="pickTitle"></h3>
+                    <p class="banner" id="face-after" hidden></p>
+                    <p class="hint" id="face-hint" data-i18n="pickHint"></p>
+                    <div id="face-pick-view"></div>
+                    <div id="face-confirm" class="face-confirm" hidden>
+                        <div id="face-crop"></div>
+                        <div>
+                            <p><b data-i18n="isThisYou"></b></p>
+                            <p id="face-change-note" class="warn-text" hidden data-i18n="changeWarn"></p>
+                            <div class="row">
+                                <button id="face-yes" data-i18n="yesMe"></button>
+                                <button id="face-no" class="secondary" data-i18n="notMe"></button>
+                            </div>
                         </div>
                     </div>
-                </div>
-                <div id="place-confirm" class="row" hidden>
-                    <span class="grow" data-i18n="sendBoxAsk"></span>
-                    <button id="place-send" data-i18n="sendBox"></button>
-                    <button id="place-cancel" class="secondary" data-i18n="cancel"></button>
-                </div>
-                <p class="hint" id="place-status" role="status"></p>
-                <div class="row wrap">
-                    <button id="face-place" class="secondary small" data-i18n="placeBox"></button>
-                    <button id="face-none" class="secondary small" data-i18n="cantFind"></button>
-                </div>
-            </div>
-
-            <div class="demo-box" id="demo-box" hidden>
-                <p class="hint" id="demo-hint" data-i18n="demoBoxHint"></p>
-                <div class="row wrap">
-                    <button id="demo-join" class="small" data-i18n="demoJoin" hidden></button>
-                    <button id="demo-practice" class="secondary small" data-i18n="demoPractice"></button>
-                    <button id="demo-practice-end" class="secondary small" data-i18n="demoPracticeEnd" hidden></button>
-                </div>
-            </div>
-            <h3 class="list-title" id="my-attendance-title" data-i18n="myAttendance" hidden></h3>
-            <ul class="list" id="my-attendance"></ul>
-        </section>
-
-        <!-- ============================ LECTURE ============================ -->
-        <section id="tab-lecture" hidden>
-            <div class="tiles">
-                <button class="tile t-blue" id="tile-questions" type="button"><small data-i18n="tileQuestions"></small><b id="tile-q-n">0</b></button>
-                <button class="tile t-violet" id="tile-quiz" type="button"><small data-i18n="tileQuiz"></small><b id="tile-quiz-v">—</b></button>
-                <button class="tile t-sun" id="tile-tasks" type="button"><small data-i18n="tileTasks"></small><b id="tile-tasks-n">0</b></button>
-            </div>
-            <div class="card">
-                <label for="session-pick" data-i18n="chooseSession"></label>
-                <select id="session-pick"></select>
-            </div>
-            <div class="grid two" id="lecture-body" hidden>
-                <div class="card">
-                    <h2 data-i18n="comments"></h2>
-                    <div class="feed" id="comment-feed"></div>
-                    <p class="hint" id="comments-later" hidden data-i18n="commentsLater"></p>
-                    <input id="comment-text" type="text" data-i18n-placeholder="writeComment">
-                    <div class="row">
-                        <select id="comment-visibility" class="grow">
-                            <option value="public" data-i18n="public"></option>
-                            <option value="private" data-i18n="private"></option>
-                        </select>
-                        <label class="check"><input type="checkbox" id="comment-anon"> <span data-i18n="anonymous"></span></label>
-                        <button id="comment-send" data-i18n="send"></button>
+                    <div id="place-confirm" class="row" hidden>
+                        <span class="grow" data-i18n="sendBoxAsk"></span>
+                        <button id="place-send" data-i18n="sendBox"></button>
+                        <button id="place-cancel" class="secondary" data-i18n="cancel"></button>
+                    </div>
+                    <p class="hint" id="place-status" role="status"></p>
+                    <div class="row wrap">
+                        <button id="face-place" class="secondary small" data-i18n="placeBox"></button>
+                        <button id="face-none" class="secondary small" data-i18n="cantFind"></button>
                     </div>
                 </div>
-                <div class="card">
-                    <h2 data-i18n="quizTitle"></h2>
-                    <p><button id="quiz-reopen" class="big" data-i18n="quizAnswerNow" hidden></button></p>
-                    <h2 data-i18n="summary"></h2>
-                    <div id="summary-box" class="comment"></div>
-                    <details><summary data-i18n="transcript"></summary><div id="transcript-box" class="comment transcript-text"></div></details>
+
+                <div class="demo-box" id="demo-box" hidden>
+                    <p class="hint" id="demo-hint" data-i18n="demoBoxHint"></p>
+                    <div class="row wrap">
+                        <button id="demo-join" class="small" data-i18n="demoJoin" hidden></button>
+                        <button id="demo-practice" class="secondary small" data-i18n="demoPractice"></button>
+                        <button id="demo-practice-end" class="secondary small" data-i18n="demoPracticeEnd" hidden></button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- the lesson in the room: questions to the lecturer, and the quiz when one is open -->
+            <div class="card" id="live-card" hidden>
+                <h2 id="live-title" data-i18n="liveTitle"></h2>
+                <p><button id="quiz-reopen" class="big" data-i18n="quizAnswerNow" hidden></button></p>
+                <div class="feed" id="comment-feed"></div>
+                <p class="hint" id="comments-later" hidden data-i18n="commentsLater"></p>
+                <input id="comment-text" type="text" data-i18n-placeholder="writeComment">
+                <div class="row">
+                    <select id="comment-visibility" class="grow" aria-label="visibility">
+                        <option value="public" data-i18n="public"></option>
+                        <option value="private" data-i18n="private"></option>
+                    </select>
+                    <label class="check"><input type="checkbox" id="comment-anon"> <span data-i18n="anonymous"></span></label>
+                    <button id="comment-send" data-i18n="send"></button>
                 </div>
             </div>
         </section>
 
-        <!-- ============================ ASSIGNMENTS ============================ -->
-        <section id="tab-assignments" hidden>
+        <!-- ============================ THE COURSE PAGE ============================ -->
+        <section id="tab-course" hidden>
+            <div class="course-head">
+                <h2 class="course-name" id="course-name"></h2>
+                <p class="hint" id="course-sub" data-i18n="courseSub"></p>
+            </div>
+            <!-- the class photo is waiting for this student: one line and one button to it -->
+            <p class="banner course-photo" id="course-photo-note" role="status" hidden>
+                <span class="grow" data-i18n="coursePhotoNote"></span>
+                <button id="course-photo-go" class="small" type="button" data-i18n="coursePhotoGo"></button>
+            </p>
+            <div class="tiles">
+                <button class="tile t-blue" id="tile-att" type="button"><small data-i18n="tileAttendance"></small><b id="tile-att-v">–</b></button>
+                <button class="tile t-violet" id="tile-lessons" type="button"><small data-i18n="tileLessons"></small><b id="tile-lessons-n">0</b></button>
+                <button class="tile t-sun" id="tile-tasks" type="button"><small data-i18n="tileTodo"></small><b id="tile-tasks-n">0</b></button>
+            </div>
+            <h2 class="section-title" id="lessons-title" data-i18n="lessonsTitle"></h2>
+            <p class="hint" data-i18n="lessonsHint"></p>
+            <div class="lesson-list" id="lesson-list"></div>
+            <h2 class="section-title" id="tasks-title" data-i18n="tasksTitle"></h2>
             <div id="assignment-list"></div>
         </section>
     </main>

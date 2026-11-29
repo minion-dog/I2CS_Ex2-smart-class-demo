@@ -128,7 +128,12 @@ export function toast(text, kind)
     if (!box)
     {
         box = el('div', { id: 'toast', role: 'status', 'aria-live': 'polite' });
-        document.body.append(box);
+    }
+    // over an open pop-up (the class photo) the line goes inside it: a pop-up covers the page
+    const layer = Array.from(document.querySelectorAll('dialog[open]')).pop() || document.body;
+    if (box.parentElement !== layer)
+    {
+        layer.append(box);
     }
     box.textContent = text;
     box.className = 'show ' + (kind || 'ok');
@@ -157,11 +162,14 @@ export function when(ms)
 }
 
 /**
- * Wires a tab bar: buttons with data-tab="x" show the section with id "tab-x".
- * @param {Element} bar - the tab bar
- * @param {function(string):void} [onShow] - called with the tab name
+ * Connects a tab bar: each [data-tab="name"] button shows the section #tab-name.
+ * @param {Element} bar - the bar
+ * @param {function(string):void} [onShow] - called with the name of the tab shown
+ * @param {?string} [first] - the tab shown at the start: a name, the first tab when left out,
+ *        or null for none yet (the page decides when its data arrives)
+ * @returns {function(string):void} shows a tab, as if its button was pressed
  */
-export function setupTabs(bar, onShow)
+export function setupTabs(bar, onShow, first)
 {
     const buttons = bar.querySelectorAll('[data-tab]');
     const show = (name) =>
@@ -181,7 +189,11 @@ export function setupTabs(bar, onShow)
     {
         b.addEventListener('click', () => show(b.dataset.tab));
     }
-    show(buttons[0].dataset.tab);
+    if (first !== null)
+    {
+        show(first || buttons[0].dataset.tab);
+    }
+    return show;
 }
 
 /**

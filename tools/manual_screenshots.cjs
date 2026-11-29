@@ -231,9 +231,31 @@ async function main()
     });
     await ctx.route(/api\.github\.com/, (r) => r.fulfill({ contentType: 'application/json',
         body: JSON.stringify({ tree: [{ path: 'README.md', type: 'blob', size: 100 }, { path: 'src/Attendance.java', type: 'blob', size: 300 }] }) }));
-    await ctx.route(/raw\.githubusercontent\.com/, (r) => r.fulfill({ contentType: 'text/plain', body: '// file' }));
+    await ctx.route(/raw\.githubusercontent\.com/, (r) => r.fulfill({ contentType: 'text/plain',
+        body: '# Ex3\nSubmitted by Dana Levi, ID 214790719, dana.levi@gmail.com, 050-1234567\n' }));
 
-    const shot = (target, name) => target.screenshot({ path: path.join(OUT, name + '.png') });
+    const shot = async (target, name) =>
+    {
+        if (target.mouse)
+        {
+            await target.mouse.move(1, 1);          // no button looks pressed in a picture
+        }
+        return target.screenshot({ path: path.join(OUT, name + '.png') });
+    };
+    // the class photo is a pop-up of the lecturer's page (29 Nov 2026)
+    const openPhoto = async () =>
+    {
+        if (!await L.evaluate(() => document.querySelector('#photo-dialog').open))
+        {
+            await press(L, 'act-photo');
+        }
+        await L.waitForSelector('#photo-dialog[open]');
+    };
+    const closePhoto = async () =>
+    {
+        await L.evaluate(() => document.querySelector('#photo-dialog').open && document.querySelector('#photo-close').click());
+        await L.waitForFunction(() => !document.querySelector('#photo-dialog').open);
+    };
     const top = (page) => page.evaluate(() => window.scrollTo(0, 0));
     const show = async (page, selector) =>
     {
@@ -266,6 +288,8 @@ async function main()
     await L.addStyleTag({ content: NO_DEMO });
     await L.click('[data-tab="roster"]');
     await L.waitForSelector('#roster-list li');
+    await L.fill('#course-name', 'אלגוריתמים 1');
+    await L.click('#course-save');
     await L.setViewportSize({ width: 1280, height: 720 });
     await L.waitForTimeout(500);                        // the card fades in: the picture waits for it
     await shot(L, '02-class-list');
@@ -278,6 +302,7 @@ async function main()
     await L.waitForSelector('#live:not([hidden])');
     await press(L, 'demo-class');
     await L.waitForFunction(() => document.querySelector('#n-present').textContent === '43/44');
+    await openPhoto();
     await press(L, 'demo-photo');
     await L.waitForSelector('#face-edit:not([hidden])');
     await L.waitForFunction(() => document.querySelector('#face-count').textContent === '43');
@@ -287,10 +312,12 @@ async function main()
         await L.locator('#face-edit-view .fv-box').first().click();
     }
     await L.click('#face-save');
-    await L.waitForSelector('#face-live:not([hidden])');
-    await L.waitForFunction(() => document.querySelector('#f-confirmed').textContent === '38', null, { timeout: 10000 });
-    await show(L, '#photo-card');
+    await L.waitForFunction(() => !document.querySelector('#photo-dialog').open);
+    await L.waitForFunction(() => document.querySelector('#k-confirmed').textContent === '38', null, { timeout: 10000 });
+    await openPhoto();
+    await show(L, '#face-live');
     await shot(L, '10-mismatch');
+    await closePhoto();
     await top(L);
     await L.click('#end-session');
     await L.waitForSelector('#close-view:not([hidden])');
@@ -351,9 +378,9 @@ async function main()
     });
     await S.waitForTimeout(1500);                       // a scan that was just read gets its answer ("not valid") before we go on
     await press(S, 'demo-join');                        // the demo's "registered" (the real site: the scan)
-    await S.waitForSelector('#me-state:not([hidden])');
-    await S.waitForTimeout(300);
-    await shot(S, '07-student-registered');
+    await S.waitForFunction(() => document.querySelector('#tabs [aria-selected="true"]').dataset.tab === 'course');
+    await S.waitForTimeout(500);
+    await shot(S, '07-student-registered');             // registered: he lands on his course page
     await press(S2, 'demo-join');
     await L.waitForFunction(() => document.querySelector('#n-present').textContent === '43/44');
 
@@ -367,15 +394,22 @@ async function main()
     await L.waitForFunction(() => document.querySelector('#n-present').textContent === '44/44');
     await L.click('#manual-open');
 
-    // the class photo: the lecturer checks the boxes, saves, the students mark themselves
+    // the class photo: the lecturer opens it, checks the boxes, saves; the students mark themselves
+    await openPhoto();
+    await L.waitForTimeout(300);
+    await shot(L, '09a-photo-popup');
     await press(L, 'demo-photo');
     await L.waitForSelector('#face-edit:not([hidden])');
     await L.waitForFunction(() => document.querySelector('#face-count').textContent === '43');
-    await show(L, '#photo-card');
     await shot(L, '09-photo-boxes');
     await L.click('#face-save');
-    await L.waitForSelector('#face-live:not([hidden])');
-    await L.waitForFunction(() => Number(document.querySelector('#f-confirmed').textContent) >= 39, null, { timeout: 10000 });
+    await L.waitForFunction(() => !document.querySelector('#photo-dialog').open);
+    await L.waitForFunction(() => Number(document.querySelector('#k-confirmed').textContent) >= 39, null, { timeout: 10000 });
+    await S.waitForSelector('#course-photo-note:not([hidden])');
+    await S.waitForTimeout(3500);                       // the bell's line fades
+    await top(S);
+    await shot(S, '10b-student-photo-waits');
+    await S.click('#course-photo-go');
     await S.waitForSelector('#face-step:not([hidden])');
     await show(S, '#face-step');
     await shot(S, '11-student-photo');
@@ -389,8 +423,10 @@ async function main()
     await top(S);
     await shot(S, '13-student-done');
     await L.waitForTimeout(600);
-    await show(L, '#photo-card');
+    await openPhoto();
+    await show(L, '#face-live');
     await shot(L, '14-registered-and-counted');
+    await closePhoto();
     // the same line stands at the top of the page, large: this is what the class sees on the board
     await top(L);
     await L.waitForTimeout(300);
@@ -399,8 +435,8 @@ async function main()
     // comments and a question for the class
     for (const [page, text, shy] of [[S, 'לא הבנתי למה זמן הריצה בריבוע', true], [S2, 'אפשר עוד דוגמה עם מערך הפוך?', false]])
     {
-        await page.click('#tabs button[data-tab="lecture"]');
-        await page.waitForFunction(() => !document.querySelector('#lecture-body').hidden);
+        await page.click('#tabs button[data-tab="scan"]');
+        await page.waitForSelector('#live-card:not([hidden])');
         await page.fill('#comment-text', text);
         if (shy)
         {
@@ -431,7 +467,9 @@ async function main()
     await show(L, '#quiz-card');
     await shot(L, '17-question-and-comments');
 
-    // the recorded lesson
+    // the recorded lesson, and the link of its recording for the students
+    await L.fill('#rec-link', 'https://ariel-ac-il.zoom.us/rec/share/sorting-2');
+    await L.click('#rec-link-save');
     await press(L, 'tr-sample');
     await L.waitForSelector('#talk-box:not([hidden])');
     await L.click('#make-summary');
@@ -459,7 +497,7 @@ async function main()
     await L.waitForSelector('#a-list .a-item');
     for (const [page, repo] of [[S, 'https://github.com/student-a/ex3'], [S2, 'https://github.com/student-b/ex3']])
     {
-        await page.click('[data-tab="assignments"]');
+        await page.click('[data-tab="course"]');
         await page.waitForSelector('.hw-card');
         await page.fill('.hw-card input[type=url]', repo);
     }
@@ -470,7 +508,12 @@ async function main()
     await shot(S, '20-student-check');
     await S.setViewportSize(PHONE);
     await S.click('.hw-card .hw-actions button:not(.secondary)');
-    await S.waitForSelector('.my-sub');
+    await S.waitForSelector('.check-box[data-kind="submitted"]');
+    await S.waitForTimeout(3500);
+    await show(S, '.my-sub');
+    await S.setViewportSize({ width: 390, height: 1150 });
+    await shot(S, '20b-student-review');                // submitted; the AI's review of it, kept for him
+    await S.setViewportSize(PHONE);
     await S2.click('.hw-card .hw-actions button:not(.secondary)');
     await S2.waitForSelector('.my-sub');
     await L.click('#a-list .a-item .a-actions button:last-child');
@@ -482,13 +525,26 @@ async function main()
     await top(L);
     await L.click('[data-tab="live"]');
     await L.click('#end-session');
-    await L.waitForSelector('#photo-kept:not([hidden])');
+    await L.waitForSelector('#close-view:not([hidden])');
     await L.waitForTimeout(3500);                       // the "lesson ended" note fades
     await L.setViewportSize({ width: 1280, height: 620 });
     await shot(L, '22-lesson-ended');
     await L.setViewportSize(DESKTOP);
-    await show(L, '#photo-card');
+    await openPhoto();
+    await L.waitForSelector('#photo-kept:not([hidden])');
     await shot(L, '23-photo-after-the-lesson');
+    await closePhoto();
+    // the student's course page after the lesson: the lesson with its recording, summary and transcript
+    await S.click('[data-tab="course"]');
+    await top(S);
+    await S.waitForTimeout(500);
+    await shot(S, '27-student-course-page');
+    await S.locator('#lesson-list details.lesson summary.lesson-head').first().click();
+    await S.waitForTimeout(400);
+    await show(S, '#lessons-title');
+    await S.setViewportSize({ width: 390, height: 1150 });
+    await shot(S, '28-student-lesson');
+    await S.setViewportSize(PHONE);
     await top(L);
     await L.click('#close-view');
     await L.setViewportSize({ width: 1280, height: 620 });

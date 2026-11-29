@@ -65,6 +65,10 @@ NOT_FOUND = -2                  # "I am not in the photo" (FACES.NOT_FOUND in fa
 MAX_PHOTO = 1_400_000           # characters of the photo data URL
 # assignments: the same numbers as HW in web/js/core/assignments.js
 PDF_PART_CHARS = 700_000        # base64 characters per piece of an assignment PDF
+SUB_PDF_PARTS = 6               # a student's PDF: at most this many pieces (about 3 MB)
+MAX_LINK = 500                  # a lesson's recording link
+MAX_COURSE = 120                # the course's name
+REVIEW_KINDS = ("submitted", "draft")
 MAX_PDF_PARTS = 12              # a 5 MB PDF is 10 pieces
 MAX_REQUIREMENTS = 60_000       # text of the assignment sheet kept for the AI
 CHECKS_PER_DAY = 5              # AI checks per student, per assignment, per day
@@ -75,6 +79,7 @@ DAY_MS = 24 * 3600 * 1000
 LOCK = threading.Lock()
 STATE: dict[str, Any] = {}
 PDFS: dict[str, dict[str, str]] = {}           # assignment id -> piece index -> base64 text
+#                                                 (a student's PDF: "<assignment id>/<e-mail>" -> pieces)
 TOKENS: dict[str, dict[str, Any]] = {}      # login token -> user
 
 
@@ -150,6 +155,24 @@ def save_pdfs() -> None:
         PDF_FILE.write_text(json.dumps(PDFS), encoding="utf-8")
     except OSError:
         pass
+
+
+def sub_pdf_parts(state: dict[str, Any], aid: str, email: str) -> list[str] | None:
+    """Returns the pieces of a student's submitted PDF in order, or None when it is missing."""
+    asg = state["assignments"].get(aid)
+    sub = asg["submissions"].get(email) if asg else None
+    if sub is None or not sub.get("pdf"):
+        return None
+    have = PDFS.get(f"{aid}/{email}", {})
+    parts = [have.get(str(i)) for i in range(sub["pdf"]["parts"])]
+    return None if any(p is None for p in parts) else parts
+
+
+def clean_link(url: Any) -> str:
+    """A recording link: '' or an http(s) address (the same check as firestore.rules)."""
+    s = str(url or "").strip()
+    require(s == "" or (len(s) <= MAX_LINK and s.lower().startswith(("http://", "https://")) and " " not in s), "bad-link")
+    return s
 
 
 def pdf_parts(state: dict[str, Any], aid: str) -> list[str] | None:
@@ -243,6 +266,13 @@ def apply_action(state: dict[str, Any], user: dict[str, Any], a: dict[str, Any])
         for k in ("endedAt", "summary", "headcount", "title", "commentsLive"):
             if k in a["fields"]:
                 s[k] = a["fields"][k]
+        if "recordingUrl" in a["fields"]:
+            s["recordingUrl"] = clean_link(a["fields"]["recordingUrl"])
+        return None
+    if kind == "saveCourse":
+        # the course's name: every student of the class sees it on his course page
+        require(lecturer, "lecturer only")
+        state["course"] = {"name": " ".join(str(a.get("name", "")).split())[:MAX_COURSE]}
         return None
     if kind == "endSession":
         # Scanning closes. The class photo stays until photoUntil (the appeal time).
@@ -508,19 +538,45 @@ def apply_action(state: dict[str, Any], user: dict[str, Any], a: dict[str, Any])
         asg = state["assignments"][a["aid"]]
         asg.setdefault("digest", {})[user["email"]] = " ".join(str(a["line"]).split())[:MAX_DIGEST]
         return None
+    if kind == "subPdfPart":
+        # a piece of the PDF a student submits (sent before the submission itself)
+        require(student, "students only")
+        require(a["aid"] in state["assignments"], "no such assignment")
+        index, data = int(a["index"]), str(a["data"])
+        require(0 <= index < SUB_PDF_PARTS, "bad part")
+        require(0 < len(data) <= PDF_PART_CHARS, "part too large")
+        PDFS.setdefault(f"{a['aid']}/{user['email']}", {})[str(index)] = data
+        return None
     if kind == "submit":
         require(student, "students only")
         url = str(a.get("repoUrl", "")).strip()
         require(url == "" or url.lower().startswith(("http://", "https://")), "link must be http(s)")
         files = a.get("files", [])
         require(isinstance(files, list) and len(files) <= MAX_FILES, "too many files")
+        pdf = a.get("pdf")
+        if pdf is not None:
+            require(isinstance(pdf, dict) and 1 <= int(pdf.get("parts", 0)) <= SUB_PDF_PARTS, "bad pdf")
+            pdf = {"name": str(pdf.get("name", ""))[:200], "size": int(pdf.get("size", 0)), "parts": int(pdf["parts"])}
         subs = state["assignments"][a["aid"]]["submissions"]
         old = subs.get(user["email"], {})
         now = now_ms()                                   # the server's clock decides "on time" or "late"
         subs[user["email"]] = {
             **old, "email": user["email"], "name": user["name"], "repoUrl": url,
             "files": [{"name": str(f["name"]), "text": str(f["text"])} for f in files],
-            "submittedAt": now, "receivedAt": now,
+            "pdf": pdf, "submittedAt": now, "receivedAt": now,
+        }
+        return None
+    if kind == "saveReview":
+        # the AI's review of a student's own work: only that student reads it (not the lecturer)
+        require(student, "students only")
+        asg = state["assignments"][a["aid"]]
+        r = a["review"]
+        require(isinstance(r, dict) and r.get("kind") in REVIEW_KINDS and isinstance(r.get("check"), dict), "bad-review")
+        removed = r.get("removed") if isinstance(r.get("removed"), dict) else {}
+        asg.setdefault("reviews", {})[user["email"]] = {
+            "kind": r["kind"], "check": r["check"],
+            "removed": {k: max(0, int(removed.get(k, 0) or 0)) for k in ("ids", "emails", "phones", "names")},
+            "at": now_ms(),
         }
         return None
     if kind == "updateSubmission":
@@ -555,10 +611,12 @@ def view_for(state: dict[str, Any], user: dict[str, Any]) -> dict[str, Any]:
         for sub in v["sub"].values():
             sub["codes"] = {}
             sub.pop("quizKeys", None)          # read with the quizKey action
+        for asg in v["assignments"].values():
+            asg.pop("reviews", None)           # the AI's reviews are the students' own (decision 28-29 Nov 2026)
         return v
     me, uid = user["email"], user["uid"]
     out: dict[str, Any] = {"version": state["version"], "roster": {}, "sessions": state["sessions"],
-                           "sub": {}, "assignments": {}}
+                           "sub": {}, "assignments": {}, "course": state.get("course", {"name": ""})}
     for sid, sub in state["sub"].items():
         out["sub"][sid] = {
             "codes": {},
@@ -578,6 +636,7 @@ def view_for(state: dict[str, Any], user: dict[str, Any]) -> dict[str, Any]:
             **a,
             "submissions": {k: s for k, s in a["submissions"].items() if k == me},
             "checks": {k: c for k, c in a.get("checks", {}).items() if k == me},
+            "reviews": {k: r for k, r in a.get("reviews", {}).items() if k == me},
             # the other students' sentences, with no key that tells whose they are
             "digest": {f"s{i}": line for i, line in enumerate(others[:MAX_DIGEST_PEERS])},
         }
@@ -638,6 +697,20 @@ class Handler(SimpleHTTPRequestHandler):
             if parts is None:
                 return self.reply(HTTPStatus.NOT_FOUND, {"error": "no pdf"})
             return self.reply(HTTPStatus.OK, {"parts": parts})
+        if self.path.startswith("/api/subpdf"):
+            # a student's submitted PDF: the lecturer, or the student who sent it
+            user = self.user()
+            if user is None:
+                return self.reply(HTTPStatus.UNAUTHORIZED, {"error": "sign in"})
+            q = parse_qs(urlparse(self.path).query)
+            aid, email = q.get("aid", [""])[0], q.get("email", [""])[0].lower()
+            if user["role"] != "lecturer" and user["email"] != email:
+                return self.reply(HTTPStatus.FORBIDDEN, {"error": "not yours"})
+            with LOCK:
+                parts = sub_pdf_parts(STATE, aid, email)
+            if parts is None:
+                return self.reply(HTTPStatus.NOT_FOUND, {"error": "no pdf"})
+            return self.reply(HTTPStatus.OK, {"parts": parts})
         if self.path.startswith("/api/info"):
             return self.reply(HTTPStatus.OK, {"server": "smartclass", "urls": urls()})
         if "ai-key.local" in self.path and self.client_address[0] not in ("127.0.0.1", "::1"):
@@ -677,7 +750,7 @@ class Handler(SimpleHTTPRequestHandler):
                     return self.reply(HTTPStatus.BAD_REQUEST, {"error": f"bad request: {e}"})
                 STATE["version"] += 1
                 save()
-                if body.get("type") in ("pdfPart", "resetDemo"):
+                if body.get("type") in ("pdfPart", "subPdfPart", "resetDemo"):
                     save_pdfs()
                 return self.reply(HTTPStatus.OK, {"result": result, "state": view_for(STATE, user)})
         return self.reply(HTTPStatus.NOT_FOUND, {"error": "no such api"})

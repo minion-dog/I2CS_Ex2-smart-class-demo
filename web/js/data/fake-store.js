@@ -14,6 +14,7 @@ import { FACES, claimId, withIds } from '../core/faces.js';
 import { QUIZ, splitKey, newQuizState } from '../core/quiz.js';
 import { reactionId, cleanEmojis } from '../core/reactions.js';
 import { HW, nextCounter } from '../core/assignments.js';
+import { cleanCourseName, cleanRecordingUrl, cleanReview } from '../core/course.js';
 import { putText, getText, clearTexts } from './blob-db.js';
 
 const KEY = 'smartclass-demo-v1';
@@ -157,6 +158,28 @@ export class FakeStore
         return (this.state.schedule || []).slice();
     }
 
+    // ------------------------------------------------------------ the course
+    /**
+     * Saves the course's name (lecturer). Students see it on top of their course page.
+     * @param {{name:string}} course - the name
+     */
+    async saveCourse(course)
+    {
+        this.latest();
+        this.state.course = { name: cleanCourseName(course && course.name) };
+        this.commit();
+    }
+
+    /**
+     * Watches the course's name.
+     * @param {function({name:string}):void} cb - receives {name} ('' when none was given)
+     * @returns {function():void} unsubscribe
+     */
+    watchCourse(cb)
+    {
+        return this.watch(() => ({ name: (this.state.course && this.state.course.name) || '' }), cb);
+    }
+
     /**
      * Opens a lecture.
      * @param {string} title - shown in lists and in the sheet
@@ -183,7 +206,16 @@ export class FakeStore
     async updateSession(id, fields)
     {
         this.latest();
-        Object.assign(this.state.sessions[id], fields);
+        const clean = Object.assign({}, fields);
+        if ('recordingUrl' in clean)
+        {
+            clean.recordingUrl = cleanRecordingUrl(clean.recordingUrl);
+            if (clean.recordingUrl === null)
+            {
+                throw new Error('bad-link');
+            }
+        }
+        Object.assign(this.state.sessions[id], clean);
         this.commit();
     }
 
@@ -1079,14 +1111,67 @@ export class FakeStore
      */
     async submit(aid, s)
     {
+        let pdf = null;
+        if (s.pdf && s.pdf.data)
+        {
+            await putText(subPdfKey(aid, this.user.email), s.pdf.data);
+            pdf = { name: s.pdf.name, size: s.pdf.size, parts: 1 };
+        }
         this.latest();
         const subs = this.state.assignments[aid].submissions;
         const old = subs[this.user.email] || {};
         const now = Date.now();
         subs[this.user.email] = Object.assign({}, old, {
-            email: this.user.email, name: this.user.name, repoUrl: s.repoUrl, files: s.files, submittedAt: now, receivedAt: now
+            email: this.user.email, name: this.user.name, repoUrl: s.repoUrl, files: s.files, pdf: pdf, submittedAt: now, receivedAt: now
         });
         this.commit();
+    }
+
+    /**
+     * Reads the PDF of a submission (the lecturer, or the student who sent it).
+     * @param {string} aid - assignment
+     * @param {string} email - the student
+     * @returns {Promise<string|null>} the PDF as base64, or null when there is none
+     */
+    async submissionPdf(aid, email)
+    {
+        const sub = ((this.state.assignments[aid] || {}).submissions || {})[email];
+        if (!sub || !sub.pdf || !this.user || (this.user.role !== 'lecturer' && this.user.email !== email))
+        {
+            return null;
+        }
+        return getText(subPdfKey(aid, email));
+    }
+
+    /**
+     * Keeps the AI's review of the signed-in student's own work (decision 29 Nov 2026): the
+     * student reads it again later, from any device; the lecturer never reads it.
+     * @param {string} aid - assignment
+     * @param {{kind:string, check:object, removed:object}} review - 'submitted' | 'draft', the check, what was taken out first
+     */
+    async saveReview(aid, review)
+    {
+        const clean = cleanReview(review);
+        if (clean === null)
+        {
+            throw new Error('bad-review');
+        }
+        this.latest();
+        const a = this.state.assignments[aid];
+        a.reviews = a.reviews || {};
+        a.reviews[this.user.email] = Object.assign(clean, { at: Date.now() });
+        this.commit();
+    }
+
+    /**
+     * Watches the signed-in student's review of one assignment.
+     * @param {string} aid - assignment
+     * @param {function(?object):void} cb - receives {kind, check, removed, at} or null
+     * @returns {function():void} unsubscribe
+     */
+    watchReview(aid, cb)
+    {
+        return this.watch(() => (((this.state.assignments[aid] || {}).reviews || {})[this.user ? this.user.email : '']) || null, cb);
     }
 
     /**
@@ -1246,12 +1331,19 @@ export class FakeStore
         this.notify();
     }
 
-    /** Runs every live query. */
+    /**
+     * Runs every live query. A query that a page stopped during this same pass (a page that
+     * moves to another lesson stops the old lesson's queries from inside one of them) is not
+     * run any more: a stopped query must never call its page again, as with Firebase.
+     */
     notify()
     {
         for (const run of Array.from(this.listeners))
         {
-            run();
+            if (this.listeners.has(run))
+            {
+                run();
+            }
         }
     }
 
@@ -1362,6 +1454,7 @@ function publicAssignment(a)
     delete c.submissions;
     delete c.checks;
     delete c.digest;
+    delete c.reviews;
     return c;
 }
 
@@ -1373,6 +1466,17 @@ function publicAssignment(a)
 function pdfKey(aid)
 {
     return 'pdf:' + aid;
+}
+
+/**
+ * Where the PDF of a student's submission is kept in the demo.
+ * @param {string} aid - assignment
+ * @param {string} email - the student
+ * @returns {string} key
+ */
+function subPdfKey(aid, email)
+{
+    return 'subpdf:' + aid + ':' + email;
 }
 
 /**

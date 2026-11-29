@@ -138,6 +138,13 @@ const SUITES = [
         failed: (o) => namesOf(o, /^\s*FAILED: (.+)$/gm)
     },
     {
+        // 29 Nov 2026: the class photo as a pop-up, the student's course page, the AI's review
+        key: 'course', name: 'Course page', when: 'full', missing: hasPlaywright() ? null : NEED_PW,
+        cmd: process.execPath, args: ['web/test/browser/course.cjs'], cwd: ROOT,
+        total: (o) => numberOf(o, /^# course-page checks (\d+)/m), pass: (o) => numberOf(o, /^# course-page checks \d+ · pass (\d+)/m),
+        failed: (o) => namesOf(o, /^\s*FAILED: (.+)$/gm)
+    },
+    {
         key: 'reach', name: 'Phone screen', when: 'full', missing: hasPlaywright() ? null : NEED_PW,
         cmd: process.execPath, args: ['web/test/browser/reach.cjs'], cwd: ROOT,
         total: (o) => numberOf(o, /^# reach checks (\d+)/m), pass: (o) => numberOf(o, /^# reach checks \d+ · pass (\d+)/m),

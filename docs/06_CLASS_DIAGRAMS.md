@@ -243,6 +243,9 @@ Plain functions, no screen and no network. Each is tested with no browser.
 | `core/archive.js` | `buildArchive`, `csv`, `safeName` | TC-ZIP-1, 2 |
 | `core/schedule.js` | `cleanSlots`, `dueSlot`, `newlyOpened`, `openLesson`, `lessonsToEnd`, `askIfSame` | TC-SCH-1 … 6 |
 | `core/reactions.js` | `cleanEmojis`, `tally` | TC-RX-1 … 3 |
+| `core/staff.js`, `core/signin.js` | `cleanEmail`, `lecturerRows`, `phoneId`, `phoneState`, `joinStep`, `authErrorKey` | TC-STF-1 … 8; TC-SGN-1, 2 |
+| `core/course.js` | `cleanCourseName`, `cleanRecordingUrl`, `cleanReview`, `lessonRows`, `attendanceTally`, `landingPage`, `stillToDo` | TC-CRS-1 … 8 |
+| `core/privacy.js` | `israeliIdValid`, `stripPersonal`, `removedCount`, `addRemoved` (idea: Maayan Cohen) | TC-PRV-1 … 8 |
 | `ai/prompts.js` | `summaryPrompt`, `coachPrompt`, `checkPrompt`, `pickRepoFiles` | TC-AI-1 … 8 |
 | `worker/src/index.js` | `handle` | TC-WRK-1 … 7 |
 | `server/server.py` | `apply_action`, `view_for`, `sign_in` | TC-SRV-1 … 23 |
