@@ -221,8 +221,13 @@ async function main()
     check('opened again, the boxes are still there to save', await L.isVisible('#face-edit'));
     await L.click('#face-save');
     await L.waitForFunction(() => !document.querySelector('#photo-dialog').open);
-    check('saving closes the pop-up; the button now counts who marked themselves',
-        /0/.test(await L.textContent('#act-photo-sub')) && !(await L.evaluate(() => document.querySelector('#act-photo-sub').classList.contains('warn-text'))));
+    // the count comes with the saved photo, a moment after the pop-up closes (on a slow machine, later)
+    const counted = await L.waitForFunction(() =>
+    {
+        const sub = document.querySelector('#act-photo-sub');
+        return /0/.test(sub.textContent) && !sub.classList.contains('warn-text');
+    }, null, { timeout: 10000 }).then(() => true, () => false);
+    check('saving closes the pop-up; the button now counts who marked themselves', counted);
     await picture(L, '05-lecturer-after-photo');
 
     // ------------------------------------------------------------ 2. the photo waits for the student
