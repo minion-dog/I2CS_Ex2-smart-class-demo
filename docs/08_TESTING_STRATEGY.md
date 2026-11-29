@@ -27,7 +27,7 @@ The design stands on a few promises. Each has tests that fail if the promise bre
 | **Camera simulation** | Inside the logic tests: the code is "filmed" by a simulated phone at 30 pictures a second, with sensor noise, a shaking hand and a small far code. Attacks: one photo, joined photos (3 to 90), a burst of 3, a frozen picture. The gentle colours (white against grey) are filmed and attacked too. | `npm test` | 13 of the 96 |
 | **Rules** | The local server's rules, one action at a time: who may do what, and what each user is sent. The same checks as `firestore.rules`. | `python -m unittest server/test_server.py` | 22 tests, about 1 s |
 | **Automatic class** | 40 automatic students over real HTTP, all at once: sign in, register, mark themselves in the photo, comment, vote. Checks that everything is right and how long it took. | part of the rules tests (TC-SRV-23) | 240 requests in about 0.5 s |
-| **Automatic lesson in a browser** | A lecturer and students in a real browser go through whole lessons on the real pages: attendance, the big code, adding by hand, photo, challenge, end of lesson, the appeal week, sheet and Excel, a second lesson on the same day (with the gentle flicker), comment, poll, recorded lesson, homework, a lesson left open, the demo alone. The phone's camera is replaced by a moving picture of the board. | `npm run test:browser` (needs Playwright once) | 64 checks, about 1 minute |
+| **Automatic lesson in a browser** | A lecturer and students in a real browser go through whole lessons on the real pages: attendance, the big code, adding by hand, the photo (uploaded, taken by a computer camera, and the phone camera button), challenge, end of lesson, the appeal week, sheet and Excel, a second lesson on the same day (with the gentle flicker), comment, poll, recorded lesson, homework, a lesson left open, the demo alone. The phone's camera is replaced by a moving picture of the board. | `npm run test:browser` (needs Playwright once) | 66 checks, about 1 minute |
 | **Two devices** | The lecturer's PC and two phones are separate browsers that share only the network, with the real local server over HTTPS: one day with two lessons. | `npm run test:devices` | 18 checks, about 25 s |
 | **Phone screen** | On screens 360 and 390 px wide, through the sign-in page, the lecturer's lesson with a full class, the photo, a question, every tab, and the student's pages: every control that is shown is whole on the screen with no sideways scroll, a tap in its middle reaches it, and a button is at least 30 px high. | `npm run test:reach` | 29 checks, about 1 minute |
 | **Update** | One browser profile uses version A of the site; the server (https, "keep 10 minutes", like GitHub) switches to version B; the visitor refreshes. Three visitors: no service worker, yesterday's, today's. The page must work again by itself. | `npm run test:update` | 4 checks, about 20 s |
@@ -139,12 +139,12 @@ What the tests of the main classes show:
 |---|---|
 | Logic and camera simulation (`npm test`) | 96 of 96 |
 | Rules and the automatic class (`unittest`) | 22 of 22 |
-| Automatic lesson in a browser | 64 of 64 checks |
+| Automatic lesson in a browser | 66 of 66 checks |
 | Every control can be reached on a phone-size screen | 29 of 29 checks |
 | Update of the site in a browser that holds the old version | 4 of 4 checks |
 | One day on two devices with the real local server | 18 of 18 checks |
 | Planted bugs | 11 of 11 caught |
-| Hebrew and English texts | the same 439 keys in both |
+| Hebrew and English texts | the same 443 keys in both |
 
 Measured:
 

@@ -137,12 +137,27 @@
                     <div class="card" id="photo-card">
                         <h2 data-i18n="classPhoto"></h2>
                         <p class="hint" data-i18n="photoHint"></p>
+                        <!-- Two buttons, and each does what it says on every device (29 Nov 2026):
+                             "take a photo now" opens the phone's camera, or the computer's camera inside
+                             the page; "upload" picks a picture that is already on the device. -->
                         <div class="row wrap" id="photo-take">
-                            <label class="btn" style="display:inline-flex;align-items:center;margin:0">
-                                <span data-i18n="takePhoto"></span>
-                                <input id="photo" type="file" accept="image/*" capture="environment" hidden>
+                            <button id="photo-now" data-i18n="photoNow"></button>
+                            <label class="btn secondary" style="display:inline-flex;align-items:center;margin:0">
+                                <span data-i18n="photoUpload"></span>
+                                <input id="photo-file" type="file" accept="image/*" hidden>
                             </label>
                             <button id="demo-photo" class="secondary" data-i18n="demoPhoto" hidden></button>
+                            <!-- the phone's own camera; "photo-now" opens it -->
+                            <input id="photo" type="file" accept="image/*" capture="environment" hidden>
+                        </div>
+                        <!-- the computer's camera: the live picture and one button -->
+                        <div id="cam-box" class="cam-box" hidden>
+                            <p class="hint" data-i18n="camHint"></p>
+                            <video id="cam-video" playsinline muted></video>
+                            <div class="row wrap">
+                                <button id="cam-shoot" class="big" data-i18n="camShoot"></button>
+                                <button id="cam-cancel" class="secondary" data-i18n="cancel"></button>
+                            </div>
                         </div>
                         <p id="photo-kept" class="head-compare" role="status" hidden></p>
                         <p><button id="photo-forget" class="secondary small" data-i18n="photoForget" hidden></button></p>
@@ -156,10 +171,7 @@
                             <div class="row wrap">
                                 <button id="face-save" data-i18n="savePhoto"></button>
                                 <button id="face-undo" class="secondary" data-i18n="undo"></button>
-                                <label class="btn secondary" style="display:inline-flex;align-items:center;margin:0">
-                                    <span data-i18n="retakePhoto"></span>
-                                    <input id="photo-again" type="file" accept="image/*" capture="environment" hidden>
-                                </label>
+                                <button id="photo-again" class="secondary" data-i18n="retakePhoto"></button>
                             </div>
                         </div>
 

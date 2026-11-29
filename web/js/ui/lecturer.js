@@ -487,6 +487,7 @@ function closeLive()
     setHero(null);
     photo = null;
     draft = null;
+    closeCamera();
     $('face-edit').hidden = true;
     $('face-live').hidden = true;
     $('face-status').textContent = '';
@@ -869,17 +870,110 @@ function showSummary(summary)
 // -------------------------------------------------------- class photo
 // Decision (ours, 25 Nov 2026): one photo, a box on every face, the lecturer
 // fixes the boxes, then each student taps their own face after scanning.
+// Two ways to bring the photo, and each button does what it says on every device (29 Nov 2026):
+//   "take a photo now": a phone opens its own camera (the full-size photo finds small faces
+//                       best); a computer shows its camera inside the page, with one button.
+//   "upload a photo":   a picture that is already on the device. It also works where the
+//                       browser may not use the camera.
+// Before, one button said "photo" and opened a file window on a computer.
+const PHONE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
+    || (navigator.maxTouchPoints > 1 && /Macintosh/i.test(navigator.userAgent));       // an iPad says it is a Mac
+const CAMERA_WISH = { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } };
+const SHOT_QUALITY = 0.92;
+let camera = null;              // the computer's camera while its picture is shown
+
 $('photo').onchange = (ev) => takePhoto(ev);
-$('photo-again').onchange = (ev) => takePhoto(ev);
+// (a page that the browser kept from before these buttons existed does not have them)
+if ($('photo-file') && $('photo-now') && $('cam-box'))
+{
+    $('photo-file').onchange = (ev) => takePhoto(ev);
+    $('photo-now').onclick = photoNow;
+    $('photo-again').onclick = photoNow;
+    $('cam-cancel').onclick = closeCamera;
+    $('cam-shoot').onclick = shoot;
+    window.addEventListener('pagehide', closeCamera);
+}
+
+/** "Take a photo now": the phone's own camera, or the computer's camera inside the page. */
+async function photoNow()
+{
+    if (current === null || current.endedAt !== null)
+    {
+        return;
+    }
+    if (PHONE)
+    {
+        $('photo').click();
+        return;
+    }
+    closeCamera();
+    try
+    {
+        camera = await navigator.mediaDevices.getUserMedia({ video: CAMERA_WISH, audio: false });
+    }
+    catch (e)
+    {
+        // no camera on this computer, or the browser was not allowed to use it
+        $('face-status').textContent = t('camNone');
+        return;
+    }
+    $('face-status').textContent = '';
+    $('cam-video').srcObject = camera;
+    $('cam-box').hidden = false;
+    await $('cam-video').play().catch(() => {});
+    $('cam-box').scrollIntoView({ block: 'center' });
+}
+
+/** Takes the picture that the computer's camera shows now. */
+async function shoot()
+{
+    const video = $('cam-video');
+    if (camera === null || video.videoWidth === 0)
+    {
+        return;
+    }
+    const canvas = el('canvas', { width: video.videoWidth, height: video.videoHeight });
+    canvas.getContext('2d').drawImage(video, 0, 0);
+    closeCamera();
+    const shot = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', SHOT_QUALITY));
+    await usePhoto(shot);
+}
+
+/** Switches the computer's camera off and hides its picture. */
+function closeCamera()
+{
+    if (camera !== null)
+    {
+        for (const track of camera.getTracks())
+        {
+            track.stop();
+        }
+        camera = null;
+    }
+    if ($('cam-box'))
+    {
+        $('cam-video').srcObject = null;
+        $('cam-box').hidden = true;
+    }
+}
 
 /**
- * Reads a new photo, finds the faces and opens the box editor.
+ * A photo was chosen in a file field (the phone's camera, or a picture from the device).
  * @param {Event} ev - change of a file input
  */
 async function takePhoto(ev)
 {
     const file = ev.target.files[0];
     ev.target.value = '';
+    await usePhoto(file);
+}
+
+/**
+ * Reads a new photo, finds the faces and opens the box editor.
+ * @param {?Blob} file - the photo
+ */
+async function usePhoto(file)
+{
     if (!file || current === null || current.endedAt !== null)
     {
         return;
@@ -966,6 +1060,10 @@ $('face-save').onclick = async () =>
 function showKept()
 {
     const ended = current !== null && current.endedAt !== null;
+    if (ended)
+    {
+        closeCamera();
+    }
     $('photo-take').hidden = ended;
     $('face-reedit').hidden = ended;
     $('photo-kept').hidden = !ended;
