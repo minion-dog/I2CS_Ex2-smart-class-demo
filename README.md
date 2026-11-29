@@ -2,7 +2,7 @@
 
 **Team:** Maor Kron (214790719), Noam Yaakov Ohayon (214793739) · Ariel University · Introduction to Software Engineering · Ex2 "Vibe Coding & Deep Designing"
 
-**Live site (demo mode):** https://minion-dog.github.io/I2CS_Ex2-smart-class-demo/ · **Repository:** https://github.com/minion-dog/I2CS_Ex2-smart-class-demo
+**Live site:** https://minion-dog.github.io/I2CS_Ex2-smart-class-demo/ (real: sign in with Google; or the button "try it without an account") · **Repository:** https://github.com/minion-dog/I2CS_Ex2-smart-class-demo
 
 <img src="docs/manual/14b-count-at-top.png" width="640" alt="The lecturer's page in a lesson: four numbers, the line 'registered 44 · in the photo 43. They match', the list of who registered, the attendance code"> <img src="docs/manual/13-student-done.png" width="200" alt="A student's phone: you are registered, you may close the site">
 
@@ -49,16 +49,19 @@ What success means, the steps on the way and the risks: [Scope of Work](docs/02_
 
 ## Try it in two minutes
 
-The live site runs in **demo mode**: no accounts, and the data stays in your browser.
+Since 29 Nov 2026 the live site is **the real system**: everyone signs in with the Google account of
+his phone, and one class is shared by every phone. To look around **without an account**, press
+"Try it without an account (demo)" on the sign-in page: the demo keeps its data in your browser only.
 
 | You want to see | Do |
 |---|---|
-| The lecturer's side, alone | "Enter as the lecturer" → "Start lesson" → "Demo: sample students" → "Demo: a sample photo" → "Save and show to students" → "Did you understand?" |
+| The real system | "Sign in with Google". An account is a lecturer when its e-mail is on the lecturers list (a lecturer adds it on the site: Class list → Lecturers); a student when it is on the class list. [Setup guide](docs/SETUP_HE.md), part 3 |
+| The lecturer's side, alone (demo) | "Enter as the lecturer" → "Start lesson" → "Demo: sample students" → "Demo: a sample photo" → "Save and show to students" → "Did you understand?" |
 | The student's side, alone | Choose a name → "Sign in" → "New practice lesson (no scanning)" → tap yourself in the photo |
 | Both together | Two windows of the same browser. In the student's window: "Demo: register for the open lesson with no scan" |
 | Something else, from the beginning | "Demo: remove the sample students" in the lesson, or "Start the demo over" at the top of every page |
 | Real phones that scan a real screen | The local server: double-click `Start LAN Server.bat` (needs Python 3). Steps: [setup guide](docs/SETUP_HE.md), part 2 |
-| The real course (Google sign-in, cloud database, AI) | [Setup guide](docs/SETUP_HE.md), part 3 |
+| Your own copy of the real course (your Firebase project, AI) | [Setup guide](docs/SETUP_HE.md), part 3 |
 
 A guided tour with 27 pictures: the [teacher's manual](docs/MANUAL_HE.md) (Hebrew).
 

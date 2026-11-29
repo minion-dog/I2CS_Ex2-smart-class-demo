@@ -313,6 +313,12 @@ table.att button.icon { min-height: 30px; width: 30px; padding: 0; border-radius
 .badge.soon { background: var(--warn-soft); color: var(--warn); }
 .badge.over { background: var(--error-soft); color: var(--error); }
 #a-subs-card { margin-block-start: 16px; }
+/* the lecturers list under the class list (the real site) */
+#staff-card { margin-block-start: 16px; }
+#staff-list li .grow { overflow-wrap: anywhere; }
+/* what the server refused, in a line that stays until it is closed */
+.server-line { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; overflow-wrap: anywhere; }
+.server-line span { flex: 1 1 200px; }
 .comment.sub { margin-block-end: 10px; }
 .comment.sub .meta { flex-wrap: wrap; row-gap: 4px; }
 .comment.sub input[type=number] { width: 110px; background: var(--card); }

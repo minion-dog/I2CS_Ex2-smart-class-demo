@@ -3,8 +3,9 @@
 // =====================================================================
 
 import { getStore, demoMode, lanMode, modeSuffix } from '../data/store.js';
+import { STORE_ERROR } from '../data/firebase-store.js';
 import { applyLanguage, toggleLanguage, t } from './i18n.js';
-import { watchConnection } from './dom.js';
+import { el, watchConnection } from './dom.js';
 
 /**
  * Starts a page for one role: language, top bar, offline banner, and a
@@ -19,11 +20,19 @@ export function startPage(role)
     const store = getStore();
     const suffix = modeSuffix();
     document.getElementById('lang').addEventListener('click', toggleLanguage);
+    let leaving = false;
     document.getElementById('signout').addEventListener('click', async () =>
     {
+        leaving = true;                 // what the server says to a page that is closing is not news
         await store.signOut();
         location.replace('index.html' + suffix);
     });
+    showServerErrors(() => leaving);
+    if (store.ready && typeof store.ready.catch === 'function')
+    {
+        // real mode: Google's code did not load (no internet, or blocked on this network)
+        store.ready.catch(() => serverBanner(t('loginNoServer')));
+    }
     if (demoMode())
     {
         document.getElementById('demo-banner').hidden = false;
@@ -77,6 +86,47 @@ export function startPage(role)
             }
         });
     });
+}
+
+/**
+ * Real mode: what the server refused, or could not do, is written on the page. A phone
+ * has no console to look at, and "nothing happens" tells nobody what went wrong. Each
+ * kind of trouble is shown once, in a line that stays until it is closed, so it can be
+ * read (or photographed and sent to whoever looks after the site).
+ * @param {function():boolean} leaving - true while the user is signing out
+ */
+function showServerErrors(leaving)
+{
+    const told = new Set();
+    window.addEventListener(STORE_ERROR, (ev) =>
+    {
+        const d = ev.detail || {};
+        const what = String(d.code || '') + ' · ' + String(d.where || '');
+        if (leaving() || told.has(what))
+        {
+            return;
+        }
+        told.add(what);
+        serverBanner(t(d.code === 'permission-denied' ? 'serverRefused' : 'serverTrouble') + ' (' + what + ')');
+    });
+}
+
+/**
+ * A line at the top of the page that stays until it is closed.
+ * @param {string} text - what to say
+ */
+function serverBanner(text)
+{
+    const main = document.querySelector('main');
+    if (!main)
+    {
+        return;
+    }
+    const line = el('div', { class: 'banner error server-line', role: 'alert' }, [
+        el('span', { text: text }),
+        el('button', { class: 'secondary small', type: 'button', text: t('close'), onclick: () => line.remove() })
+    ]);
+    main.prepend(line);
 }
 
 let heroUser = null;

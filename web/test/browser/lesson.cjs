@@ -94,6 +94,33 @@ function serve()
 }
 
 /**
+ * Replaces Google's own code (Firebase) with a few lines that act like it: nobody is signed
+ * in, and the Google window fails as window.nextAuthError says ("closed" when not set).
+ * @param {object} ctx - browser context
+ */
+async function fakeGoogle(ctx)
+{
+    const modules = {
+        'firebase-app.js': 'export function initializeApp(c) { return { options: c }; }',
+        'firebase-auth.js': [
+            'export function getAuth() { return { currentUser: null }; }',
+            'export function onAuthStateChanged(auth, cb) { setTimeout(() => cb(null), 30); return () => {}; }',
+            'export class GoogleAuthProvider { setCustomParameters() {} }',
+            'export async function signInWithPopup() { await new Promise((r) => setTimeout(r, 50));',
+            "    const e = new Error('Firebase: Error'); e.code = window.nextAuthError || 'auth/popup-closed-by-user'; throw e; }",
+            'export async function signOut() {}'
+        ].join('\n'),
+        'firebase-firestore.js': ['export function initializeFirestore() { return {}; }', 'export function persistentLocalCache() { return {}; }',
+            'export function persistentMultipleTabManager() { return {}; }'].join('\n')
+    };
+    await ctx.route(/gstatic\.com\/firebasejs\/[^/]+\/(firebase-[a-z]+\.js)$/, (r) =>
+    {
+        const name = /firebase-[a-z]+\.js$/.exec(r.request().url())[0];
+        r.fulfill({ contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' }, body: modules[name] || '' });
+    });
+}
+
+/**
  * Opens a page of one automatic user and signs in (demo mode).
  * @param {object} ctx - browser context (one "classroom": the pages share the demo data)
  * @param {string} base - the site's address
@@ -286,6 +313,26 @@ async function main()
     }
     check('three students were added by hand with one tap each', await L.textContent('#n-manual') === '3'
         && (await L.textContent('#n-present')).startsWith('4/'));
+    // a new student who is not on the class list (he joined late): his name and the e-mail of
+    // his Google account, in the same box; and what was added is taken out again right there
+    const roomBefore = await L.textContent('#n-present');
+    await L.fill('#manual-search', 'Avi');
+    check('a name that is not on the class list goes into the "new student" form by itself', await L.inputValue('#ns-name') === 'Avi');
+    await L.fill('#ns-name', 'Avi New');
+    await L.fill('#ns-email', ' Avi.New@Gmail.com ');
+    await L.click('#ns-add');
+    await L.waitForFunction(() => document.querySelector('#n-manual').textContent === '4');
+    check('a new student is put on the class list and marked present with one press',
+        await L.textContent('#n-present') === '5/' + (students.length + 1)
+        && await L.locator('#attendance-list tr:has-text("Avi New")').count() === 1
+        && (await L.textContent('#ns-status')).includes('Avi New') && await L.inputValue('#ns-email') === '');
+    await L.click('#attendance-list tr:has-text("Avi New") button');
+    await L.waitForFunction(() => document.querySelector('#n-manual').textContent === '3');
+    await L.evaluate(() => document.querySelector('#tabs [data-tab="roster"]').click());
+    await L.click('#roster-list li:has-text("avi.new@gmail.com") button');
+    await L.waitForFunction(() => !document.querySelector('#roster-list').textContent.includes('avi.new@gmail.com'));
+    await L.evaluate(() => document.querySelector('#tabs [data-tab="live"]').click());
+    check('and he is taken out of the lesson and off the class list right there', await L.textContent('#n-present') === roomBefore);
     await L.click('#manual-open');
     await L.setInputFiles('#photo-file', PHOTO);      // "upload a photo from this device"
     await L.waitForSelector('#face-edit:not([hidden])');
@@ -660,6 +707,54 @@ async function main()
     await L.waitForSelector('#demo-student option', { state: 'attached' });
     const kept = await L.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('smartclass-demo-v1')).sessions).length);
     check('"start the demo over" on the lecturer\'s page empties the demo and opens the sign-in page', kept === 0);
+
+    // ------------------------------------------------------------ the real sign-in page
+    // The site opens in real mode. Google's own code is replaced here by a few lines that act
+    // like it (nobody is signed in; the Google window is closed or blocked), so the page's
+    // own steps are checked with no account and no internet.
+    scene = 'the real sign-in page';
+    const real = await browser.newContext({ viewport: PHONE, isMobile: true, hasTouch: true });
+    await fakeGoogle(real);
+    const R = await real.newPage();
+    R.on('pageerror', (e) => errors.push('real sign-in: ' + e.message));
+    await R.goto(site.url + '/index.html');
+    await R.waitForFunction(() => !document.querySelector('#google').disabled);
+    check('the site opens on the real sign-in: one Google button, and a way to try it without an account',
+        await R.isVisible('#google') && await R.isVisible('#try-demo') && await R.isHidden('#demo-login') && await R.isHidden('#demo-banner'));
+    await R.tap('#google');
+    await R.waitForSelector('#error:not([hidden])');
+    check('the Google window was closed: the page says so in words, and the button works again',
+        (await R.textContent('#error')).includes(await R.evaluate(() => (document.documentElement.lang === 'en' ? 'closed' : 'נסגר')))
+        && !(await R.isDisabled('#google')) && (await R.textContent('#login-wait')) === '');
+    await R.evaluate(() =>
+    {
+        window.nextAuthError = 'auth/popup-blocked';
+    });
+    await R.tap('#google');
+    await R.waitForFunction(() => /חסם|blocked/.test(document.querySelector('#error').textContent));
+    check('the browser blocked the window: the page says what to do', /אפשר|Allow/.test(await R.textContent('#error')));
+    await R.tap('#try-demo');
+    await R.waitForSelector('#demo-login:not([hidden])');
+    check('"try it without an account" opens the demo', R.url().includes('demo=1') && await R.isVisible('#demo-lecturer'));
+    await real.close();
+    // Google's code cannot be reached (no internet, or a blocked network)
+    const cut = await browser.newContext({ viewport: PHONE });
+    await cut.route(/gstatic\.com/, (r) => r.abort());
+    const C = await cut.newPage();
+    C.on('pageerror', (e) => errors.push('no Google: ' + e.message));
+    await C.goto(site.url + '/index.html');
+    await C.waitForSelector('#error:not([hidden])');
+    check('with no connection to Google the page says so, and the button stays asleep',
+        /Google/.test(await C.textContent('#error')) && await C.isDisabled('#google') && await C.isVisible('#try-demo'));
+    await cut.close();
+    // inside another app's own browser (Instagram...) Google refuses to sign in: the page says where to open it
+    const app = await browser.newContext({ viewport: PHONE, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 337.0.3.24.89' });
+    await fakeGoogle(app);
+    const A = await app.newPage();
+    await A.goto(site.url + '/index.html');
+    await A.waitForFunction(() => !document.querySelector('#google').disabled);
+    check('inside another app the page asks to open the site in Chrome or Safari', await A.isVisible('#login-inapp'));
+    await app.close();
 
     scene = 'all pages';
     check('no page raised an error', errors.length === 0);

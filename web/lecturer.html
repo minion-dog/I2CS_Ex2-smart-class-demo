@@ -101,6 +101,18 @@
                             <input id="manual-search" type="search" data-i18n-placeholder="searchStudent">
                             <ul class="list manual-list" id="manual-list"></ul>
                             <p class="att-empty" id="manual-empty" hidden></p>
+                            <!-- a student who is not on the class list (joined late, a wrong e-mail in
+                                 Moodle): the lecturer adds him here, in the lesson (29 Nov 2026) -->
+                            <div id="new-student" class="new-student">
+                                <h3 data-i18n="newStudentTitle"></h3>
+                                <p class="hint" data-i18n="newStudentHint"></p>
+                                <label for="ns-name" data-i18n="newStudentName"></label>
+                                <input id="ns-name" type="text" autocomplete="off">
+                                <label for="ns-email" data-i18n="newStudentEmail"></label>
+                                <input id="ns-email" type="email" dir="ltr" autocomplete="off" placeholder="name@gmail.com">
+                                <p><button id="ns-add" data-i18n="newStudentAdd"></button></p>
+                                <p class="hint" id="ns-status" role="status"></p>
+                            </div>
                         </div>
                         <div class="table-wrap">
                             <table class="att">
@@ -307,22 +319,37 @@
         </section>
 
         <!-- ============================ ROSTER ============================ -->
-        <section id="tab-roster" class="card" hidden>
-            <h2 data-i18n="tabRoster"></h2>
-            <label for="roster-file" data-i18n="importRoster"></label>
-            <input id="roster-file" type="file" accept=".csv,.xlsx">
-            <p class="hint" id="roster-status"></p>
-            <details>
-                <summary data-i18n="rosterAddOne"></summary>
-                <div class="row wrap">
-                    <input id="ra-first" type="text" data-i18n-placeholder="firstName">
-                    <input id="ra-last" type="text" data-i18n-placeholder="lastName">
-                    <input id="ra-id" type="text" inputmode="numeric" data-i18n-placeholder="studentId">
-                    <input id="ra-email" type="email" dir="ltr" data-i18n-placeholder="email">
-                    <button id="ra-add" class="small" data-i18n="add"></button>
+        <section id="tab-roster" hidden>
+            <div class="card">
+                <h2 data-i18n="tabRoster"></h2>
+                <label for="roster-file" data-i18n="importRoster"></label>
+                <input id="roster-file" type="file" accept=".csv,.xlsx">
+                <p class="hint" id="roster-status"></p>
+                <details>
+                    <summary data-i18n="rosterAddOne"></summary>
+                    <div class="row wrap">
+                        <input id="ra-first" type="text" data-i18n-placeholder="firstName">
+                        <input id="ra-last" type="text" data-i18n-placeholder="lastName">
+                        <input id="ra-id" type="text" inputmode="numeric" data-i18n-placeholder="studentId">
+                        <input id="ra-email" type="email" dir="ltr" data-i18n-placeholder="email">
+                        <button id="ra-add" class="small" data-i18n="add"></button>
+                    </div>
+                </details>
+                <ul class="list" id="roster-list"></ul>
+            </div>
+            <!-- Real site only: who opens this lecturer's page. A lecturer adds any Google
+                 account by its e-mail and removes it, here (decision 29 Nov 2026). -->
+            <div class="card" id="staff-card" hidden>
+                <h2 data-i18n="staffTitle"></h2>
+                <p class="hint" data-i18n="staffHint"></p>
+                <label for="staff-email" data-i18n="staffEmail"></label>
+                <div class="row">
+                    <input id="staff-email" class="grow" type="email" dir="ltr" autocomplete="off" placeholder="name@gmail.com">
+                    <button id="staff-add" data-i18n="staffAdd"></button>
                 </div>
-            </details>
-            <ul class="list" id="roster-list"></ul>
+                <p class="hint" id="staff-status" role="status"></p>
+                <ul class="list" id="staff-list"></ul>
+            </div>
         </section>
 
         <!-- ============================ ASSIGNMENTS ============================ -->

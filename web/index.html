@@ -30,11 +30,18 @@
                 <button id="as-lecturer" class="big secondary" data-i18n="asLecturer"></button>
             </div>
             <!-- One button for everybody, and no password is typed in this site: the account is
-                 the Google account of the phone. The lecturer uses the same button. -->
+                 the Google account of the phone. The lecturer uses the same button.
+                 (login.js puts the button to sleep until it knows that nobody is signed in.) -->
             <div id="real-login">
                 <p class="hint" data-i18n="loginStudent"></p>
                 <button id="google" class="big" data-i18n="loginGoogle">כניסה עם Google</button>
+                <p class="hint" id="login-wait" role="status"></p>
                 <p class="hint" data-i18n="loginNoPassword"></p>
+                <p class="banner" id="login-inapp" data-i18n="loginInApp" hidden></p>
+                <div class="or">· · ·</div>
+                <!-- whoever only wants to look (or grades the project) needs no account -->
+                <button id="try-demo" class="big secondary" data-i18n="tryDemo"></button>
+                <p class="hint" data-i18n="tryDemoHint"></p>
             </div>
 
             <div id="lan-login" hidden>
@@ -69,7 +76,10 @@
                     <button id="demo-student-go" data-i18n="enter"></button>
                 </div>
                 <p class="hint" data-i18n="demoHow"></p>
-                <p><button id="demo-reset" class="secondary small" data-i18n="demoReset"></button></p>
+                <p class="row wrap">
+                    <button id="demo-reset" class="secondary small" data-i18n="demoReset"></button>
+                    <button id="to-real" class="secondary small" data-i18n="toReal" hidden></button>
+                </p>
             </div>
         </section>
 

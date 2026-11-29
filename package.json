@@ -9,6 +9,8 @@
     "test:devices": "node web/test/browser/two-devices.cjs",
     "report": "node tools/test_report.cjs",
     "test:update": "node web/test/browser/update.cjs",
-    "test:reach": "node web/test/browser/reach.cjs"
+    "test:reach": "node web/test/browser/reach.cjs",
+    "test:real": "node web/test/rules/real-store.mjs",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-smartclass \"node web/test/rules/real-store.mjs\""
   }
 }

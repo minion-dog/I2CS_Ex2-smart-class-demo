@@ -3,14 +3,18 @@
 // =====================================================================
 // Decision (ours, 28 Nov 2026): nobody types a password into this site.
 // Everybody signs in with the Google account of their own phone or PC: the
-// email must be the one on the Moodle class list, so a student cannot enter
+// email must be the one on the class list, so a student cannot enter
 // "as a friend" without holding the friend's unlocked phone. The lecturer
-// uses the same button; an account is the lecturer when it has a staff
-// document in Firebase (made once by hand, see docs/SETUP_HE.md).
+// uses the same button; an account is a lecturer when its e-mail is on the
+// "Lecturers" list (a lecturer adds it on the lecturer's page; the first one
+// is made once by hand, see docs/SETUP_HE.md).
 // After sign-in the role decides the page: lecturer.html or student.html.
+// Since 29 Nov 2026 this real sign-in is what the site opens with; the demo
+// without an account is one button below it.
 // (The local test server has its own simple sign-in; see startLanLogin.)
 
-import { getStore, demoMode, lanMode, modeSuffix } from '../data/store.js';
+import { getStore, demoMode, lanMode, modeSuffix, firebaseConfigured } from '../data/store.js';
+import { authErrorKey, inAppBrowser } from '../core/signin.js';
 import { SAMPLE_CLASS } from '../data/sample-class.js';
 import { applyLanguage, toggleLanguage, t } from './i18n.js';
 import { el, fill } from './dom.js';
@@ -21,6 +25,14 @@ const suffix = modeSuffix();
 
 applyLanguage();
 document.getElementById('lang').addEventListener('click', toggleLanguage);
+// js/update.js (it keeps a page from staying mixed after an update) is loaded first by the
+// page; a page that the browser kept from before that script existed gets it here.
+if (!window.scUpdate)
+{
+    const script = document.createElement('script');
+    script.src = 'js/update.js';
+    document.head.appendChild(script);
+}
 
 const errorBox = document.getElementById('error');
 
@@ -38,6 +50,7 @@ store.onAuth((user) =>
 {
     if (!user)
     {
+        realReady();                // nobody is signed in: the Google button wakes
         return;
     }
     if (user.canStudent)
@@ -70,9 +83,15 @@ store.onAuth((user) =>
     {
         location.replace('student.html' + suffix);
     }
+    else if (user.role === 'no-server')
+    {
+        // the account is fine, the server did not answer: nobody is signed out for that
+        realReady();
+        showError(t('loginNoServer'));
+    }
     else
     {
-        showError(t('notOnList') + ' (' + user.email + ')');
+        showError(t('notOnListAs').replace('{email}', user.email));
         store.signOut();
     }
 });
@@ -96,21 +115,92 @@ else if (demoMode())
     document.getElementById('phone-need-server').hidden = !onThisPc();
     document.getElementById('real-login').hidden = true;
     document.getElementById('demo-login').hidden = false;
+    // the demo is a side door of the real site: one button goes back to the real sign-in
+    const toReal = document.getElementById('to-real');
+    if (toReal)
+    {
+        toReal.hidden = !firebaseConfigured() || onThisPc();
+        toReal.addEventListener('click', () => location.assign('index.html'));
+    }
     startDemoLogin();
 }
 else
 {
-    document.getElementById('google').addEventListener('click', async () =>
+    startRealLogin();
+}
+
+/**
+ * The real sign-in: one button that opens Google's own window. The button sleeps until
+ * the page knows that nobody is signed in (see realReady), and every step says in one
+ * line what is happening, so nobody presses twice or waits at an empty page.
+ */
+function startRealLogin()
+{
+    // The page itself may be one that the browser kept from before these parts existed
+    // (GitHub lets it keep a file for 10 minutes): then they are missing, and the button
+    // must still work. So every new part is looked for, and the button sleeps only here.
+    const button = document.getElementById('google');
+    const inApp = document.getElementById('login-inapp');
+    const tryDemo = document.getElementById('try-demo');
+    button.disabled = true;
+    setWait('loginLoading');
+    if (inApp)
     {
+        inApp.hidden = !inAppBrowser(navigator.userAgent);
+    }
+    if (tryDemo)
+    {
+        tryDemo.addEventListener('click', () => location.assign('index.html?demo=1'));
+    }
+    // Google's code did not load at all (no internet, or it is blocked on this network)
+    store.ready.catch(() =>
+    {
+        setWait('');
+        showError(t('loginNoServer'));
+    });
+    button.addEventListener('click', async () =>
+    {
+        errorBox.hidden = true;
+        button.disabled = true;
+        setWait('loginOpening');
         try
         {
             await store.signInGoogle();
+            setWait('loginChecking');           // the role arrives in onAuth above, which opens the right page
         }
         catch (e)
         {
-            showError(t('error') + ': ' + (e.code || e.message));
+            const code = String(e.code || e.message || '');
+            const key = authErrorKey(code);
+            setWait('');
+            button.disabled = false;
+            showError(t(key) + (key === 'loginFailed' ? ' (' + code + ')' : ''));
         }
     });
+}
+
+/**
+ * Writes the one line under the Google button.
+ * @param {string} key - a text key, or '' for no line
+ */
+function setWait(key)
+{
+    const wait = document.getElementById('login-wait');
+    if (wait)
+    {
+        wait.textContent = key ? t(key) : '';
+    }
+}
+
+/** Real mode: nobody is signed in, so the Google button can be pressed. */
+function realReady()
+{
+    if (store.kind !== 'firebase')
+    {
+        return;
+    }
+    document.getElementById('google').disabled = false;
+    setWait('');
 }
 
 /** The local-server sign-in: students type their email, the lecturer the password from the server window. */

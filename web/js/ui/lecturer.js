@@ -13,12 +13,13 @@ import { startPage, setHero } from './page.js';
 import { el, fill, toast, when, setupTabs, download } from './dom.js';
 import { t, lang } from './i18n.js';
 import { NoisyQrDisplay } from './qr-display.js';
-import { showJoinCode } from './join.js';
+import { showJoinCode, drawQr } from './join.js';
 import { bindComments } from './comments.js';
 import { LectureRecorder, transcribeUpload } from './recorder.js';
 import { encodePayload, newToken, CODE } from '../core/payload.js';
 import { buildAttendanceSheet, STATUS, CHECK } from '../core/sheet.js';
 import { parseCsv, rosterFromRows } from '../core/classlist.js';
+import { cleanEmail } from '../core/staff.js';
 import { writeXlsx, readXlsx } from '../core/xlsx.js';
 import { initAi, aiReady, chat } from '../ai/ai.js';
 import { summaryPrompt } from '../ai/prompts.js';
@@ -85,9 +86,34 @@ $('demo-class').hidden = !DEMO;
 $('demo-photo').hidden = !DEMO;
 const qr = new NoisyQrDisplay($('qr'), globalThis.qrcode);
 const GENTLE_KEY = 'smartclass-gentle';     // '1' = this lecturer chose the gentle flicker
+// The real site keeps a list of lecturers that a lecturer changes on this page. (The card
+// is missing in a page that the browser kept from before it existed.)
+const STAFF_ON = store.kind === 'firebase' && $('staff-card') !== null;
 if (store.kind === 'lan')
 {
     showJoin();
+}
+if (store.kind === 'firebase')
+{
+    showSiteAddress();
+}
+
+/**
+ * Real site: a plain QR with the site's address. A student who never opened the site scans
+ * it with the phone's normal camera, the site opens, and he signs in with Google. (It is
+ * not the attendance code: the site's own scanner says so when somebody tries it there.)
+ */
+function showSiteAddress()
+{
+    const address = new URL('.', location.href).href;
+    drawQr($('join-qr'), address);
+    $('join-url').textContent = address;
+    const hint = $('lan-join').querySelector('[data-i18n="lanJoinHint"]');
+    if (hint)
+    {
+        hint.textContent = t('realJoinHint');
+    }
+    $('lan-join').hidden = false;
 }
 
 /** Local server only: a plain QR with the phones' address, so students open the site with one scan. */
@@ -113,6 +139,7 @@ setupTabs($('tabs'), (name) =>
     if (name === 'roster')
     {
         renderRoster();
+        renderLecturers();
     }
 });
 $('session-title').value = defaultTitle();
@@ -612,7 +639,27 @@ function drawAttendanceRows()
 // It works after the lesson too: this is how an appeal ("I was there") is accepted.
 
 $('manual-open').onclick = () => showManual($('manual-box').hidden);
-$('manual-search').oninput = drawManual;
+// A name that is not on the list may be a new student: what the lecturer types in the search
+// goes into the "new student" form below, until he types the name there himself.
+let nameFromSearch = false;
+$('manual-search').oninput = () =>
+{
+    drawManual();
+    const typed = $('manual-search').value.trim();
+    const none = $('manual-list').children.length === 0;
+    if ($('ns-name') && (nameFromSearch || $('ns-name').value === ''))
+    {
+        $('ns-name').value = none ? typed : '';
+        nameFromSearch = none && typed !== '';
+    }
+};
+if ($('ns-name'))
+{
+    $('ns-name').addEventListener('input', () =>
+    {
+        nameFromSearch = false;            // typed in the form itself: the search leaves it alone
+    });
+}
 
 /**
  * Opens or closes the "add by hand" list.
@@ -683,6 +730,73 @@ async function addByHand(r)
     {
         toast(t('error') + ': ' + e.message, 'error');
     }
+}
+
+// -------------------------------------------------------- a new student
+// Decision (ours, 29 Nov 2026, the first day of the real site): a student who is not on the
+// class list (he joined the course late, or Moodle has another e-mail of his) is added by
+// the lecturer right in the lesson: his name and the e-mail of his Google account (the
+// sign-in page shows it on his screen). He is put on the class list and marked present.
+// Taking the list from Moodle by itself would need Moodle's permission; we do not.
+
+/**
+ * Puts one student on the class list. The list is read again first, so a change that
+ * another lecturer made a moment ago is not lost.
+ * @param {{first:string, last:string, id:string, email:string, group:string, staff:boolean}} entry - the student
+ */
+async function addToRoster(entry)
+{
+    const now = await store.listRoster();
+    await store.saveRoster(now.filter((r) => r.email !== entry.email).concat([entry]));
+    roster = await store.listRoster();
+}
+
+/** "Add to the class and mark present": the form at the bottom of the "add by hand" list. */
+async function addNewStudent()
+{
+    const name = $('ns-name').value.trim().replace(/\s+/g, ' ');
+    const email = cleanEmail($('ns-email').value);
+    if (name === '' || email === '' || current === null)
+    {
+        $('ns-status').textContent = t('newStudentNeed');
+        return;
+    }
+    $('ns-add').disabled = true;
+    try
+    {
+        const known = roster.find((r) => r.email === email && !r.staff);
+        if (!known)
+        {
+            const space = name.indexOf(' ');
+            await addToRoster({ first: space < 0 ? name : name.slice(0, space), last: space < 0 ? '' : name.slice(space + 1),
+                id: '', email: email, group: '', staff: false });
+        }
+        await store.setAttendance(current.id, email, STATUS.MANUAL);
+        $('ns-status').textContent = t(known ? 'newStudentKnown' : 'newStudentAdded')
+            .replace('{name}', known ? known.first + ' ' + known.last : name);
+        $('ns-name').value = '';
+        $('ns-email').value = '';
+        $('manual-search').value = '';
+        nameFromSearch = false;
+        drawAttendanceRows();
+    }
+    catch (e)
+    {
+        $('ns-status').textContent = t('error') + ': ' + (e.code || e.message);
+    }
+    $('ns-add').disabled = false;
+}
+
+if ($('ns-add'))
+{
+    $('ns-add').onclick = addNewStudent;
+    $('ns-email').addEventListener('keydown', (ev) =>
+    {
+        if (ev.key === 'Enter')
+        {
+            addNewStudent();
+        }
+    });
 }
 
 // -------------------------------------------------------- demo: a sample class
@@ -1418,21 +1532,22 @@ async function removeFromRoster(email)
     {
         return;
     }
-    await store.saveRoster(roster.filter((r) => r.email !== email));
+    const now = await store.listRoster();               // read again: another lecturer may have changed it
+    await store.saveRoster(now.filter((r) => r.email !== email));
     await renderRoster();
     drawAttendanceRows();
 }
 
 $('ra-add').onclick = async () =>
 {
-    const email = $('ra-email').value.trim().toLowerCase();
-    if (!/^[^@\s]+@[^@\s]+$/.test(email) || $('ra-first').value.trim() === '')
+    const email = cleanEmail($('ra-email').value);
+    if (email === '' || $('ra-first').value.trim() === '')
     {
-        toast(t('error'), 'warn');
+        toast(t('newStudentNeed'), 'warn');
         return;
     }
     const entry = { first: $('ra-first').value.trim(), last: $('ra-last').value.trim(), id: $('ra-id').value.trim(), email: email, group: '', staff: false };
-    await store.saveRoster(roster.filter((r) => r.email !== email).concat([entry]));
+    await addToRoster(entry);
     for (const id of ['ra-first', 'ra-last', 'ra-id', 'ra-email'])
     {
         $(id).value = '';
@@ -1440,6 +1555,99 @@ $('ra-add').onclick = async () =>
     await renderRoster();
     drawAttendanceRows();
 };
+
+// ---------------------------------------------------------------------
+//  LECTURERS (the real site only)
+// ---------------------------------------------------------------------
+// Decision (ours, 29 Nov 2026): a lecturer is any Google account whose e-mail is on this
+// list. A lecturer adds an e-mail and removes it right here; the security rules refuse
+// removing one's own, so the list is never left empty (core/staff.js, firestore.rules).
+
+/** Shows who opens the lecturer's page. */
+async function renderLecturers()
+{
+    if (!STAFF_ON)
+    {
+        return;
+    }
+    $('staff-card').hidden = false;
+    let rows;
+    try
+    {
+        rows = await store.listLecturers();
+    }
+    catch (e)
+    {
+        $('staff-status').textContent = t('error') + ': ' + (e.code || e.message);
+        return;
+    }
+    fill($('staff-list'), ...rows.map((r) => el('li', {}, [
+        el('span', { class: 'grow', text: r.email || r.id }),
+        r.me ? el('span', { class: 'badge present', text: t('staffMe') }) : null,
+        r.email === '' ? el('span', { class: 'muted', text: t('staffByHand') }) : null,
+        r.canRemove && r.addedBy ? el('span', { class: 'muted', dir: 'ltr', text: when(r.addedAt) }) : null,
+        r.canRemove ? el('button', { class: 'secondary small', text: t('remove'), onclick: () => removeLecturer(r.email) }) : null
+    ])));
+}
+
+/** Adds the typed e-mail to the lecturers. */
+async function addLecturer()
+{
+    const email = cleanEmail($('staff-email').value);
+    if (email === '')
+    {
+        $('staff-status').textContent = t('staffBadEmail');
+        return;
+    }
+    $('staff-add').disabled = true;
+    try
+    {
+        await store.addLecturer(email);
+        $('staff-email').value = '';
+        $('staff-status').textContent = t('staffAdded').replace('{email}', email);
+    }
+    catch (e)
+    {
+        $('staff-status').textContent = e.message === 'already' ? t('staffAlready').replace('{email}', email)
+            : t('error') + ': ' + (e.code || e.message);
+    }
+    $('staff-add').disabled = false;
+    await renderLecturers();
+}
+
+/**
+ * Removes an account from the lecturers, after asking.
+ * @param {string} email - the account
+ */
+async function removeLecturer(email)
+{
+    if (!confirm(t('staffRemoveAsk') + '\n' + email))
+    {
+        return;
+    }
+    try
+    {
+        await store.removeLecturer(email);
+        $('staff-status').textContent = t('staffRemoved').replace('{email}', email);
+    }
+    catch (e)
+    {
+        $('staff-status').textContent = t('error') + ': ' + (e.code || e.message);
+    }
+    await renderLecturers();
+}
+
+if (STAFF_ON)
+{
+    $('staff-add').onclick = addLecturer;
+    $('staff-email').addEventListener('keydown', (ev) =>
+    {
+        if (ev.key === 'Enter')
+        {
+            addLecturer();
+        }
+    });
+}
 
 $('export-zip').onclick = async () =>
 {

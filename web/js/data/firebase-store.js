@@ -7,16 +7,21 @@
 // (decision Q6: "offline = save and send later").
 // The security rules (firestore.rules) are what really protect the data;
 // this file only calls Firestore the way the rules allow.
+// Since 29 Nov 2026 this is the store the site opens with (real mode).
 
 import { newSessionId } from '../core/payload.js';
 import { claimId, withIds } from '../core/faces.js';
 import { splitKey, toMs, newQuizState } from '../core/quiz.js';
 import { reactionId, cleanEmojis } from '../core/reactions.js';
 import { HW, splitParts, nextCounter, randomId } from '../core/assignments.js';
+import { cleanEmail, lecturerRows, phoneId, phoneState } from '../core/staff.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const BATCH_SIZE = 400;      // writes per batch (Firestore allows 500)
 const MARK_WAIT_MS = 8000;   // a scan waits this long for the server; the code lives about 10 s
+const PHONE_WAIT_MS = 1500;  // "is this phone free?" may take this long; after that the scan goes on without the answer
+/** The name of the event a page listens to, to show what the server refused. */
+export const STORE_ERROR = 'smartclass-store-error';
 
 /**
  * The role this device chose for an account that is both lecturer and on the class list.
@@ -27,6 +32,23 @@ export function enterAs()
     try
     {
         return localStorage.getItem('smartclass-enter-as') || '';
+    }
+    catch (e)
+    {
+        return '';
+    }
+}
+
+/**
+ * The path of a document, a collection or a query, for an error message.
+ * @param {object} target - what a live query watches
+ * @returns {string} e.g. 'sessions/abc/attendance', or '' when it has no path
+ */
+function pathOf(target)
+{
+    try
+    {
+        return String(target.path || (target._query && target._query.path && target._query.path.canonicalString()) || '');
     }
     catch (e)
     {
@@ -46,6 +68,7 @@ export class FirebaseStore
         this.kind = 'firebase';
         this.config = config;
         this.user = null;
+        this.loaded = false;         // the SDK is here: a click can open Google's window at once
         this.ready = this.init();
     }
 
@@ -61,8 +84,28 @@ export class FirebaseStore
         this.app = appMod.initializeApp(this.config);
         this.auth = this.fa.getAuth(this.app);
         this.db = this.fs.initializeFirestore(this.app, {
-            localCache: this.fs.persistentLocalCache({ tabManager: this.fs.persistentMultipleTabManager() })
+            localCache: this.fs.persistentLocalCache({ tabManager: this.fs.persistentMultipleTabManager() }),
+            // A field with no value is left out, as the demo store and the local server do
+            // (they save JSON). Without this, Firestore refuses the whole write.
+            ignoreUndefinedProperties: true
         });
+        this.loaded = true;
+    }
+
+    /**
+     * Tells the page about something the server refused or could not do, so it can be
+     * shown: a phone has no console to look at.
+     * @param {string} where - what was being done, e.g. 'live sessions/abc/attendance'
+     * @param {{code?:string, message?:string}} e - the error
+     */
+    report(where, e)
+    {
+        const code = e && (e.code || e.message) ? String(e.code || e.message) : 'error';
+        console.warn(where + ':', code);
+        if (typeof window !== 'undefined' && typeof CustomEvent === 'function')
+        {
+            window.dispatchEvent(new CustomEvent(STORE_ERROR, { detail: { where: where, code: code } }));
+        }
     }
 
     // ------------------------------------------------------------ auth
@@ -92,7 +135,7 @@ export class FirebaseStore
                 this.user = await this.resolveRole(u);
                 cb(this.user);
             });
-        });
+        }, () => {});                // Google's code did not load: the page says so (store.ready)
         return () =>
         {
             stopped = true;
@@ -109,7 +152,10 @@ export class FirebaseStore
      */
     async signInGoogle()
     {
-        await this.ready;
+        if (!this.loaded)
+        {
+            await this.ready;        // (a browser may block a window that opens long after the click)
+        }
         const provider = new this.fa.GoogleAuthProvider();
         provider.setCustomParameters({ prompt: 'select_account' });
         await this.fa.signInWithPopup(this.auth, provider);
@@ -191,8 +237,9 @@ export class FirebaseStore
 
     /**
      * Finds out who a signed-in account is.
-     * Lecturer = a staff/{uid} document exists. Student = may read sessions
-     * (the rules allow that only for emails on the class list).
+     * Lecturer = a document in staff/ named by the account's e-mail (added on the site)
+     * or by its uid (made by hand in the console). Student = may read sessions (the rules
+     * allow that only for emails on the class list).
      * @param {object} u - Firebase user
      * @returns {Promise<object>} {uid,email,name,role}
      */
@@ -201,28 +248,39 @@ export class FirebaseStore
         const f = this.fs;
         const email = (u.email || '').toLowerCase();
         const base = { uid: u.uid, email: email, name: u.displayName || email, role: 'unknown' };
-        try
+        const has = async (id) =>
         {
-            const staff = await f.getDoc(f.doc(this.db, 'staff', u.uid));
-            if (staff.exists())
+            try
             {
-                base.role = 'lecturer';
-                // a lecturer whose email is also on the class list may enter as a student
-                // (to test both sides with one account); the choice is kept per device
+                return id !== '' && (await f.getDoc(f.doc(this.db, 'staff', id))).exists();
+            }
+            catch (e)
+            {
+                return false;            // not allowed to ask = not this account's document
+            }
+        };
+        const [byEmail, byUid] = await Promise.all([has(u.emailVerified ? email : ''), has(u.uid)]);
+        if (byEmail || byUid)
+        {
+            base.role = 'lecturer';
+            try
+            {
+                // a lecturer whose email is also on the class list as a student may enter as a
+                // student (to try both sides with one account); the choice is kept per device
                 const listed = await f.getDoc(f.doc(this.db, 'roster', email));
-                base.canStudent = listed.exists();
+                base.canStudent = listed.exists() && listed.data().staff !== true;
                 if (base.canStudent && enterAs() === 'student')
                 {
                     base.role = 'student';
                     await f.setDoc(f.doc(this.db, 'users', u.uid),
                         { email: email, name: base.name, lastSeen: f.serverTimestamp() }, { merge: true });
                 }
-                return base;
             }
-        }
-        catch (e)
-        {
-            console.warn('staff check:', e.code || e.message);
+            catch (e)
+            {
+                this.report('class list', e);
+            }
+            return base;
         }
         try
         {
@@ -233,9 +291,59 @@ export class FirebaseStore
         }
         catch (e)
         {
-            base.role = 'not-on-list';
+            // "not allowed" = not on the class list. Anything else (no connection, the server
+            // is down) is not the account's fault and must not be shown as "not on the list".
+            base.role = e.code === 'permission-denied' ? 'not-on-list' : 'no-server';
         }
         return base;
+    }
+
+    // ------------------------------------------------------- lecturers
+    /**
+     * The accounts that open the lecturer's page (lecturer).
+     * @returns {Promise<object[]>} rows from lecturerRows: {id, email, addedBy, addedAt, me, canRemove}
+     */
+    async listLecturers()
+    {
+        await this.ready;
+        const f = this.fs;
+        const snap = await f.getDocs(f.collection(this.db, 'staff'));
+        const docs = snap.docs.map((d) => ({ id: d.id, addedBy: d.data().addedBy, addedAt: toMs(d.data().addedAt, null) }));
+        return lecturerRows(docs, this.user);
+    }
+
+    /**
+     * Adds a Google account to the lecturers by its e-mail (lecturer). From its next
+     * sign-in that account opens the lecturer's page.
+     * @param {string} email - the account's e-mail
+     * @throws {Error} 'bad-email' when it does not look like an e-mail, 'already' when it is on the list
+     */
+    async addLecturer(email)
+    {
+        await this.ready;
+        const f = this.fs;
+        const clean = cleanEmail(email);
+        if (clean === '')
+        {
+            throw new Error('bad-email');
+        }
+        const ref = f.doc(this.db, 'staff', clean);
+        if ((await f.getDoc(ref)).exists())
+        {
+            throw new Error('already');      // (the rules allow adding once, never changing)
+        }
+        await f.setDoc(ref, { email: clean, addedBy: this.user.email, addedAt: f.serverTimestamp() });
+    }
+
+    /**
+     * Removes an account from the lecturers (lecturer). The rules refuse one's own
+     * e-mail, so the list is never left empty.
+     * @param {string} email - the account's e-mail
+     */
+    async removeLecturer(email)
+    {
+        await this.ready;
+        await this.fs.deleteDoc(this.fs.doc(this.db, 'staff', email));
     }
 
     // ---------------------------------------------------------- roster
@@ -388,6 +496,37 @@ export class FirebaseStore
 
 
     /**
+     * Asks whether this phone already registered ANOTHER student in this lesson
+     * (one phone, one student per lesson; see core/staff.js). The answer is only an
+     * extra check: when it does not come in time, the scan goes on without it.
+     * @param {string} sid - session
+     * @returns {Promise<{state:string, ref:?object}>} state from phoneState; ref = the phone's document
+     */
+    async askPhone(sid)
+    {
+        const f = this.fs;
+        let id = '';
+        try
+        {
+            id = phoneId(localStorage, (bytes) => crypto.getRandomValues(bytes));
+        }
+        catch (e)
+        {
+            id = '';                 // storage is blocked: no number, no lock
+        }
+        if (id === '')
+        {
+            return { state: 'unknown', ref: null };
+        }
+        const ref = f.doc(this.db, 'sessions', sid, 'devices', id);
+        const ask = f.getDocFromServer(ref)
+            .then((d) => phoneState({ exists: d.exists(), uid: d.exists() ? d.data().uid : '' }, this.user.uid))
+            .catch(() => 'unknown');
+        const late = new Promise((resolve) => setTimeout(() => resolve('unknown'), PHONE_WAIT_MS));
+        return { state: await Promise.race([ask, late]), ref: ref };
+    }
+
+    /**
      * Marks the signed-in student as in class (he scanned the code). The rules accept the
      * record only while the code is the current one or the one before it, so a scan needs
      * a live connection: it cannot wait on the phone and be sent later.
@@ -395,17 +534,22 @@ export class FirebaseStore
      * @param {{token:string}} rec - scan
      * @returns {Promise<string>} 'present'
      * @throws {Error} 'already' (registered before), 'bad-code' (the rules refused the code),
-     *         'offline' (no answer from the server in time)
+     *         'offline' (no answer from the server in time),
+     *         'phone-used' (another student already registered from this phone)
      */
     async markMe(sid, rec)
     {
         await this.ready;
         const f = this.fs;
         const ref = f.doc(this.db, 'sessions', sid, 'attendance', this.user.email);
-        const before = await f.getDoc(ref).catch(() => null);
+        const [before, phone] = await Promise.all([f.getDoc(ref).catch(() => null), this.askPhone(sid)]);
         if (before && before.exists() && !before.metadata.hasPendingWrites)
         {
             throw new Error('already');
+        }
+        if (phone.state === 'used')
+        {
+            throw new Error('phone-used');
         }
         const write = f.setDoc(ref, {
             email: this.user.email, uid: this.user.uid, name: this.user.name, status: 'present',
@@ -425,6 +569,12 @@ export class FirebaseStore
         {
             write.catch(() => {});              // answered later: the student's own record shows the truth
             throw new Error('offline');
+        }
+        if (phone.state === 'free')
+        {
+            // registered: from now this phone belongs to this student, for this lesson
+            f.setDoc(phone.ref, { uid: this.user.uid, at: f.serverTimestamp() })
+                .catch((e) => console.warn('phone lock:', e.code || e.message));
         }
         return answer;
     }
@@ -604,7 +754,25 @@ export class FirebaseStore
         const ref = f.doc(this.db, 'sessions', sid, 'attendance', email);
         if (status === null)
         {
-            await f.deleteDoc(ref);
+            // removing a student also frees his phone: he can register again, and so can
+            // the student whose scan it really was
+            const batch = f.writeBatch(this.db);
+            batch.delete(ref);
+            try
+            {
+                const old = await f.getDoc(ref);
+                const uid = old.exists() ? old.data().uid : '';
+                if (uid)
+                {
+                    const phones = await f.getDocs(f.query(f.collection(this.db, 'sessions', sid, 'devices'), f.where('uid', '==', uid)));
+                    phones.forEach((d) => batch.delete(d.ref));
+                }
+            }
+            catch (e)
+            {
+                this.report('phones of ' + sid, e);
+            }
+            await batch.commit();
             return;
         }
         await f.setDoc(ref, { email: email, status: status, scannedAt: Date.now() }, { merge: true });
@@ -662,7 +830,7 @@ export class FirebaseStore
             text: c.text, visibility: c.visibility, authorUid: this.user.uid,
             authorName: c.anonymous ? null : this.user.name,
             fromLecturer: this.user.role === 'lecturer', createdAt: Date.now()
-        }).catch((e) => console.warn('comment rejected:', e.code || e.message));
+        }).catch((e) => this.report('comment', e));
     }
 
     /**
@@ -721,7 +889,7 @@ export class FirebaseStore
         const ref = f.doc(this.db, 'sessions', sid, 'reactions', reactionId(cid, this.user.uid));
         const clean = cleanEmojis(emojis);
         const write = clean.length === 0 ? f.deleteDoc(ref) : f.setDoc(ref, { cid: cid, uid: this.user.uid, emojis: clean });
-        write.catch((e) => console.warn('reaction rejected:', e.code || e.message));
+        write.catch((e) => this.report('reaction', e));
     }
 
     /**
@@ -1118,8 +1286,8 @@ export class FirebaseStore
                 const rows = [];
                 snap.forEach((d) => rows.push(Object.assign({ id: d.id, pending: d.metadata.hasPendingWrites }, d.data())));
                 cb(rows);
-            }, (e) => console.warn('live query:', e.code || e.message));
-        });
+            }, (e) => this.report('live ' + pathOf(build(this.fs)), e));
+        }, () => {});                // Google's code did not load: the page says so (store.ready)
         return () =>
         {
             stopped = true;
@@ -1154,8 +1322,8 @@ export class FirebaseStore
                     return;
                 }
                 cb([Object.assign({ id: d.id, pending: d.metadata.hasPendingWrites }, d.data())]);
-            }, (e) => console.warn('live doc:', e.code || e.message));
-        });
+            }, (e) => this.report('live ' + pathOf(build(this.fs)), e));
+        }, () => {});                // Google's code did not load: the page says so (store.ready)
         return () =>
         {
             stopped = true;

@@ -9,7 +9,10 @@ rules_version = '2';
 // student cannot change it.
 //
 // Roles:
-//   lecturer = has a document staff/{uid}   (created by hand, see README)
+//   lecturer = has a document in staff/. Two kinds (decision 29 Nov 2026):
+//                staff/{e-mail}  added by a lecturer on the site (the "Lecturers" list);
+//                staff/{uid}     made by hand in the Firebase console: the first lecturer,
+//                                who then adds the others (docs/SETUP_HE.md).
 //   student  = signed in with Google, email verified, email in roster/
 //
 // Attendance with no server (decision): every 5 s the lecturer writes the
@@ -29,15 +32,21 @@ service cloud.firestore {
     function signedIn() {
       return request.auth != null;
     }
-    function isLecturer() {
-      return signedIn() && exists(/databases/$(db)/documents/staff/$(request.auth.uid));
-    }
     function myEmail() {
       return request.auth.token.email.lower();
     }
+    // Google has checked that this account owns its e-mail address.
+    function verified() {
+      return request.auth.token.email_verified == true;
+    }
+    function isLecturer() {
+      return signedIn()
+        && ((verified() && exists(/databases/$(db)/documents/staff/$(myEmail())))
+            || exists(/databases/$(db)/documents/staff/$(request.auth.uid)));
+    }
     function isStudent() {
       return signedIn()
-        && request.auth.token.email_verified == true
+        && verified()
         && exists(/databases/$(db)/documents/roster/$(myEmail()));
     }
     function quizOpen(s, q, index) {
@@ -69,9 +78,27 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    match /staff/{uid} {
-      allow read: if signedIn() && request.auth.uid == uid;
-      allow write: if false;                       // created by hand in the console
+    // The lecturers. id = an account's uid (made by hand in the console) or an e-mail
+    // (added on the site). Decision (29 Nov 2026): a lecturer adds any Google account as a
+    // lecturer by its e-mail, and removes it, on the lecturer's page.
+    match /staff/{id} {
+      // every account may ask "am I a lecturer?" about its own two documents
+      allow get: if signedIn()
+        && (request.auth.uid == id || (verified() && myEmail() == id));
+      // the lecturers see the whole list
+      allow read: if isLecturer();
+      // adding: the document's name is the e-mail, in lower case; who added it and when
+      // (the server's clock) are kept, so the list shows them
+      allow create: if isLecturer()
+        && id.matches('^[^@/ ]+@[^@/ ]+[.][^@/ ]+$')
+        && id == id.lower()
+        && onlyKeys(['email', 'addedBy', 'addedAt'])
+        && request.resource.data.email == id
+        && request.resource.data.addedBy == myEmail()
+        && request.resource.data.addedAt == request.time;
+      allow update: if false;
+      // removing: only e-mail documents, and never one's own, so a lecturer always stays
+      allow delete: if isLecturer() && id.matches('.*@.*') && id != myEmail();
     }
     // Student IDs live here, so only the lecturer reads it. exists() in the
     // helpers above works even without read access.
@@ -187,6 +214,32 @@ service cloud.firestore {
         allow create, update, delete: if isLecturer();
       }
 
+      // One phone, one student per lesson (decision 29 Nov 2026; the idea of a lock per
+      // device is from another team of the course, see docs/11_DECISIONS.md). After a scan
+      // the page writes devices/{the phone's id} = { my uid }. The next account that scans
+      // from the same phone asks for that document first, sees another uid in it, and the
+      // page tells him that this phone already registered someone in this lesson.
+      // The phone's id is a random number kept in the phone's browser, so only somebody
+      // who holds the same phone can ask for its document; it holds a uid, never a name.
+      // Clearing the browser's data makes a new number, so this stops the easy trick
+      // ("sign out, sign in as a friend"), and the class photo catches the rest (a friend
+      // who is not in the room has no face in it). The attendance record does not depend
+      // on this document: when the lock cannot be asked, the scan still works.
+      match /devices/{device} {
+        allow get: if isLecturer() || isStudent();
+        allow list: if isLecturer();
+        // written once, by a student who is already registered in this lesson, as himself
+        allow create: if isStudent()
+          && device.matches('^[0-9a-f]{32}$')
+          && onlyKeys(['uid', 'at'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.at == request.time
+          && exists(/databases/$(db)/documents/sessions/$(s)/attendance/$(myEmail()));
+        allow update: if false;
+        // the lecturer removes a student from the lesson: his phone is free again
+        allow delete: if isLecturer();
+      }
+
       // Polls & quizzes (one feature; a poll = no correct answer). The answer key is in secret/ (lecturer only) and is
       // revealed one question at a time through the quiz's state.
       match /quizzes/{q} {
@@ -225,7 +278,10 @@ service cloud.firestore {
           && request.resource.data.text.size() > 0
           && request.resource.data.text.size() <= 2000
           && request.resource.data.visibility in ['public', 'private']
-          && request.resource.data.fromLecturer == isLecturer();
+          // only a lecturer's comment may carry the lecturer's mark (a lecturer who entered
+          // as a student, to try the students' side, writes as a student)
+          && request.resource.data.fromLecturer is bool
+          && (request.resource.data.fromLecturer == false || isLecturer());
         allow delete: if isLecturer();
         allow update: if false;
       }
