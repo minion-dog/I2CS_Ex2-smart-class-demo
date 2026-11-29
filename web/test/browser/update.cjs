@@ -14,6 +14,10 @@
 // page with B's script (or the other way round) stops with an error, exactly like two real
 // versions that do not fit each other. The server answers like GitHub Pages: https,
 // "Cache-Control: max-age=600" and an ETag.
+// The browser TRUSTS the test server's certificate (by its key), as it trusts GitHub's:
+// Chrome keeps no file in its cache from a site whose certificate has an error, and then
+// the old files are not there to be mixed (found 29 Nov 2026: on GitHub's computers the
+// mix never happened, and this test's own check below failed).
 //
 // Three visitors:
 //   1. no service worker   (the worker of the version before never installed: its list named a missing file)
@@ -33,6 +37,7 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..', '..', '..');
 const WEB = path.join(ROOT, 'web');
+const CERT = path.join(ROOT, 'server', 'demo-cert.pem');
 const KEEP_SECONDS = 600;              // what GitHub Pages tells a browser
 const SETTLE_MS = 30000;               // the page must be right again within this time, by itself
 const POLL_MS = 400;
@@ -139,7 +144,7 @@ function makeYesterday(dir, visitor)
  */
 function serve(site)
 {
-    const options = { key: fs.readFileSync(path.join(ROOT, 'server', 'demo-key.pem')), cert: fs.readFileSync(path.join(ROOT, 'server', 'demo-cert.pem')) };
+    const options = { key: fs.readFileSync(path.join(ROOT, 'server', 'demo-key.pem')), cert: fs.readFileSync(CERT) };
     const server = https.createServer(options, (req, res) =>
     {
         let rel = decodeURIComponent(req.url.split('?')[0]);
@@ -168,6 +173,19 @@ function serve(site)
     });
     return new Promise((resolve) => server.listen(0, '127.0.0.1', () =>
         resolve({ url: 'https://127.0.0.1:' + server.address().port + '/', close: () => server.close() })));
+}
+
+/**
+ * The fingerprint of the test certificate's key, in the form Chrome's
+ * --ignore-certificate-errors-spki-list wants: the browser then trusts this one server
+ * fully (and keeps its files in the cache), and no other.
+ * @returns {string} base64 of the SHA-256 of the certificate's public key (SPKI)
+ */
+function trustedKey()
+{
+    const crypto = require('crypto');
+    const spki = new crypto.X509Certificate(fs.readFileSync(CERT)).publicKey.export({ type: 'spki', format: 'der' });
+    return crypto.createHash('sha256').update(spki).digest('base64');
 }
 
 /**
@@ -215,9 +233,10 @@ async function visit(visitor, name)
     copyFolder(WEB, today);
     const site = { root: yesterday };
     const server = await serve(site);
-    // one profile on the disk, the browser's own cache switched on (no request is intercepted)
+    // one profile on the disk, the browser's own cache switched on (no request is intercepted),
+    // and the test server's certificate trusted like a real one, so the cache keeps its files
     const ctx = await chromium.launchPersistentContext(path.join(work, 'profile'),
-        { ignoreHTTPSErrors: true, args: ['--ignore-certificate-errors'], viewport: { width: 1280, height: 900 } });
+        { args: ['--ignore-certificate-errors-spki-list=' + trustedKey()], viewport: { width: 1280, height: 900 } });
     const errors = [];
     try
     {
@@ -276,7 +295,8 @@ async function main()
     const second = await visit(2, "a visitor with yesterday's service worker");
     await visit(3, "a visitor with today's service worker");
     scene = 'the test itself';
-    check('the mixed page really happened on the way (a script stopped with an error), so the test tests something',
+    check('the mixed page really happened on the way (a script stopped with an error), so the test tests something'
+        + (first.mixed && second.mixed ? '' : ' [mixed: no worker ' + first.mixed + ', yesterday\'s worker ' + second.mixed + ']'),
         first.mixed && second.mixed);
 }
 

@@ -1,5 +1,149 @@
 [
  {
+  "when": "2026-11-29 06:37",
+  "code": "0adcc69+",
+  "seconds": 205.244,
+  "warnings": 0,
+  "suites": [
+   {
+    "key": "logic",
+    "total": 106,
+    "pass": 106,
+    "seconds": 26.933,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "server",
+    "total": 22,
+    "pass": 22,
+    "seconds": 1.193,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "realstore",
+    "total": 103,
+    "pass": 103,
+    "seconds": 0.123,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "browser",
+    "total": 75,
+    "pass": 75,
+    "seconds": 70.673,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "devices",
+    "total": 18,
+    "pass": 18,
+    "seconds": 26.836,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "reach",
+    "total": 29,
+    "pass": 29,
+    "seconds": 61.087,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "update",
+    "total": 4,
+    "pass": 4,
+    "seconds": 18.384,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   }
+  ]
+ },
+ {
+  "when": "2026-11-29 06:23",
+  "code": "5d854f9+",
+  "seconds": 209.014,
+  "warnings": 0,
+  "suites": [
+   {
+    "key": "logic",
+    "total": 106,
+    "pass": 106,
+    "seconds": 25.869,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "server",
+    "total": 22,
+    "pass": 22,
+    "seconds": 1.256,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "realstore",
+    "total": 103,
+    "pass": 103,
+    "seconds": 0.123,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "browser",
+    "total": 75,
+    "pass": 75,
+    "seconds": 70.298,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "devices",
+    "total": 2,
+    "pass": 1,
+    "seconds": 32.082,
+    "failed": [
+     "sign-in: page.waitForURL: Timeout 30000ms exceeded."
+    ],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "reach",
+    "total": 29,
+    "pass": 29,
+    "seconds": 61.493,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "update",
+    "total": 4,
+    "pass": 4,
+    "seconds": 17.877,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   }
+  ]
+ },
+ {
   "when": "2026-11-29 04:12",
   "code": "c44db30+",
   "seconds": 203.723,

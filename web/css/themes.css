@@ -155,6 +155,8 @@ input:focus, textarea:focus, select:focus { background: var(--card); border-colo
 .card:has(#comment-feed) .comment, #quiz-card .qz-block, .card:has(#quiz-reopen) .comment,
 .card:has(#rec-status) .comment { background: var(--card); }
 .card:has(#comment-feed) input, .card:has(#comment-feed) select, #quiz-card input, #quiz-card textarea, #quiz-card select { background: var(--card); }
+/* the "add by hand" box is grey itself: its fields are white, so they are seen as fields */
+.manual-box input { background: var(--card); border-color: var(--line); }
 .where { border-radius: 18px; }
 .scan-result:not(:empty) { border-radius: 14px; }
 .scanner, .qr-wrap:not(.full) canvas { border-radius: 20px; }

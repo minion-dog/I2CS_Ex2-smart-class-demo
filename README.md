@@ -133,13 +133,14 @@ More: [components](docs/05_COMPONENTS.md), [decisions](docs/11_DECISIONS.md).
 
 | Suite | Command | Result (29 Nov 2026) |
 |---|---|---|
-| Logic, with a simulated phone camera and photo attacks | `npm test` | 96 of 96 |
+| Logic, with a simulated phone camera and photo attacks | `npm test` | 106 of 106 |
 | Rules of the local server, with 40 automatic students at once | `cd server && python -m unittest` | 22 of 22 |
-| Automatic lessons in a real browser (a lecturer and students; the camera is a moving picture of the board) | `npm run test:browser` | 66 of 66 checks |
+| **The real store and Firebase's rules:** a whole lesson with eight Google accounts, and every cheat straight against the database, on Google's own Firestore emulator (GitHub runs it on every push) | `npm run test:rules` (here without the emulator: `npm run test:real`, 103 checks) | 193 of 193 checks |
+| Automatic lessons in a real browser (a lecturer and students; the camera is a moving picture of the board; the real sign-in page) | `npm run test:browser` | 75 of 75 checks |
 | One day with two lessons on separate devices and the real local server | `npm run test:devices` | 18 of 18 checks |
 | Phone-size screens: every control that is shown can be reached | `npm run test:reach` | 29 of 29 checks |
 | An update: a browser that holds the old version gets the new one | `npm run test:update` | 4 of 4 checks |
-| Planted bugs: a test must catch each | `python tools/planted_bugs.py` | 11 of 11 caught |
+| Planted bugs: a test must catch each | `python tools/planted_bugs.py` | 13 of 13 caught |
 
 **One command runs them and keeps a short report:** `npm run report` (add `-- --all` for the planted bugs).
 It measures the time of each suite, names the tests that failed, and adds a row to
@@ -172,9 +173,14 @@ Branches: `main` is the work. `android-app` holds an Android app we started and 
 
 ## Limits, said openly
 
-- **The public site runs in demo mode.** The real mode needs three steps of ours, in the
-  [setup guide](docs/SETUP_HE.md): publish the rules, switch Firebase on in the site, switch the AI Worker on.
-  The full day with separate devices was run on the local server; Firebase's own rules were not run automatically.
+- **The real system is new (29 Nov).** It runs on Firebase with Google sign-in. Firebase's rules run on
+  Google's emulator on every push (193 checks); a full class of real phones on it was not tried yet.
+  After every change of `firestore.rules` they must be published by hand in the Firebase console, and the
+  AI needs our one-time Worker step ([setup guide](docs/SETUP_HE.md), part 3).
+- **The class list must hold the e-mail of the phone's Google account.** A student whose Moodle e-mail is
+  another one is added once by the lecturer, in the lesson ("A new student?").
+- **One phone, one student is a light lock.** Clearing the browser's data or a private window gives a
+  phone a new number. The class photo is the stronger check.
 - **A student in the room can still help a friend** by showing him the code live on a video call
   that keeps the flicker. The friend then has no box to mark in the class photo, and the lecturer
   sees "registered 38 · in the photo 37".
