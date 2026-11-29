@@ -93,7 +93,7 @@ scan means "in class"; no location is needed. The code itself is replaced every 
 | 8 | Class diagrams and sequence diagrams | [docs/06_CLASS_DIAGRAMS.md](docs/06_CLASS_DIAGRAMS.md), [docs/07_SEQUENCE_DIAGRAMS.md](docs/07_SEQUENCE_DIAGRAMS.md) |
 | 9 | Testing strategy | [docs/08_TESTING_STRATEGY.md](docs/08_TESTING_STRATEGY.md) |
 | 10 | The web application | `web/` (the live link above), `server/`, `worker/` |
-| 11 | Demo in class | [docs/10_DEMO_SCRIPT.md](docs/10_DEMO_SCRIPT.md) |
+| 11 | Demo in class | [docs/10_DEMO_SCRIPT.md](docs/10_DEMO_SCRIPT.md); the four slides: [page](https://minion-dog.github.io/I2CS_Ex2-smart-class-demo/docs/slides/), [PDF](docs/slides/SmartClass_slides.pdf) |
 | 12 | Conclusion | [docs/09_CONCLUSION.md](docs/09_CONCLUSION.md) |
 | | Decision log: what we decided, why, and what it costs | [docs/11_DECISIONS.md](docs/11_DECISIONS.md) |
 | | Teacher's manual, with pictures (Hebrew) | [docs/MANUAL_HE.md](docs/MANUAL_HE.md) |
@@ -153,8 +153,9 @@ server/     the local class server (Python standard library) and its tests
 worker/     the AI Worker (Cloudflare): keeps the AI key away from every browser
 tools/      test_report.cjs (runs every suite, keeps the report), planted_bugs.py,
             manual_screenshots.cjs (makes the pictures of the manual),
-            flicker_measure.mjs (what a gentler flicker costs the scanner)
-docs/       the documents above; docs/manual holds the manual's pictures, docs/test-reports the test reports
+            flicker_measure.mjs (what a gentler flicker costs the scanner), make_qr.cjs
+docs/       the documents above; docs/manual holds the manual's pictures, docs/test-reports the test reports,
+            docs/slides the four slides of the demo, docs/qr the two plain QR pictures
 .github/    the workflow that runs the tests on every push
 firestore.rules, firebase.json
 Start Demo.bat, Start LAN Server.bat, Setup AI Worker.bat   (double-click, Windows)
