@@ -1,10 +1,13 @@
 // Tests for the "QR you can't photograph" v2 (core/noisyqr.js): the flicker code.
 // A simulated hand-held 30 fps camera films the screen (exposure blends phases,
-// sensor noise, hand shake). TC-QR-1..11. Run: npm test
+// sensor noise, hand shake). TC-QR-1..14; TC-QR-13 and 14 film the yellow code with a
+// camera that sees colour (color-camera.js). Run: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { matrixFromText, FlickerSchedule, squaresToGrey, ChangeMap, seededRandom, NOISE } from '../js/core/noisyqr.js';
+import { ScanEngine, CHANNELS } from '../js/core/scan-engine.js';
+import { colourCamera, luminance } from './color-camera.js';
 
 const require = createRequire(import.meta.url);
 const qrcode = require('../vendor/qrcode.js');
@@ -20,10 +23,10 @@ const EXPOSURE_MS = 16;
  * Films one camera frame of the screen at time t (ms).
  * @returns {Uint8ClampedArray} grey frame, (side + 2*ROOM)^2 pixels
  */
-function cameraFrame(plan, t, rng, shake, dark = NOISE.DARK)
+function cameraFrame(plan, t, rng, shake)
 {
-    const a = squaresToGrey(plan.frame(Math.floor(t / NOISE.PHASE_MS)), plan.total, SCALE, dark);
-    const b = squaresToGrey(plan.frame(Math.floor((t + EXPOSURE_MS) / NOISE.PHASE_MS)), plan.total, SCALE, dark);
+    const a = squaresToGrey(plan.frame(Math.floor(t / NOISE.PHASE_MS)), plan.total, SCALE);
+    const b = squaresToGrey(plan.frame(Math.floor((t + EXPOSURE_MS) / NOISE.PHASE_MS)), plan.total, SCALE);
     const side = a.side;
     const full = side + 2 * ROOM;
     const out = new Uint8ClampedArray(full * full).fill(120);
@@ -45,7 +48,7 @@ function cameraFrame(plan, t, rng, shake, dark = NOISE.DARK)
  * Films n frames with a slow random-walk hand shake.
  * @returns {{frames:Uint8ClampedArray[], side:number}} frames
  */
-function film(seed, n, shakeStep, dark = NOISE.DARK)
+function film(seed, n, shakeStep)
 {
     const m = matrixFromText(qrcode, TEXT);
     const plan = new FlickerSchedule(m, seed * 7919);
@@ -60,7 +63,7 @@ function film(seed, n, shakeStep, dark = NOISE.DARK)
             shake.x += rng() < 0.5 ? -1 : 1;
             shake.y += rng() < 0.5 ? -1 : 1;
         }
-        frames.push(cameraFrame(plan, t0 + k * CAMERA_MS, rng, shake, dark));
+        frames.push(cameraFrame(plan, t0 + k * CAMERA_MS, rng, shake));
     }
     return { frames: frames, side: Math.sqrt(frames[0].length) };
 }
@@ -80,7 +83,9 @@ function decode(grey, side)
         rgba[i * 4 + 3] = 255;
     }
     const r = jsQR(rgba, side, side, { inversionAttempts: 'attemptBoth' });
-    return r ? r.data : null;
+    // an empty text is a false find in noise (jsQR now and then "finds" a code in random
+    // dots): the real scanner ignores it too
+    return r && r.data ? r.data : null;
 }
 
 /**
@@ -293,7 +298,7 @@ const FAR = { W: 1280, H: 720, SIDE: 400, MIN_CROP: 200, FILL: 1.35, ZOOM_WHEN: 
  * scaled to SIDE x SIDE like the real scanner does.
  * @returns {Uint8ClampedArray} grey analysed frame
  */
-function farFrame(plan, box, t, crop, shake, rng, low = FAR.BLACK)
+function farFrame(plan, box, t, crop, shake, rng)
 {
     const n = plan.total;
     const a = plan.frame(Math.floor(t / NOISE.PHASE_MS));
@@ -313,7 +318,7 @@ function farFrame(plan, box, t, crop, shake, rng, low = FAR.BLACK)
                 let v = 60;                                   // the dark room around the screen
                 if (r >= 0 && r < n && c >= 0 && c < n)
                 {
-                    v = ((a[r * n + c] ? low : FAR.WHITE) + (b[r * n + c] ? low : FAR.WHITE)) / 2;
+                    v = ((a[r * n + c] ? FAR.BLACK : FAR.WHITE) + (b[r * n + c] ? FAR.BLACK : FAR.WHITE)) / 2;
                 }
                 acc += v;
             }
@@ -327,9 +332,8 @@ function farFrame(plan, box, t, crop, shake, rng, low = FAR.BLACK)
  * Runs the scanner from far away, with or without zooming in on the code like scanner.js.
  * @returns {{text:string|null, box:object|null}} what was read, and the first box found
  */
-function farScanner(frac, zoom, seed, shakeStep = 1.2, dark = NOISE.DARK)
+function farScanner(frac, zoom, seed, shakeStep = 1.2)
 {
-    const low = FAR.BLACK + (FAR.WHITE - FAR.BLACK) * dark / 255;      // a grey on the screen is a grey for the camera
     const plan = new FlickerSchedule(matrixFromText(qrcode, TEXT), seed * 131);
     const rng = seededRandom(seed);
     const s = frac * FAR.H;
@@ -342,7 +346,7 @@ function farScanner(frac, zoom, seed, shakeStep = 1.2, dark = NOISE.DARK)
     {
         shake.x += (rng() - 0.5) * shakeStep;
         shake.y += (rng() - 0.5) * shakeStep;
-        map.push(farFrame(plan, box, k * CAMERA_MS, crop, shake, rng, low));
+        map.push(farFrame(plan, box, k * CAMERA_MS, crop, shake, rng));
         if (map.count() >= NOISE.FRAMES && k % 3 === 0)
         {
             const text = decode(map.image(FAR.SIDE), FAR.SIDE);
@@ -449,31 +453,181 @@ test('TC-QR-12: the scan engine (the scanner\'s second thread) reads the code fr
     assert.equal(frozen.box, null);
 });
 
-test('TC-QR-13: the gentle flicker (white against grey) reads as fast as black, and a photo of it shows nothing', () =>
+
+// ---------------------------------------------------------------------
+//  The yellow code (the lecturer's gentle switch, decision 51)
+// ---------------------------------------------------------------------
+// A camera that sees colour (color-camera.js): light adds up, the phone may over-expose a
+// bright screen, colour is kept at half the resolution, noise. The scan engine reads RGBA.
+
+/** Reads an RGBA picture like the real scanner. */
+function readRgba(rgba, w, h)
 {
-    const GREY = NOISE.GENTLE_DARK;
+    const r = jsQR(rgba, w, h, { inversionAttempts: 'dontInvert' });
+    return r && r.data ? r.data : null;
+}
+
+/**
+ * Films a code that fills the picture with the colour camera.
+ * @returns {{frames:Uint8ClampedArray[], side:number}} RGBA frames
+ */
+function filmColour(seed, n, shakeStep, look, cam = { lumaNoise: 24, chromaNoise: 12 })
+{
+    const plan = new FlickerSchedule(matrixFromText(qrcode, TEXT), seed * 7919);
+    const rng = seededRandom(seed);
+    const camera = colourCamera(cam, rng);
+    const t0 = rng() * 10000;
+    const side = plan.total * SCALE + 2 * ROOM;
+    const scene = { plan: plan, look: look, box: { x: ROOM, y: ROOM, s: plan.total * SCALE } };
+    const shake = { x: 0, y: 0 };
+    const frames = [];
+    for (let k = 0; k < n; k++)
+    {
+        if (shakeStep > 0 && rng() < shakeStep)
+        {
+            shake.x += rng() < 0.5 ? -1 : 1;
+            shake.y += rng() < 0.5 ? -1 : 1;
+        }
+        frames.push(camera.shoot(scene, t0 + k * CAMERA_MS, { x: 0, y: 0, s: side }, shake, side));
+    }
+    return { frames: frames, side: side };
+}
+
+/**
+ * Feeds RGBA frames to the scan engine like the scanner does (a decode request every 3rd frame).
+ * @returns {{text:string|null, channel:string|null}} what was read, and in which picture
+ */
+function engineReads(frames, side, channels)
+{
+    const engine = new ScanEngine(side, readRgba, channels);
+    for (let k = 0; k < frames.length; k++)
+    {
+        const out = engine.handle({ rgba: frames[k], gen: 1, reset: k === 0, decode: k % 3 === 0 });
+        if (out !== null && out.ready && out.box !== null && out.text)
+        {
+            return { text: out.text, channel: out.channel };
+        }
+    }
+    return { text: null, channel: null };
+}
+
+/**
+ * One colour of RGBA pixels as a grey picture (an attacker may look at any colour).
+ * @param {Uint8ClampedArray} rgba - pixels
+ * @param {number} c - 0 red, 1 green, 2 blue, 3 brightness
+ * @returns {Uint8ClampedArray} grey
+ */
+function colourPlane(rgba, c)
+{
+    const g = new Uint8ClampedArray(rgba.length / 4);
+    for (let i = 0; i < g.length; i++)
+    {
+        g[i] = c < 3 ? rgba[i * 4 + c] : (299 * rgba[i * 4] + 587 * rgba[i * 4 + 1] + 114 * rgba[i * 4 + 2]) / 1000;
+    }
+    return g;
+}
+
+/**
+ * A code small in the picture (the back of the class), filmed in colour, read by the engine
+ * zooming in like scanner.js.
+ * @returns {{text:string|null, channel:string|null}} what was read, and in which picture
+ */
+function farColour(frac, seed, look, cam)
+{
+    const plan = new FlickerSchedule(matrixFromText(qrcode, TEXT), seed * 131);
+    const rng = seededRandom(seed);
+    const camera = colourCamera(cam, rng);
+    const s = frac * FAR.H;
+    const scene = { plan: plan, look: look, box: { x: (FAR.W - s) / 2 + 40, y: (FAR.H - s) / 2 - 25, s: s } };
+    const engine = new ScanEngine(FAR.SIDE, readRgba);
+    let crop = { x: (FAR.W - FAR.H) / 2, y: 0, s: FAR.H };
+    let reset = true;
+    const shake = { x: 0, y: 0 };
+    for (let k = 0; k < 4 * 30; k++)
+    {
+        shake.x += (rng() - 0.5) * 1.2;
+        shake.y += (rng() - 0.5) * 1.2;
+        const out = engine.handle({ rgba: camera.shoot(scene, k * CAMERA_MS, crop, shake, FAR.SIDE), gen: 1, reset: reset, decode: k % 3 === 0 });
+        reset = false;
+        if (out === null || !out.ready || out.box === null)
+        {
+            continue;
+        }
+        if (out.text)
+        {
+            return { text: out.text, channel: out.channel };
+        }
+        if (out.box.size < FAR.ZOOM_WHEN * FAR.SIDE)
+        {
+            const per = crop.s / FAR.SIDE;
+            const side = Math.max(FAR.MIN_CROP, out.box.size * FAR.FILL * per);
+            if (side <= 0.8 * crop.s)
+            {
+                crop = { x: crop.x + out.box.cx * per - side / 2, y: crop.y + out.box.cy * per - side / 2, s: side };
+                reset = true;
+            }
+        }
+    }
+    return { text: null, channel: null };
+}
+
+test('TC-QR-13: the yellow code is read in blue, near and from the back (also when the phone over-exposes the screen), and a photo of it shows nothing in any colour', () =>
+{
+    const yellow = NOISE.LOOKS.yellow;
     let near = 0;
-    for (let seed = 1; seed <= 6; seed++)
+    for (let seed = 1; seed <= 3; seed++)
     {
-        const steady = film(seed, TWO_SECONDS, 0, GREY);
-        const shaking = film(seed + 100, TWO_SECONDS, 0.3, GREY);
-        near += (ourScanner(steady.frames, steady.side) === TEXT ? 1 : 0) + (ourScanner(shaking.frames, shaking.side) === TEXT ? 1 : 0);
+        for (const shake of [0, 0.3])
+        {
+            const { frames, side } = filmColour(seed + (shake ? 100 : 0), TWO_SECONDS, shake, yellow);
+            const r = engineReads(frames, side);
+            near += r.text === TEXT && r.channel === CHANNELS.BLUE ? 1 : 0;
+        }
     }
-    assert.ok(near >= 11, 'near, within 2 s: decoded ' + near + '/12');
-    // from the back of the class, zoomed in, within 3 s
-    for (const frac of [0.2, 0.15])
+    assert.ok(near >= 5, 'near, within 2 s, in blue: ' + near + '/6');
+    // the back of the class (the code is 15% of the picture), a dark room: the phone over-exposes the screen x4
+    for (const seed of [1, 2])
     {
-        assert.equal(farScanner(frac, true, 1, 1.2, GREY).text, TEXT, 'code at ' + frac);
+        const r = farColour(0.15, seed, yellow, { lumaNoise: 16, chromaNoise: 8, overExpose: 4 });
+        assert.equal(r.text, TEXT, 'far, over-exposed, seed ' + seed);
+        assert.equal(r.channel, CHANNELS.BLUE);
     }
-    // the photo attacks of TC-QR-2 and TC-QR-3, on the grey code
-    for (let seed = 1; seed <= 4; seed++)
+    // the photo attacks of TC-QR-2 and TC-QR-3, in red, green, blue and brightness
+    for (let seed = 1; seed <= 3; seed++)
     {
-        const one = film(seed, 1, 0, GREY);
-        assert.equal(attackerReads(one.frames[0], one.side), false, 'one photo, seed ' + seed);
+        const one = filmColour(seed, 1, 0, yellow);
+        for (let c = 0; c < 4; c++)
+        {
+            assert.equal(attackerReads(colourPlane(one.frames[0], c), one.side), false, 'one photo, seed ' + seed + ', colour ' + c);
+        }
     }
     for (const k of [3, 10, 30])
     {
-        const many = film(k * 13 + 1, k, 0, GREY);
-        assert.equal(attackerReads(mergedPhoto(many.frames), many.side), false, k + ' joined photos');
+        const many = filmColour(k * 13 + 1, k, 0, yellow);
+        for (let c = 0; c < 4; c++)
+        {
+            const merged = mergedPhoto(many.frames.map((f) => colourPlane(f, c)));
+            assert.equal(attackerReads(merged, many.side), false, k + ' joined photos, colour ' + c);
+        }
     }
+});
+
+test('TC-QR-14: the engine chooses by itself: black in brightness, yellow in blue, also when the board switches during a scan; yellow is no flash by WCAG 2.3.1', () =>
+{
+    const black = filmColour(7, TWO_SECONDS, 0.3, NOISE.LOOKS.black);
+    assert.deepEqual(engineReads(black.frames, black.side), { text: TEXT, channel: CHANNELS.LUMA });
+    const yellow = filmColour(7, TWO_SECONDS, 0.3, NOISE.LOOKS.yellow);
+    assert.deepEqual(engineReads(yellow.frames, yellow.side), { text: TEXT, channel: CHANNELS.BLUE });
+    // brightness alone hardly sees the yellow code: that is why the engine also looks at blue
+    assert.equal(engineReads(yellow.frames, yellow.side, [CHANNELS.LUMA]).text, null);
+    // the lecturer switches from black to yellow while a student scans: the first second is
+    // black, then yellow; the engine is not told and still reads (in blue)
+    const switched = black.frames.slice(0, 30).concat(filmColour(8, TWO_SECONDS, 0.3, NOISE.LOOKS.yellow).frames);
+    assert.deepEqual(engineReads(switched.slice(25), black.side).channel, CHANNELS.BLUE);
+    assert.equal(engineReads(switched, black.side).text, TEXT);
+    // WCAG 2.3.1: a flash is a change of 10% of white or more, with the darker below 0.80
+    const step = (look) => Math.abs(luminance(look.light) - luminance(look.dark));
+    assert.ok(step(NOISE.LOOKS.yellow) < 0.1 && Math.min(luminance(NOISE.LOOKS.yellow.light), luminance(NOISE.LOOKS.yellow.dark)) >= 0.8,
+        'yellow: step ' + step(NOISE.LOOKS.yellow));
+    assert.ok(step(NOISE.LOOKS.black) >= 0.1, 'black is a flash (why the switch exists)');
 });

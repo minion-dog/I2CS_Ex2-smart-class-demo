@@ -31,11 +31,11 @@ The design stands on a few promises. Each has tests that fail if the promise bre
 | Level | What runs | How to run | Size |
 |---|---|---|---|
 | **Logic** | The pure functions of `web/js/core`, the prompts, the AI Worker. No browser, no network, no packages. | `npm test` | 123 tests, about 30 s |
-| **Camera simulation** | Inside the logic tests: the code is "filmed" by a simulated phone at 30 pictures a second, with sensor noise, a shaking hand and a small far code. Attacks: one photo, joined photos (3 to 90), a burst of 3, a frozen picture. The gentle colours (white against grey) are filmed and attacked too. | `npm test` | 13 of the 123 |
+| **Camera simulation** | Inside the logic tests: the code is "filmed" by a simulated phone at 30 pictures a second, with sensor noise, a shaking hand and a small far code. Attacks: one photo, joined photos (3 to 90), a burst of 3, a frozen picture. The yellow code (the gentle switch) is filmed by a camera that sees colour (light adds up, a phone that over-exposes the screen, colour at half the resolution) and attacked in red, green, blue and brightness. | `npm test` | 14 of the 124 |
 | **Rules** | The local server's rules, one action at a time: who may do what, and what each user is sent. The same checks as `firestore.rules`. | `python -m unittest server/test_server.py` | 23 tests, about 1 s |
 | **The real store and Firebase's rules** | A whole lesson with eight Google accounts (two lecturers, four students, a visitor, an address that is not verified) through the real store's own methods: the lecturers list, the class list, asking to join the class, the code and the scan, one phone per student, the class photo, comments and emojis, a question, the recorded lesson, homework with a PDF in pieces and five AI checks, the course page (the course's name, a recording link, a submission with a PDF, the AI's review kept for the student), the end of the lesson. Then what a cheater tries straight against the database. On GitHub it runs on **Google's own Firestore emulator with our `firestore.rules`**; on our computers on a pretend database in memory (`pretend-firestore.mjs`: Firestore's own limits, no rules), so the store's code runs on every commit. | `npm run test:real` (here); `npm run test:rules` (with the emulator: Java 21 and `firebase-tools`) | 128 checks here; 236 with the emulator |
 | **Automatic class** | 40 automatic students over real HTTP, all at once: sign in, register, mark themselves in the photo, comment, vote. Checks that everything is right and how long it took. | part of the rules tests (TC-SRV-23) | 240 requests in about 0.5 s |
-| **Automatic lesson in a browser** | A lecturer and students in a real browser go through whole lessons on the real pages: attendance, the big code, adding by hand, a new student who is not on the class list (added and taken out again), the photo (uploaded, taken by a computer camera, and the phone camera button), challenge, end of lesson, the appeal week, sheet and Excel, a second lesson on the same day (with the gentle flicker), comment, poll, recorded lesson, homework, a lesson left open, the demo alone, and the real sign-in page (Google's code is replaced by a few lines that act like it: the window closed, blocked, no connection, inside another app). The phone's camera is replaced by a moving picture of the board. | `npm run test:browser` (needs Playwright once) | 76 checks, about 1 minute |
+| **Automatic lesson in a browser** | A lecturer and students in a real browser go through whole lessons on the real pages: attendance, the big code, adding by hand, a new student who is not on the class list (added and taken out again), the photo (uploaded, taken by a computer camera, and the phone camera button), challenge, end of lesson, the appeal week, sheet and Excel, a second lesson on the same day (with the gentle yellow flicker, read by the browser's real video path), comment, poll, recorded lesson, homework, a lesson left open, the demo alone, and the real sign-in page (Google's code is replaced by a few lines that act like it: the window closed, blocked, no connection, inside another app). The phone's camera is replaced by a moving picture of the board. | `npm run test:browser` (needs Playwright once) | 76 checks, about 1 minute |
 | **Real mode in browsers** | The live site's real mode (the real store) on four devices: two lecturers' computers and a phone that two students use. Google's sign-in and database are replaced by stand-ins (`web/test/browser/fake-firebase/`); one pretend database in the test is shared by every device. The lecturer signs in, adds a lecturer by e-mail; a student who is not on the class list asks to join and is added with one press (his page goes on by itself); he scans the flickering code; a second account on the same phone is refused; removing the first frees the phone; a new student is added by hand; the lesson ends through the page's own question box. A planted broken lock makes two checks fail. | `npm run test:real-browser` | 18 checks, about 40 s |
 | **Course page** | The changes of 29 Nov in a real browser: the class photo as a pop-up (closing keeps unsaved boxes, saving closes it, the button counts who marked); a student who lands on his course page after registering, the line that sends him to the photo and back; a lesson's recording link (a page-code link is refused), summary, transcript and a question; the course's name; an assignment with a file and a PDF: the AI's review of what was submitted, kept after a reload, never on the lecturer's page, and no ID, e-mail or phone in any request the faked AI got. | `npm run test:course` | 31 checks, about 30 s |
 | **Two devices** | The lecturer's PC and two phones are separate browsers that share only the network, with the real local server over HTTPS: one day with two lessons, the class photo in its pop-up, the course page. | `npm run test:devices` | 19 checks, about 25 s |
@@ -181,15 +181,16 @@ Measured:
 | What | Result | Where |
 |---|---|---|
 | The scanner reads a filmed code | under 2 s; 3 s from far with zoom | camera simulation |
-| The smallest code that is read | 10% of the picture's height | camera simulation |
+| The smallest code that is read | 10% of the picture's height (the grey camera); 15% of a 720p picture with the colour camera, which has real pixels | camera simulation |
 | A photo, joined photos, a burst | never read | camera simulation |
 | Standard code readers on 150 live pictures | 0 of 150 | checked while designing, with two well-known open readers |
 | 40 students, 240 requests | about 0.5 s | TC-SRV-23 |
 | Counting 43 people in a photo, in the browser | 2.7 s | the published site, 25 Nov |
+| The numbers of a 76 to 94 minute lesson | 3 to 15 ms | nine real lessons |
 
-**A gentler flicker, measured before it was built (29 Nov).** A second AI suggested white against a
-light grey instead of black. `tools/flicker_measure.mjs` films each colour with the simulated camera.
-A cell is "runs read · median time"; a run is given 3 s near and 4 s from far.
+**A gentler flicker: the first measurement (29 Nov, decision 36).** A second AI suggested white against
+a light grey instead of black. `tools/flicker_measure.mjs` filmed each grey with the grey camera of the
+logic tests. A cell is "runs read · median time"; a run is given 3 s near and 4 s from far.
 
 | The seat | Black (the default) | Grey 128 (the switch) | Grey 158, #9E9E9E (the suggestion) |
 |---|---|---|---|
@@ -201,10 +202,41 @@ A cell is "runs read · median time"; a run is given 3 s near and 4 s from far.
 | 15% of the picture, a noisy camera | 6/6 · 1.7 s | 0/6 | 0/6 |
 | 10% of the picture, a noisy camera | 6/6 · 3.5 s | 0/6 | 0/6 |
 
-What we took from it: the grey costs nothing in a normal room, and it costs distance when the camera
-is noisy. So grey 128 is a switch and black stays the default ([decision 36](11_DECISIONS.md)).
-The simulation does not show a real phone that over-exposes a bright screen; real phones were not tried with the grey code yet.
-| The numbers of a 76 to 94 minute lesson | 3 to 15 ms | nine real lessons |
+So grey 128 became a switch and black stayed the default. Then real phones tried it (Maor and Noam,
+29 Nov): the grey code was not read, and the flicker still hurt. The grey camera did not know why.
+
+**The second measurement: a camera that sees colour (29 Nov, decision 51).** Maor's idea: a bright
+colour the phone can find, read as black by the scanner. Yellow is almost as bright as white but has no
+blue. The script now films with `web/test/color-camera.js`: light adds up in linear units, a phone in
+a dark room over-exposes the bright screen (x4), colour is kept at half the resolution (as phones send
+video), and there is noise per camera pixel. The real scan engine reads it (brightness and blue, it
+chooses). A 720p camera; a cell is "runs read · median time", and where it was read.
+
+| The seat | Black | Grey 128 (the old switch) | Yellow (the new switch) | Yellow, brightness only |
+|---|---|---|---|---|
+| Near, a steady hand | 12/12 · 0.8 s (brightness) | 12/12 · 0.8 s | 12/12 · 0.8 s (blue) | 0/12 |
+| Near, a shaking hand | 12/12 · 0.8 s | 12/12 · 0.8 s | 12/12 · 0.9 s (blue) | 1/12 |
+| Near, a shaking hand, a noisy camera (a dim room) | 12/12 · 0.8 s | 12/12 · 0.8 s | 12/12 · 0.8 s (blue) | 0/12 |
+| 15% of the picture, a lit room | 5/6 · 1.7 s | 6/6 · 1.7 s | 6/6 · 1.7 s (blue) | 0/6 |
+| 15% of the picture, a dark room: the screen over-exposed x4 | 5/6 · 1.7 s | **0/6** | **6/6 · 1.8 s** (blue) | 0/6 |
+| 15%, over-exposed x4, a noisy camera | 5/6 · 1.7 s | **0/6** | **6/6 · 1.7 s** (blue) | 0/6 |
+| 10% of the picture (the very back), any of these | 0/6 | 0/6 | 0/6 | 0/6 |
+
+What we took from it:
+- **Why the grey failed:** an over-exposed screen turns grey 128 almost white, so its flicker is gone.
+  Yellow has no blue, so its blue stays dark like black: in the blue picture it reads as well as black.
+- **Brightness alone cannot read yellow** (0 of 12 near): this is why the engine also looks at blue.
+  For black the engine keeps reading in brightness, as before (the one black run of six not read
+  from far is not read by brightness alone either: the same seed, not the new engine).
+- **To the eye** (`node tools/flicker_measure.mjs eyes`, WCAG 2.3.1 counts a "flash" when the
+  brightness changes by 10% of white or more and the darker side is below 0.80): black steps 100%,
+  grey 128 steps 78%: both are flashes. Yellow against the dimmed white steps 0.1%, both sides at 0.93:
+  not a flash. What is left is a change of colour, which the eye follows much less than brightness.
+- **The limit:** this camera has real pixels, so a code that is 10% of a 720p picture (2.5 pixels a
+  square) is read in no colour; the scanner asks the phone for 1080p, where 10% of the picture gets
+  the pixels that 15% gets here, and the zoom (+) adds more. The camera does not know how a real
+  projector shows yellow (some brighten white, which makes yellow look darker: a softer flicker than
+  black, not none). Real phones in a real class decide; until then black stays the default.
 
 ## 8. Checks by hand, and what is not covered
 

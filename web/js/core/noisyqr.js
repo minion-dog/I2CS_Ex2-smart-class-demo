@@ -6,7 +6,8 @@
 // (HDR, night mode), which is averaging, so photos could be read. Here
 // the QR is hidden in HOW FAST each square changes, not in its colour:
 //
-//   * every square shows a random colour (black or white);
+//   * every square shows a random colour (black or white; with the gentle
+//     switch yellow or white, see NOISE.LOOKS);
 //   * a DARK square of the QR keeps its random colour for HOLD phases;
 //   * a LIGHT square (and the quiet border) gets a new random colour
 //     every phase.
@@ -34,13 +35,19 @@ export const NOISE = Object.freeze({
     QUIET_ZONE: 2,             // flickering border in squares (2 is enough for our readers; bigger squares)
     DARK: 0,
     LIGHT: 255,
-    // "Gentle flicker" (the lecturer's switch): white against a middle grey instead of black.
-    // To the eye the step is about half as strong. Measured with the camera simulation
-    // (29 Nov 2026, tools/flicker_measure.mjs): with a normal camera grey 128 reads as fast as
-    // black from every seat, and a lighter grey (158, the first suggestion) takes twice as long
-    // from the very back. With a noisy camera (a dim room) grey 128 reads only to about half
-    // the distance of black. So black stays the default, and the grey is the lecturer's choice.
-    GENTLE_DARK: 128
+    // The colours of the board, [red, green, blue]. "black" is the default. "yellow" is the
+    // lecturer's gentle switch (decision 51, Maor's idea, 29 Nov 2026): yellow is almost as
+    // bright as white, so to the eye the flicker is a soft colour shimmer, not a flash; but
+    // yellow has no blue, so in the blue colour of the camera picture it is as dark as black,
+    // and the scanner reads it there (core/scan-engine.js). Its white is dimmed a little
+    // (246, 246, 255), so on a normal screen the two are exactly as bright: what is left
+    // is the colour change. (Before, the switch showed grey 128: on real phones it was not
+    // read, and the flicker still hurt. A phone over-exposes a bright screen, and a grey
+    // then looks white to it; the blue of yellow stays dark, like black.)
+    LOOKS: Object.freeze({
+        black: Object.freeze({ dark: Object.freeze([0, 0, 0]), light: Object.freeze([255, 255, 255]) }),
+        yellow: Object.freeze({ dark: Object.freeze([255, 255, 0]), light: Object.freeze([246, 246, 255]) })
+    })
 });
 
 // ---------------------------------------------------------------------
@@ -141,7 +148,7 @@ export class FlickerSchedule
  * @param {Uint8Array} squares - total*total values, 1 = black
  * @param {number} total - squares per side (border included)
  * @param {number} scale - pixels per square
- * @param {number} [dark] - the grey level of a "black" square (NOISE.GENTLE_DARK for the gentle flicker)
+ * @param {number} [dark] - the grey level of a "black" square (measurements try other greys)
  * @returns {{side:number, pixels:Uint8ClampedArray}} the image
  */
 export function squaresToGrey(squares, total, scale, dark = NOISE.DARK)
@@ -192,8 +199,28 @@ export class ChangeMap
         this.last = null;
         this.diffs = [];
         this.sum = new Float64Array(this.length);
+        this.meanCache = null; // the mean change per pixel, until the next frame
         this.cx = 0;           // where the current frame sits relative to the first one
         this.cy = 0;
+    }
+
+    /**
+     * The mean change per pixel (computed once per frame: the box, the spread and the
+     * picture of one decode all use it).
+     * @returns {Float32Array} grey levels per pixel
+     */
+    means()
+    {
+        if (this.meanCache === null)
+        {
+            const n = Math.max(1, this.diffs.length);
+            this.meanCache = new Float32Array(this.length);
+            for (let i = 0; i < this.length; i++)
+            {
+                this.meanCache[i] = this.sum[i] / n;
+            }
+        }
+        return this.meanCache;
     }
 
     /**
@@ -212,6 +239,7 @@ export class ChangeMap
             this.reset();
         }
         const frame = Uint8ClampedArray.from(grey);
+        this.meanCache = null;
         if (this.last !== null)
         {
             const s = bestShift(frame, this.last, this.side);
@@ -295,13 +323,8 @@ export class ChangeMap
      */
     activeBox()
     {
-        const n = Math.max(1, this.diffs.length);
         const side = this.side;
-        const mean = new Float32Array(this.length);
-        for (let i = 0; i < this.length; i++)
-        {
-            mean[i] = this.sum[i] / n;
-        }
+        const mean = this.means();
         const t = Math.max(MIN_SIGNAL, ACTIVE_LEVEL * percentile(mean, 0.99));
         // counts per column and per row (no big lists: this runs often on phones)
         const xs = new Uint32Array(side);
@@ -329,22 +352,17 @@ export class ChangeMap
     }
 
     /**
-     * Builds the black-and-white image a QR reader can read: little change = black,
-     * much change = white. Steps: find the code's box, stretch (2nd..98th percentile
-     * inside the box), blur, Otsu threshold inside the box. Outside the box = black.
+     * How the change spreads inside the code's box: the squares that change least (2nd
+     * percentile) and most (98th). hi - lo is how strongly the code flickers in this picture:
+     * the scan engine compares it between brightness and blue.
      * @param {number} side - width = height in pixels
-     * @param {object|null} [box] - activeBox() when the caller already has it (saves time on phones)
-     * @returns {Uint8ClampedArray} 0 or 255 per pixel
+     * @param {object|null} box - activeBox()
+     * @returns {{mean:Float32Array, inside:Uint8Array, lo:number, hi:number}} the spread
      */
-    image(side, box)
+    spread(side, box)
     {
-        const n = Math.max(1, this.diffs.length);
-        const mean = new Float32Array(this.length);
-        for (let i = 0; i < this.length; i++)
-        {
-            mean[i] = this.sum[i] / n;
-        }
-        const inside = this.boxMask(side, box === undefined ? this.activeBox() : box);
+        const mean = this.means();
+        const inside = this.boxMask(side, box);
         const values = [];
         for (let i = 0; i < this.length; i++)
         {
@@ -353,9 +371,25 @@ export class ChangeMap
                 values.push(mean[i]);
             }
         }
-        const lo = percentile(values, 0.02);
-        const hi = percentile(values, 0.98);
-        const span = Math.max(hi - lo, 1e-6);
+        return { mean: mean, inside: inside, lo: percentile(values, 0.02), hi: percentile(values, 0.98) };
+    }
+
+    /**
+     * Builds the black-and-white image a QR reader can read: little change = black,
+     * much change = white. Steps: find the code's box, stretch (2nd..98th percentile
+     * inside the box), blur, Otsu threshold inside the box. Outside the box = black.
+     * @param {number} side - width = height in pixels
+     * @param {object|null} [box] - activeBox() when the caller already has it (saves time on phones)
+     * @param {object} [range] - spread(side, box) when the caller already has it
+     * @returns {Uint8ClampedArray} 0 or 255 per pixel
+     */
+    image(side, box, range)
+    {
+        const r = range || this.spread(side, box === undefined ? this.activeBox() : box);
+        const mean = r.mean;
+        const inside = r.inside;
+        const lo = r.lo;
+        const span = Math.max(r.hi - lo, 1e-6);
         const img = new Float32Array(this.length);
         for (let i = 0; i < this.length; i++)
         {
