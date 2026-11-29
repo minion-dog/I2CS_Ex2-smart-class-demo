@@ -56,6 +56,7 @@ The live site runs in **demo mode**: no accounts, and the data stays in your bro
 | The lecturer's side, alone | "Enter as the lecturer" → "Start lesson" → "Demo: sample students" → "Demo: a sample photo" → "Save and show to students" → "Did you understand?" |
 | The student's side, alone | Choose a name → "Sign in" → "New practice lesson (no scanning)" → tap yourself in the photo |
 | Both together | Two windows of the same browser. In the student's window: "Demo: register for the open lesson with no scan" |
+| Something else, from the beginning | "Demo: remove the sample students" in the lesson, or "Start the demo over" at the top of every page |
 | Real phones that scan a real screen | The local server: double-click `Start LAN Server.bat` (needs Python 3). Steps: [setup guide](docs/SETUP_HE.md), part 2 |
 | The real course (Google sign-in, cloud database, AI) | [Setup guide](docs/SETUP_HE.md), part 3 |
 
@@ -131,8 +132,10 @@ More: [components](docs/05_COMPONENTS.md), [decisions](docs/11_DECISIONS.md).
 |---|---|---|
 | Logic, with a simulated phone camera and photo attacks | `npm test` | 96 of 96 |
 | Rules of the local server, with 40 automatic students at once | `cd server && python -m unittest` | 22 of 22 |
-| Automatic lessons in a real browser (a lecturer and students; the camera is a moving picture of the board) | `npm run test:browser` | 61 of 61 checks |
+| Automatic lessons in a real browser (a lecturer and students; the camera is a moving picture of the board) | `npm run test:browser` | 64 of 64 checks |
 | One day with two lessons on separate devices and the real local server | `npm run test:devices` | 18 of 18 checks |
+| Phone-size screens: every control that is shown can be reached | `npm run test:reach` | 29 of 29 checks |
+| An update: a browser that holds the old version gets the new one | `npm run test:update` | 4 of 4 checks |
 | Planted bugs: a test must catch each | `python tools/planted_bugs.py` | 11 of 11 caught |
 
 **One command runs them and keeps a short report:** `npm run report` (add `-- --all` for the planted bugs).
@@ -140,7 +143,7 @@ It measures the time of each suite, names the tests that failed, and adds a row 
 [docs/test-reports](docs/test-reports/README.md), so every run can be compared with the runs before it.
 GitHub runs the same command on every push ([the workflow](.github/workflows/tests.yml)).
 
-The two browser suites need Playwright once: `npm i --no-save playwright && npx playwright install chromium`.
+The four browser suites need Playwright once: `npm i --no-save playwright && npx playwright install chromium`.
 What each promise is proven by: [testing strategy](docs/08_TESTING_STRATEGY.md).
 
 ## Repository map

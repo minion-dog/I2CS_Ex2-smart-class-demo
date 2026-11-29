@@ -18,8 +18,10 @@ One website for a physical lesson, with the five features of the assignment:
 |---|---|
 | Logic tests | 96 of 96 |
 | Rules tests, including 40 automatic students at once | 22 of 22 |
-| Automatic lessons in a real browser (a lecturer and students, the camera replaced by a picture of the board) | 61 of 61 checks |
+| Automatic lessons in a real browser (a lecturer and students, the camera replaced by a picture of the board) | 64 of 64 checks |
 | One day with two lessons on separate devices and the real local server | 18 of 18 checks |
+| Every control on a phone-size screen can be reached | 29 of 29 checks |
+| An update of the site in a browser that still holds the old version | 4 of 4 checks |
 | Eleven planted bugs | 11 of 11 caught |
 | A photo, joined photos, a film sent to a friend | Never registered |
 | Real phones | The scanner reads the code; a normal camera sees blur |
@@ -58,6 +60,7 @@ The full list, with dates and costs: [decision log](11_DECISIONS.md).
 - **Test like a cheater and like a crowd.** A photo attack changed the code's design; 40 automatic students found a limit of 5 connections.
 - **Less is easier to defend.** Removing the Android app and the lecturer's AI review made the project smaller and each part clearer.
 - **Use it as the user would, on the user's device.** Every test passed, and still a student did not know whether he could leave, and a lecturer needed an e-mail to add a name. We found it only by using a phone like a student. Then we wrote tests for exactly that.
+- **A test that starts clean does not test an update.** Every suite passed, on our computer and on GitHub, and two minutes after we published no button worked on the one browser that mattered: it still held files of the old version and mixed them with the new ones. All our tests began with an empty browser. Now one suite begins with yesterday's version in the browser, and the site repairs a mixed page by itself.
 - **Make the pictures of the manual by a script.** The pictures showed that the "big code" was small. A picture taken by hand a month ago would not have.
 - **Decide who decides.** The computer counts and flags; a person decides. This made the rules simple.
 - **AI writes fast, so the checks are our job.** Every step the AI did is in [AI_USAGE.md](AI_USAGE.md), with how we checked it.

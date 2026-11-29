@@ -39,7 +39,7 @@ With no internet: [SmartClass_slides.pdf](slides/SmartClass_slides.pdf), the sam
 
 1. **SmartClass**: one line ("one site for the lesson: attendance, comments, polls, lesson report, homework check"), our names, a QR to the site.
 2. **How it is built**: the block diagram of [05_COMPONENTS.md](05_COMPONENTS.md).
-3. **How we know it works**: 96 + 22 tests · 40 automatic students · lessons in a real browser (61 checks) · one day on separate devices (18 checks) · 11 planted bugs caught · a photo never registers.
+3. **How we know it works**: 96 + 22 tests · 40 automatic students · lessons in a real browser (64 checks) · one day on separate devices (18 checks) · 11 planted bugs caught · a photo never registers.
 4. **Questions**: a QR to the repository.
 
 ## 4. If something fails

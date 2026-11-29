@@ -27,6 +27,20 @@ export function startPage(role)
     if (demoMode())
     {
         document.getElementById('demo-banner').hidden = false;
+        // "Start the demo over", on every page: whoever tries the site can always begin again.
+        // (The button is missing in a page that the browser kept from before it existed.)
+        const again = document.getElementById('demo-again');
+        if (again)
+        {
+            again.onclick = async () =>
+            {
+                if (confirm(t('demoAgainAsk')))
+                {
+                    await store.resetDemo();
+                    await store.signOut();          // the guard below then opens the sign-in page
+                }
+            };
+        }
     }
     if (lanMode())
     {
@@ -35,9 +49,13 @@ export function startPage(role)
         banner.textContent = t('lanBanner');
         banner.hidden = false;
     }
-    if ('serviceWorker' in navigator && location.protocol === 'https:')
+    // The service worker is registered by js/update.js, which every page loads first.
+    // A page that the browser kept from before that script existed gets it here.
+    if (!window.scUpdate)
     {
-        navigator.serviceWorker.register('sw.js').catch(() => {});
+        const script = document.createElement('script');
+        script.src = 'js/update.js';
+        document.head.appendChild(script);
     }
     return new Promise((resolve) =>
     {

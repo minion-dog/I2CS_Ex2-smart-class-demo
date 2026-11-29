@@ -7,6 +7,8 @@
     "test:browser": "node web/test/browser/lesson.cjs",
     "serve": "cd web && python3 -m http.server 8000",
     "test:devices": "node web/test/browser/two-devices.cjs",
-    "report": "node tools/test_report.cjs"
+    "report": "node tools/test_report.cjs",
+    "test:update": "node web/test/browser/update.cjs",
+    "test:reach": "node web/test/browser/reach.cjs"
   }
 }
