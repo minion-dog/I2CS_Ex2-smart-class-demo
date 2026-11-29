@@ -169,8 +169,8 @@ export function straighten(rgba, side, corners)
 
 /**
  * The dark blob that looks most like the ring: not touching the picture's edge, a square box,
- * a hole in the middle, the right part of its box covered. Dark pixels are joined by their four
- * neighbours (one pass with a union-find, then the sizes).
+ * a hole in the middle, the right part of its box covered; of those, the one with the biggest
+ * box. Dark pixels are joined by their four neighbours (one pass with a union-find, then the sizes).
  * @param {Uint8Array} img - h x h brightness
  * @param {number} h - side
  * @param {number} level - dark is at or below this
@@ -280,9 +280,11 @@ function bestRing(img, h, level)
         {
             continue;
         }
-        if (best === null || s.area > best.area)
+        // the ring holds the code inside it, so it has the biggest box (the dark squares of a
+        // black-and-white code can join into a blob with more dark pixels than the ring)
+        if (best === null || w * ht > best.boxArea)
         {
-            best = { area: s.area, extremes: [s.tl, s.tr, s.br, s.bl] };
+            best = { area: s.area, boxArea: w * ht, extremes: [s.tl, s.tr, s.br, s.bl] };
         }
     }
     return best;
