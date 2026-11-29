@@ -31,6 +31,7 @@
 // Needs Playwright once:  npm i --no-save playwright && npx playwright install chromium
 
 const { chromium, devices } = require('playwright');
+const { answerQuestions } = require('./answer.cjs');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -231,6 +232,7 @@ async function main()
     const site = await serve();
     const browser = await chromium.launch();
     const ctx = await browser.newContext({ acceptDownloads: true });
+    await answerQuestions(ctx);
     const errors = [];
     const aiCalls = [];
     // No outside service is called: the face finder's model and the AI are cut off or faked.
@@ -257,7 +259,13 @@ async function main()
     const emails = students.map((x) => x.email);
     await first.close();
     const L = await enter(ctx, site.url, null, errors);
-    L.on('dialog', (d) => d.accept());
+    // A browser pop-up must never be used: some browsers block it and answer "no" by themselves.
+    // Here it is answered "no" the same way, and counted as an error.
+    L.on('dialog', (d) =>
+    {
+        errors.push('a browser pop-up: ' + d.message());
+        d.dismiss();
+    });
 
     // ------------------------------------------------------------ 1. attendance
     scene = 'attendance';
@@ -369,6 +377,25 @@ async function main()
     await S2.waitForSelector('#face-step:not([hidden])');
     check('a classmate sees that box as taken', await S2.locator('#face-pick-view .fv-box.taken').count() === 1);
     const stored = () => L.evaluate(() => JSON.stringify(localStorage).includes('data:image'));
+    // the question before ending is a box of the page, so a browser that blocks pop-ups still
+    // asks it; "Cancel" keeps the lesson open
+    await L.evaluate(() =>
+    {
+        window.__askByHand = true;
+    });
+    await L.click('#end-session');
+    await L.waitForSelector('dialog.ask[open]');
+    const question = await L.textContent('dialog.ask .ask-text');
+    const yesWords = await L.textContent('dialog.ask .ask-yes');
+    await L.click('dialog.ask .ask-no');
+    await L.waitForSelector('dialog.ask', { state: 'detached' });
+    check('"End the lesson" asks in a box of the page, with the lesson\'s name; "Cancel" keeps the lesson open',
+        question.includes(await L.textContent('#hero-title')) && yesWords === await L.textContent('#end-session')
+        && await L.isVisible('#end-session') && await L.isVisible('#qr'));
+    await L.evaluate(() =>
+    {
+        window.__askByHand = false;
+    });
     await L.click('#end-session');
     await L.waitForSelector('#photo-kept:not([hidden])');
     check('after the lesson the photo is kept for appeals, and the screen says until when', await stored()

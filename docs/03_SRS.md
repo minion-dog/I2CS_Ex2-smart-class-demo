@@ -134,6 +134,7 @@ a summary and report of the recorded lesson, and a homework check before submitt
 | G-10 | make a lecturer of any Google account by its e-mail, from the lecturer's page (add and remove); never let a lecturer remove himself; accept an e-mail only when Google verified that the account owns it. | C | TC-STF-1..3; TC-WRK-8; the real store's story (emulator) |
 | G-11 | open the real system by default, with one press to a demo that needs no account; on a failed sign-in say in one sentence what happened and what to do (the window was closed or blocked, the page is inside another app, no connection, the site is not allowed). | I | TC-SGN-1, 2; browser (the real sign-in page) |
 | G-12 | show on the page, in words, what the server refused or could not do (a phone has no console). | I | browser (the real sign-in page, no connection) |
+| G-13 | ask "are you sure?" in a box of the page, never with the browser's own pop-up, so that a browser that blocks pop-ups still asks (and the action is still possible). | C | browser (a pop-up counts as an error; "Cancel" keeps the lesson) |
 
 ## 4. What is stored
 

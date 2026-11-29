@@ -66,6 +66,58 @@ export function fill(parent, ...children)
 }
 
 /**
+ * Asks a yes/no question INSIDE the page, before an action that cannot be taken back.
+ * WHY not the browser's own confirm(): some browsers block it and answer "no" by
+ * themselves (the browser pane of the Claude app, some in-app browsers on phones), so a
+ * button such as "End the lesson" did nothing and said nothing (found 29 Nov 2026).
+ * The question is a <dialog> of the page: the "yes" button says what it does, Esc or the
+ * other button is "no".
+ * @param {string} text - the question (a new line is kept)
+ * @param {string} yes - the words of the button that does it, e.g. "End the lesson"
+ * @param {string} no - the words of the button that does nothing, e.g. "Cancel"
+ * @returns {Promise<boolean>} true when the user chose "yes"
+ */
+export function ask(text, yes, no)
+{
+    const dialog = document.createElement('dialog');
+    if (typeof dialog.showModal !== 'function')
+    {
+        return Promise.resolve(window.confirm(text));      // a browser with no <dialog> (very old)
+    }
+    return new Promise((resolve) =>
+    {
+        let done = false;
+        const answer = (value) =>
+        {
+            if (done)
+            {
+                return;
+            }
+            done = true;
+            if (dialog.open)
+            {
+                dialog.close();
+            }
+            dialog.remove();
+            resolve(value);
+        };
+        const yesButton = el('button', { class: 'ask-yes', type: 'button', text: yes, onclick: () => answer(true) });
+        const noButton = el('button', { class: 'secondary ask-no', type: 'button', text: no, onclick: () => answer(false) });
+        dialog.className = 'ask';
+        dialog.setAttribute('aria-label', text);
+        dialog.append(el('p', { class: 'ask-text', text: text }), el('div', { class: 'row ask-buttons' }, [yesButton, noButton]));
+        dialog.addEventListener('cancel', (ev) =>
+        {
+            ev.preventDefault();
+            answer(false);                                   // Esc
+        });
+        document.body.append(dialog);
+        dialog.showModal();
+        noButton.focus();                                    // Enter alone never does the action
+    });
+}
+
+/**
  * Shows a short message at the bottom of the screen.
  * @param {string} text - message
  * @param {string} [kind] - 'ok' | 'warn' | 'error'

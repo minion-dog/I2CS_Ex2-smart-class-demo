@@ -453,7 +453,8 @@ const STRINGS = {
         newStudentAdd: 'הוספה לכיתה וסימון נוכחות',
         newStudentNeed: 'כתבו שם ודוא"ל תקין, לדוגמה name@gmail.com',
         newStudentAdded: '✓ {name} נוסף לרשימת הכיתה וסומן נוכח. מעכשיו הוא נכנס עם Google כמו כולם.',
-        newStudentKnown: '✓ {name} כבר ברשימת הכיתה, ולכן רק סומן נוכח.'
+        newStudentKnown: '✓ {name} כבר ברשימת הכיתה, ולכן רק סומן נוכח.',
+        askReplace: 'להחליף'
     },
     en: {
         appName: 'SmartClass',
@@ -902,7 +903,8 @@ const STRINGS = {
         newStudentAdd: 'Add to the class and mark present',
         newStudentNeed: 'Type a name and a valid e-mail, for example name@gmail.com',
         newStudentAdded: '✓ {name} was added to the class list and marked present. From now on this student signs in with Google like everyone.',
-        newStudentKnown: '✓ {name} is already on the class list, so the student was only marked present.'
+        newStudentKnown: '✓ {name} is already on the class list, so the student was only marked present.',
+        askReplace: 'Replace'
     }
 };
 

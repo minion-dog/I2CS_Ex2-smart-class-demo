@@ -18,6 +18,7 @@
 // Run:  npm run test:devices      (needs Python 3 and Playwright with Chromium)
 
 const { chromium } = require('playwright');
+const { answerQuestions } = require('./answer.cjs');
 const { spawn } = require('child_process');
 const fs = require('fs');
 const net = require('net');
@@ -139,6 +140,7 @@ async function startServer()
 async function device(browser, size, who, errors)
 {
     const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport: size, serviceWorkers: 'block' });
+    await answerQuestions(ctx);
     await ctx.route(/jsdelivr|storage\.googleapis|generativelanguage/, (r) => r.abort());
     await ctx.route('**/js/ai-key.local.js', (r) => r.fulfill({ contentType: 'text/javascript', body: "export const GEMINI_KEY = '';" }));
     const page = await ctx.newPage();

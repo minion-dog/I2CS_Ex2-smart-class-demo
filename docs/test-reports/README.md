@@ -6,16 +6,16 @@ measures the time, and adds one row here. GitHub runs the same command on every 
 
 ## Last run: everything passes
 
-- **When:** 2026-11-29 06:37 UTC · **code:** `0adcc69+` (the commit, and changes not committed yet)
-- **Logic:** 106 of 106 in 27 s
-- **Local server:** 22 of 22 in 1.2 s
+- **When:** 2026-11-29 07:29 UTC · **code:** `334d4f8+` (the commit, and changes not committed yet)
+- **Logic:** 106 of 106 in 28 s
+- **Local server:** 22 of 22 in 1.3 s
 - **Real store:** 103 of 103 in 0.1 s
-- **Browser lessons:** 75 of 75 in 71 s
-- **Two devices:** 18 of 18 in 27 s
-- **Phone screen:** 29 of 29 in 61 s
-- **Update:** 4 of 4 in 18 s
+- **Browser lessons:** 76 of 76 in 71 s
+- **Two devices:** 18 of 18 in 29 s
+- **Phone screen:** 29 of 29 in 62 s
+- **Update:** 4 of 4 in 19 s
 - **Warnings printed by the tools:** 0
-- **Against the run before:** Two devices: 2 → 18 checks. Two devices: all pass again (1 failed before).
+- **Against the run before:** Browser lessons: 75 → 76 checks.
 
 ## Every run (newest first)
 
@@ -23,6 +23,7 @@ A cell is "passed/all · time". "–" means the suite was not part of that run (
 
 | When (UTC) | Code | Logic | Local server | Real store | Browser lessons | Two devices | Phone screen | Update | Planted bugs | Warnings | All together |
 |---|---|---|---|---|---|---|---|---|---|---|---|
+| 2026-11-29 07:29 | `334d4f8+` | 106/106 · 28 s | 22/22 · 1.3 s | 103/103 · 0.1 s | 76/76 · 71 s | 18/18 · 29 s | 29/29 · 62 s | 4/4 · 19 s | – | 0 | 3 min 29 s |
 | 2026-11-29 06:37 | `0adcc69+` | 106/106 · 27 s | 22/22 · 1.2 s | 103/103 · 0.1 s | 75/75 · 71 s | 18/18 · 27 s | 29/29 · 61 s | 4/4 · 18 s | – | 0 | 3 min 25 s |
 | 2026-11-29 06:23 | `5d854f9+` | 106/106 · 26 s | 22/22 · 1.3 s | 103/103 · 0.1 s | 75/75 · 70 s | **1/2 ✗** · 32 s | 29/29 · 61 s | 4/4 · 18 s | – | 0 | 3 min 29 s |
 | 2026-11-29 04:12 | `c44db30+` | 96/96 · 30 s | 22/22 · 1.3 s | – | 66/66 · 70 s | 18/18 · 23 s | 29/29 · 61 s | 4/4 · 18 s | – | 0 | 3 min 24 s |
