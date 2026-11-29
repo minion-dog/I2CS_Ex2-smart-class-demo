@@ -17,7 +17,7 @@ One website for a physical lesson, with the five features of the assignment:
 
 | Check | Result |
 |---|---|
-| Logic tests | 126 of 126 |
+| Logic tests | 131 of 131 |
 | Rules tests, including 40 automatic students at once | 23 of 23 |
 | The real store and Firebase's rules on Google's own emulator (a whole lesson with ten accounts, and every cheat) | 236 checks on GitHub |
 | The live site's real mode on four devices, Google replaced by stand-ins | 18 of 18 checks |
@@ -26,7 +26,7 @@ One website for a physical lesson, with the five features of the assignment:
 | The class photo pop-up, the course page and the AI's review (no ID reaches the AI) | 31 of 31 checks |
 | Every control on a phone-size screen can be reached | 33 of 33 checks |
 | An update of the site in a browser that still holds the old version | 4 of 4 checks |
-| Twenty planted bugs | 20 of 20 caught |
+| Twenty-one planted bugs | 21 of 21 caught |
 | A photo, joined photos, a film sent to a friend | Never registered |
 | Real phones | The scanner reads the code; a normal camera sees blur |
 

@@ -97,10 +97,12 @@ export function colourCamera(opts, rng)
         const b = plan.frame(Math.floor((t + CAMERA.EXPOSURE_MS) / NOISE.PHASE_MS));
         const dark = scene.look.dark.map(toLight);
         const light = scene.look.light.map(toLight);
-        // a square is light in both phases (0), in one (1), or dark in both (2); 3 = the room; 4 = the frame's black ring
+        // a square is light in both phases (0), in one (1), or dark in both (2); 3 = the room; 4 = the frame's
+        // black ring; 5 = the frame's white margins
         const tone = [0, 1, 2].map((k) => code([0, 1, 2].map((c) => ((2 - k) * light[c] + k * dark[c]) / 2 + ambient)));
         tone.push(code([CAMERA.ROOM, CAMERA.ROOM, CAMERA.ROOM]));
         tone.push(code([ambient, ambient, ambient]));
+        tone.push(code([1 + ambient, 1 + ambient, 1 + ambient]));
         const f = NOISE.FRAME;
         const ringIn = f.GAP;                          // the ring, in squares outside the code: GAP .. GAP + RING
         const ringOut = f.GAP + f.RING;
@@ -134,9 +136,9 @@ export function colourCamera(opts, rng)
                 }
                 else if (scene.frame && r >= -edge && r < n + edge && c >= -edge && c < n + edge)
                 {
-                    // squares outside the code: the ring is black, the margins have the light colour
+                    // squares outside the code: the ring is black, the margins white
                     const out = Math.max(-r, r - n + 1, -c, c - n + 1);
-                    k = out > ringIn && out <= ringOut ? 4 : 0;
+                    k = out > ringIn && out <= ringOut ? 4 : 5;
                 }
                 kind[py * w + px] = k;
             }

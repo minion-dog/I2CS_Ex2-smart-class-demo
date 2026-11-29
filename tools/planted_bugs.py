@@ -61,6 +61,8 @@ BUGS = [
      "if (this.misses >= CHANNELS.SWITCH_AFTER && found.length > 1)", "if (false)", "js"),
     ("the scanner never sees blue (the blue code is not read)", "web/js/core/scan-engine.js",
      "else if (rgba[i + 2] - luma >= CHANNELS.COLOUR_GAP)", "else if (false)", "js"),
+    ("the scanner never looks for the frame (a turning hand smears the code)", "web/js/core/scan-engine.js",
+     "const ring = this.useFrame ? findFrame(toGrey(msg.rgba), this.side) : null;", "const ring = null;", "js"),
 ]
 
 

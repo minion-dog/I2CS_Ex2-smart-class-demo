@@ -109,8 +109,14 @@ export class ScanEngine
         if (msg.reset)
         {
             // a new part of the camera picture. The straightened pictures do not depend on it,
-            // so they are kept while the frame is still seen (a zoom costs no time)
+            // so they are kept while the frame is still seen (a zoom costs no time). But the
+            // frame's box was in the old part's pixels: it counts again only once the frame is
+            // found in the new part (an old box made the scanner zoom again and again, into the
+            // middle of the code, where the frame was out of the picture)
             this.plain.reset();
+            this.ring = null;
+            this.last = null;
+            this.streak = 0;
         }
         const ring = this.useFrame ? findFrame(toGrey(msg.rgba), this.side) : null;
         this.streak = ring !== null && this.last !== null && similar(ring.box, this.last.box) ? this.streak + 1 : (ring !== null ? 1 : 0);
