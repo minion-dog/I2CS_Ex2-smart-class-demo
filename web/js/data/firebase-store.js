@@ -14,7 +14,7 @@ import { claimId, withIds } from '../core/faces.js';
 import { splitKey, toMs, newQuizState } from '../core/quiz.js';
 import { reactionId, cleanEmojis } from '../core/reactions.js';
 import { HW, splitParts, nextCounter, randomId } from '../core/assignments.js';
-import { cleanEmail, lecturerRows, phoneId, phoneState } from '../core/staff.js';
+import { cleanEmail, lecturerRows, phoneId, phoneState, rosterEntry } from '../core/staff.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const BATCH_SIZE = 400;      // writes per batch (Firestore allows 500)
@@ -296,6 +296,91 @@ export class FirebaseStore
             base.role = e.code === 'permission-denied' ? 'not-on-list' : 'no-server';
         }
         return base;
+    }
+
+    // ------------------------------------------------- asking to join the class
+    /**
+     * Asks the lecturer to add the signed-in account to the class list (an account that is
+     * not on it). One request per account, named by its e-mail; after "no" it asks again.
+     * @returns {Promise<string>} 'sent', or 'already' when a request is waiting
+     */
+    async askToJoin()
+    {
+        await this.ready;
+        const f = this.fs;
+        if (!this.user)
+        {
+            throw new Error('not signed in');
+        }
+        const ref = f.doc(this.db, 'joinRequests', this.user.email);
+        const name = String(this.user.name || this.user.email).slice(0, 100);
+        const old = await f.getDoc(ref);
+        if (old.exists() && old.data().status === 'pending')
+        {
+            return 'already';
+        }
+        if (old.exists())
+        {
+            await f.updateDoc(ref, { status: 'pending', name: name, at: f.serverTimestamp() });
+            return 'sent';
+        }
+        await f.setDoc(ref, { email: this.user.email, name: name, uid: this.user.uid, status: 'pending', at: f.serverTimestamp() });
+        return 'sent';
+    }
+
+    /**
+     * Watches the signed-in account's own request to join (the sign-in page).
+     * @param {function(?object):void} cb - receives the request {status, ...} or null
+     * @returns {function():void} unsubscribe
+     */
+    watchMyJoinRequest(cb)
+    {
+        return this.liveDoc((f) => f.doc(this.db, 'joinRequests', this.user.email), (rows) => cb(rows[0] || null));
+    }
+
+    /**
+     * Watches the requests that wait for an answer (lecturer), oldest first.
+     * @param {function(object[]):void} cb - receives {email, name, uid, at}
+     * @returns {function():void} unsubscribe
+     */
+    watchJoinRequests(cb)
+    {
+        return this.live((f) => f.query(f.collection(this.db, 'joinRequests'), f.where('status', '==', 'pending')),
+            (rows) => cb(rows.map((r) => Object.assign({}, r, { at: toMs(r.at, 0) })).sort((a, b) => a.at - b.at)));
+    }
+
+    /**
+     * Answers a request to join (lecturer). "Add" puts the student on the class list and marks
+     * the request "ok", in one write; the student's sign-in page then opens by itself.
+     * @param {{email:string, name:string}} req - the request
+     * @param {boolean} ok - add the student
+     */
+    async answerJoinRequest(req, ok)
+    {
+        await this.ready;
+        const f = this.fs;
+        const batch = f.writeBatch(this.db);
+        if (ok)
+        {
+            batch.set(f.doc(this.db, 'roster', req.email), rosterEntry(req.name, req.email));
+        }
+        batch.update(f.doc(this.db, 'joinRequests', req.email), { status: ok ? 'ok' : 'no' });
+        await batch.commit();
+    }
+
+    /**
+     * Asks the server again who the signed-in account is (after the lecturer added it).
+     * @returns {Promise<?object>} the user with the new role, or null when nobody is signed in
+     */
+    async recheckRole()
+    {
+        await this.ready;
+        if (!this.auth.currentUser)
+        {
+            return null;
+        }
+        this.user = await this.resolveRole(this.auth.currentUser);
+        return this.user;
     }
 
     // ------------------------------------------------------- lecturers

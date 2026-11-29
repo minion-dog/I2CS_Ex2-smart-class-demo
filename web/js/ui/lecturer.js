@@ -19,7 +19,7 @@ import { LectureRecorder, transcribeUpload } from './recorder.js';
 import { encodePayload, newToken, CODE } from '../core/payload.js';
 import { buildAttendanceSheet, STATUS, CHECK } from '../core/sheet.js';
 import { parseCsv, rosterFromRows } from '../core/classlist.js';
-import { cleanEmail } from '../core/staff.js';
+import { cleanEmail, rosterEntry } from '../core/staff.js';
 import { writeXlsx, readXlsx } from '../core/xlsx.js';
 import { initAi, aiReady, chat } from '../ai/ai.js';
 import { summaryPrompt } from '../ai/prompts.js';
@@ -774,9 +774,7 @@ async function addNewStudent()
         const known = roster.find((r) => r.email === email && !r.staff);
         if (!known)
         {
-            const space = name.indexOf(' ');
-            await addToRoster({ first: space < 0 ? name : name.slice(0, space), last: space < 0 ? '' : name.slice(space + 1),
-                id: '', email: email, group: '', staff: false });
+            await addToRoster(rosterEntry(name, email));
         }
         await store.setAttendance(current.id, email, STATUS.MANUAL);
         $('ns-status').textContent = t(known ? 'newStudentKnown' : 'newStudentAdded')
@@ -804,6 +802,56 @@ if ($('ns-add'))
             addNewStudent();
         }
     });
+}
+
+// -------------------------------------------------------- requests to join the class
+// The real site: an account that is not on the class list asks to join from the sign-in
+// page. The request shows here at once, on every tab; "Add to the class" puts the student on
+// the class list, and his sign-in page opens the student's page by itself.
+
+/**
+ * Draws the waiting requests (the card is hidden when there are none).
+ * @param {object[]} list - {email, name, at}
+ */
+function drawJoinRequests(list)
+{
+    $('join-card').hidden = list.length === 0;
+    fill($('join-list'), ...list.map((r) => el('li', {}, [
+        el('span', { class: 'grow join-name' }, [el('b', { text: r.name || r.email }), el('br'), el('span', { class: 'muted', dir: 'ltr', text: r.email })]),
+        el('button', { class: 'small', text: t('joinAdd'), onclick: (ev) => answerJoin(r, true, ev.currentTarget) }),
+        el('button', { class: 'secondary small', text: t('joinRefuse'), onclick: (ev) => answerJoin(r, false, ev.currentTarget) })
+    ])));
+}
+
+/**
+ * Adds a student who asked to join, or says no.
+ * @param {{email:string, name:string}} r - the request
+ * @param {boolean} ok - add
+ * @param {HTMLButtonElement} button - the button pressed
+ */
+async function answerJoin(r, ok, button)
+{
+    button.disabled = true;
+    try
+    {
+        await store.answerJoinRequest(r, ok);
+        if (ok)
+        {
+            roster = await store.listRoster();
+            drawAttendanceRows();
+            toast(t('joinAddedLecturer').replace('{name}', r.name || r.email));
+        }
+    }
+    catch (e)
+    {
+        button.disabled = false;
+        toast(t('error') + ': ' + (e.code || e.message), 'error');
+    }
+}
+
+if (typeof store.watchJoinRequests === 'function' && $('join-card'))
+{
+    store.watchJoinRequests(drawJoinRequests);
 }
 
 // -------------------------------------------------------- demo: a sample class

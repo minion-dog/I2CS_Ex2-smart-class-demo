@@ -35,6 +35,13 @@
             </div>
         </header>
         <div id="demo-banner" class="banner" hidden><span data-i18n="demoBanner"></span> <button id="demo-again" class="secondary small" data-i18n="demoAgain"></button></div>
+        <!-- Real site: accounts that are not on the class list asked to join; one press adds
+             them, on whichever tab the lecturer is (29 Nov 2026) -->
+        <section id="join-card" class="card join-card" hidden>
+            <h2 data-i18n="joinTitle"></h2>
+            <p class="hint" data-i18n="joinHintLecturer"></p>
+            <ul class="list" id="join-list"></ul>
+        </section>
         <details id="lan-join" class="card" hidden>
             <summary data-i18n="lanJoinTitle"></summary>
             <div class="join">

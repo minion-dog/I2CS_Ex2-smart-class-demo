@@ -454,7 +454,21 @@ const STRINGS = {
         newStudentNeed: 'כתבו שם ודוא"ל תקין, לדוגמה name@gmail.com',
         newStudentAdded: '✓ {name} נוסף לרשימת הכיתה וסומן נוכח. מעכשיו הוא נכנס עם Google כמו כולם.',
         newStudentKnown: '✓ {name} כבר ברשימת הכיתה, ולכן רק סומן נוכח.',
-        askReplace: 'להחליף'
+        askReplace: 'להחליף',
+        notOnListJoin: 'החשבון {email} לא ברשימת הכיתה. לחצו "בקשה להצטרף לכיתה": המרצה רואה את הבקשה ומוסיף אתכם בלחיצה. או היכנסו עם החשבון שרשום במודל.',
+        joinAsk: 'בקשה להצטרף לכיתה',
+        joinAskAgain: 'לבקש שוב',
+        joinAskHint: 'המרצה יראה את השם והדוא"ל של החשבון הזה. כשהוא מוסיף אתכם, הדף הזה ממשיך לבד.',
+        joinSent: '✓ הבקשה נשלחה. כשהמרצה יוסיף אתכם, הדף ייפתח לבד. אפשר להשאיר אותו פתוח.',
+        joinAdded: '✓ נוספת לכיתה. פותח את הדף…',
+        joinRefused: 'המרצה לא הוסיף את החשבון הזה. אם זו טעות, דברו איתו ובקשו שוב, או היכנסו עם החשבון שרשום במודל.',
+        joinNotYet: 'המרצה סימן שנוספת, אבל השרת עוד לא מכיר את החשבון ברשימה. רעננו את הדף בעוד רגע.',
+        joinOther: 'כניסה עם חשבון אחר',
+        joinTitle: 'בקשות להצטרף לכיתה',
+        joinHintLecturer: 'החשבונות האלה לא ברשימת הכיתה וביקשו להצטרף. "הוספה לכיתה" שמה את הסטודנט ברשימה, והדף שלו נפתח לבד.',
+        joinAdd: 'הוספה לכיתה',
+        joinRefuse: 'לא להוסיף',
+        joinAddedLecturer: '✓ {name} נוסף לרשימת הכיתה.'
     },
     en: {
         appName: 'SmartClass',
@@ -904,7 +918,21 @@ const STRINGS = {
         newStudentNeed: 'Type a name and a valid e-mail, for example name@gmail.com',
         newStudentAdded: '✓ {name} was added to the class list and marked present. From now on this student signs in with Google like everyone.',
         newStudentKnown: '✓ {name} is already on the class list, so the student was only marked present.',
-        askReplace: 'Replace'
+        askReplace: 'Replace',
+        notOnListJoin: 'The account {email} is not on the class list. Press "Ask to join the class": the lecturer sees the request and adds you with one press. Or sign in with the account registered in Moodle.',
+        joinAsk: 'Ask to join the class',
+        joinAskAgain: 'Ask again',
+        joinAskHint: 'The lecturer will see the name and e-mail of this account. When you are added, this page goes on by itself.',
+        joinSent: '✓ The request was sent. When the lecturer adds you, the page opens by itself. You may leave it open.',
+        joinAdded: '✓ You were added to the class. Opening the page…',
+        joinRefused: 'The lecturer did not add this account. If this is a mistake, talk to the lecturer and ask again, or sign in with the account registered in Moodle.',
+        joinNotYet: 'The lecturer marked you as added, but the server does not know the account on the list yet. Refresh the page in a moment.',
+        joinOther: 'Sign in with another account',
+        joinTitle: 'Requests to join the class',
+        joinHintLecturer: 'These accounts are not on the class list and asked to join. "Add to the class" puts the student on the list, and the student\'s page opens by itself.',
+        joinAdd: 'Add to the class',
+        joinRefuse: 'Do not add',
+        joinAddedLecturer: '✓ {name} was added to the class list.'
     }
 };
 

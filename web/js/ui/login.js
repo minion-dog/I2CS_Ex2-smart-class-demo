@@ -15,6 +15,7 @@
 
 import { getStore, demoMode, lanMode, modeSuffix, firebaseConfigured } from '../data/store.js';
 import { authErrorKey, inAppBrowser } from '../core/signin.js';
+import { joinStep } from '../core/staff.js';
 import { SAMPLE_CLASS } from '../data/sample-class.js';
 import { applyLanguage, toggleLanguage, t } from './i18n.js';
 import { el, fill } from './dom.js';
@@ -88,6 +89,10 @@ store.onAuth((user) =>
         // the account is fine, the server did not answer: nobody is signed out for that
         realReady();
         showError(t('loginNoServer'));
+    }
+    else if (store.kind === 'firebase' && document.getElementById('join-box'))
+    {
+        showJoin(user);                     // not on the class list: ask the lecturer to join
     }
     else
     {
@@ -177,6 +182,61 @@ function startRealLogin()
             showError(t(key) + (key === 'loginFailed' ? ' (' + code + ')' : ''));
         }
     });
+}
+
+/**
+ * The real site, an account that is not on the class list: it asks the lecturer to join.
+ * The page then waits: when the lecturer adds it, the student's page opens by itself.
+ * @param {{email:string}} user - the signed-in account
+ */
+function showJoin(user)
+{
+    showError(t('notOnListJoin').replace('{email}', user.email));
+    document.getElementById('real-login').hidden = true;
+    document.getElementById('join-box').hidden = false;
+    document.getElementById('join-who').textContent = user.email;
+    const ask = document.getElementById('join-ask');
+    const status = document.getElementById('join-status');
+    let opening = false;
+    const stop = store.watchMyJoinRequest(async (request) =>
+    {
+        const step = joinStep(request);
+        ask.hidden = step === 'waiting' || step === 'added';
+        ask.textContent = t(step === 'refused' ? 'joinAskAgain' : 'joinAsk');
+        status.textContent = t({ ask: 'joinAskHint', waiting: 'joinSent', added: 'joinAdded', refused: 'joinRefused' }[step]);
+        status.className = 'hint join-status ' + step;
+        if (step === 'added' && !opening)
+        {
+            opening = true;
+            const now = await store.recheckRole();
+            if (now && now.role === 'student')
+            {
+                location.replace('student.html' + suffix);
+                return;
+            }
+            opening = false;
+            status.textContent = t('joinNotYet');
+        }
+    });
+    ask.onclick = async () =>
+    {
+        ask.disabled = true;
+        try
+        {
+            await store.askToJoin();
+        }
+        catch (e)
+        {
+            showError(t('error') + ': ' + (e.code || e.message));
+        }
+        ask.disabled = false;
+    };
+    document.getElementById('join-other').onclick = async () =>
+    {
+        stop();
+        await store.signOut();
+        location.replace('index.html');       // the Google button again, for another account
+    };
 }
 
 /**

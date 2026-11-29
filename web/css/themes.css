@@ -317,6 +317,12 @@ table.att button.icon { min-height: 30px; width: 30px; padding: 0; border-radius
 #a-subs-card { margin-block-start: 16px; }
 /* the lecturers list under the class list (the real site) */
 #staff-card { margin-block-start: 16px; }
+/* requests to join the class: on top of every tab, in the colour of "something waits for you" */
+.join-card { margin-block-end: 16px; border-color: var(--accent, var(--brand)); }
+.join-card .join-name { overflow-wrap: anywhere; }
+.join-who { font-size: 1.15rem; font-weight: 700; text-align: center; margin: 4px 0 14px; overflow-wrap: anywhere; }
+#join-box .big { margin-block: 6px; }
+.join-status.waiting, .join-status.added { color: var(--ok, inherit); font-weight: 600; }
 #staff-list li .grow { overflow-wrap: anywhere; }
 /* what the server refused, in a line that stays until it is closed */
 .server-line { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; overflow-wrap: anywhere; }

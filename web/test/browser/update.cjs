@@ -191,7 +191,9 @@ function trustedKey()
 
 /**
  * Waits until the lecturer's page of version B shows the open lesson, however many times
- * the page loads itself again on the way.
+ * the page loads itself again on the way, and until version B's service worker has taken
+ * over (it then loads an open page once more: the test must not press a button just
+ * before that reload; found 29 Nov 2026 on GitHub, where the take-over came a second later).
  * @param {import('playwright').Page} page - the visitor's tab
  * @returns {Promise<boolean>} true when it got there in time
  */
@@ -203,10 +205,12 @@ async function settles(page)
     {
         try
         {
-            // version B's page (its own id), drawn by a script that runs: the lesson and the "end" button
-            const ok = await page.evaluate(() => document.getElementById('start-session') !== null
+            // version B's page (its own id), drawn by a script that runs: the lesson and the "end" button;
+            // and yesterday's service worker is gone (B's worker deletes its store when it takes over)
+            const ok = await page.evaluate(async () => document.getElementById('start-session') !== null
                 && !document.getElementById('live').hidden && !document.getElementById('end-session').hidden
-                && document.getElementById('n-present').textContent !== '');
+                && document.getElementById('n-present').textContent !== ''
+                && !(await caches.keys()).includes('smartclass-yesterday'));
             good = ok ? good + 1 : 0;
         }
         catch (e)

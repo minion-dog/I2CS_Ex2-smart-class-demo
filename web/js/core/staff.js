@@ -38,6 +38,44 @@ export function cleanEmail(text)
 }
 
 /**
+ * Splits a full name into the class list's first and last name: the first word, and the rest.
+ * @param {string} full - e.g. "Dana Levi" or "דנה בת שבע לוי"
+ * @returns {{first:string, last:string}} the two parts ('' when missing)
+ */
+export function splitName(full)
+{
+    const name = String(full || '').trim().replace(/\s+/g, ' ');
+    const space = name.indexOf(' ');
+    return space < 0 ? { first: name, last: '' } : { first: name.slice(0, space), last: name.slice(space + 1) };
+}
+
+/**
+ * The class-list entry of a student that the lecturer adds by hand or from a request to join.
+ * @param {string} name - the full name
+ * @param {string} email - the e-mail of the student's Google account
+ * @returns {{first:string, last:string, id:string, email:string, group:string, staff:boolean}} the entry
+ */
+export function rosterEntry(name, email)
+{
+    const parts = splitName(name);
+    return { first: parts.first || cleanEmail(email).split('@')[0], last: parts.last, id: '', email: cleanEmail(email), group: '', staff: false };
+}
+
+/**
+ * What the sign-in page shows to an account that is not on the class list, by its request.
+ * @param {?{status:string}} request - the account's own request to join, or null
+ * @returns {string} 'ask' (no request yet) | 'waiting' | 'added' | 'refused' (it may ask again)
+ */
+export function joinStep(request)
+{
+    if (!request)
+    {
+        return 'ask';
+    }
+    return { pending: 'waiting', ok: 'added', no: 'refused' }[request.status] || 'ask';
+}
+
+/**
  * Turns the documents of staff/ into the rows of the "Lecturers" list.
  * A document's name is an e-mail (added on the site) or an account's uid (made by hand
  * in the Firebase console). My own account may have both: it is shown once.

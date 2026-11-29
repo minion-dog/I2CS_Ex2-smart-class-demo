@@ -247,9 +247,11 @@ function account(w, who)
     const s = Object.create(FirebaseStore.prototype);
     Object.assign(s, { kind: 'firebase', fs: w.f, db: w.dbOf(who), ready: Promise.resolve(), loaded: true, user: null, troubles: [], who: who });
     s.report = (where, e) => s.troubles.push(where + ': ' + String(e && (e.code || e.message)));
+    // the signed-in account, as Firebase Auth gives it (recheckRole asks for it)
+    s.auth = { currentUser: { uid: who.uid, email: who.mail, emailVerified: who.verified !== false, displayName: who.name } };
     s.signIn = async () =>
     {
-        s.user = await s.resolveRole({ uid: who.uid, email: who.mail, emailVerified: who.verified !== false, displayName: who.name });
+        s.user = await s.resolveRole(s.auth.currentUser);
         return s.user.role;
     };
     return s;
@@ -373,6 +375,47 @@ async function main()
         await gives('and is a lecturer again', () => noam.signIn(), 'lecturer');
     }
     await w.admin((db) => f.deleteDoc(f.doc(db, 'staff', 'ziv@gmail.com')));
+
+    // ------------------------------------------------------------------ asking to join the class
+    scene = 'asking to join the class';
+    const newcomer = account(w, { uid: 'uidNew', mail: 'New.Student@Gmail.com', name: 'Avi New' });
+    newcomer.user = { uid: 'uidNew', email: 'new.student@gmail.com', name: 'Avi New', role: 'not-on-list' };
+    const late = account(w, { uid: 'uidLate', mail: 'late@gmail.com', name: 'Late Comer' });
+    late.user = { uid: 'uidLate', email: 'late@gmail.com', name: 'Late Comer', role: 'not-on-list' };
+    await gives('an account that is not on the class list asks to join', () => newcomer.askToJoin(), 'sent');
+    await gives('asking again while the request waits changes nothing', () => newcomer.askToJoin(), 'already');
+    await gives('another account asks too', () => late.askToJoin(), 'sent');
+    const ownRequest = await seen((cb) => newcomer.watchMyJoinRequest(cb), (r) => r !== null && r.status === 'pending');
+    check('the account sees its own request waiting', ownRequest.ok && newcomer.troubles.length === 0, newcomer.troubles.join('; '));
+    const waiting = await seen((cb) => first.watchJoinRequests(cb), (rows) => rows.length === 2);
+    check('the lecturer sees both requests, with the names Google gave', waiting.ok
+        && waiting.value.map((r) => r.name).sort().join() === 'Avi New,Late Comer' && waiting.value.every((r) => typeof r.at === 'number'));
+    await refused('an account asks to join in another\'s name', () => f.setDoc(raw(visitor, 'joinRequests', 'someone@gmail.com'),
+        { email: 'someone@gmail.com', name: 'X', uid: VISITOR.uid, status: 'pending', at: f.serverTimestamp() }));
+    await refused('an account marks its own request "ok"', () => f.updateDoc(raw(newcomer, 'joinRequests', 'new.student@gmail.com'), { status: 'ok' }));
+    await refused('an account reads the other requests', () => f.getDocs(f.collection(newcomer.db, 'joinRequests')));
+    await refused('a student of the class answers a request', () => f.updateDoc(raw(dana, 'joinRequests', 'late@gmail.com'), { status: 'ok' }));
+    await refused('an address that Google did not verify asks to join', () => f.setDoc(raw(unsure, 'joinRequests', 'ziv@gmail.com'),
+        { email: 'ziv@gmail.com', name: 'Ziv', uid: UNSURE.uid, status: 'pending', at: f.serverTimestamp() }));
+    if (waiting.ok)
+    {
+        const req = waiting.value.find((r) => r.email === 'new.student@gmail.com');
+        await works('the lecturer adds the first one with one press', () => first.answerJoinRequest(req, true));
+        check('he is on the class list, with his name split in two', ((await adminGet('roster', 'new.student@gmail.com')) || {}).last === 'New'
+            && ((await adminGet('roster', 'new.student@gmail.com')) || {}).staff === false);
+        const added = await seen((cb) => newcomer.watchMyJoinRequest(cb), (r) => r !== null && r.status === 'ok');
+        check('his own page sees "added"', added.ok);
+        if (EMULATOR)
+        {
+            await gives('and from now on he is a student', async () => (await newcomer.recheckRole()).role, 'student');
+        }
+        await works('the lecturer says no to the second', () => first.answerJoinRequest(waiting.value.find((r) => r.email === 'late@gmail.com'), false));
+        check('the second is not on the class list', (await adminGet('roster', 'late@gmail.com')) === null);
+        await gives('after "no" the account may ask again', () => late.askToJoin(), 'sent');
+        const again = await seen((cb) => first.watchJoinRequests(cb), (rows) => rows.length === 1 && rows[0].email === 'late@gmail.com');
+        check('the lecturer sees it waiting again, alone', again.ok);
+        await works('and this time adds him', () => first.answerJoinRequest(again.value[0], true));
+    }
 
     // ------------------------------------------------------------------ a lesson: the code and the scan
     scene = 'the code and the scan';

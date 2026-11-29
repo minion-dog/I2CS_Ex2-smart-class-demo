@@ -100,6 +100,37 @@ service cloud.firestore {
       // removing: only e-mail documents, and never one's own, so a lecturer always stays
       allow delete: if isLecturer() && id.matches('.*@.*') && id != myEmail();
     }
+    // Asking to join the class (decision 29 Nov 2026): a Google account that is not on the
+    // class list (a student who joined late, or whose Moodle e-mail is another one) sends ONE
+    // request, named by its own e-mail, with the name Google gives. The lecturer sees the
+    // waiting requests and adds the student to the class list with one press: roster/ and
+    // "ok" in one write. After "no" the same account may ask again.
+    match /joinRequests/{email} {
+      allow get: if isLecturer() || (signedIn() && verified() && email == myEmail());
+      allow list: if isLecturer();
+      allow create: if signedIn() && verified()
+        && email == myEmail()
+        && onlyKeys(['email', 'name', 'uid', 'status', 'at'])
+        && request.resource.data.email == myEmail()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 100
+        && request.resource.data.status == 'pending'
+        && request.resource.data.at == request.time;
+      allow update: if signedIn() && verified()
+        && email == myEmail()
+        && resource.data.status != 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'name', 'at'])
+        && request.resource.data.status == 'pending'
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 100
+        && request.resource.data.at == request.time;
+      allow update: if isLecturer()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['ok', 'no'];
+      allow delete: if isLecturer();
+    }
+
     // Student IDs live here, so only the lecturer reads it. exists() in the
     // helpers above works even without read access.
     // The weekly lecture times (lectures open by themselves): lecturer only.

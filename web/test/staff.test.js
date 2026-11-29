@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { STAFF, cleanEmail, lecturerRows, phoneId, phoneState } from '../js/core/staff.js';
+import { STAFF, cleanEmail, lecturerRows, phoneId, phoneState, splitName, rosterEntry, joinStep } from '../js/core/staff.js';
 import { authErrorKey, inAppBrowser } from '../js/core/signin.js';
 import { keysOf } from '../js/ui/i18n.js';
 
@@ -165,4 +165,20 @@ test('TC-SGN-2: a page inside another app\'s own browser is recognised; Chrome a
     {
         assert.equal(inAppBrowser(ua), false, ua.slice(-60));
     }
+});
+
+test('TC-STF-8: a request to join: the name is split for the class list, and the sign-in page shows one step', () =>
+{
+    assert.deepEqual(splitName('  Dana   Levi '), { first: 'Dana', last: 'Levi' });
+    assert.deepEqual(splitName('דנה בת שבע לוי'), { first: 'דנה', last: 'בת שבע לוי' });
+    assert.deepEqual(splitName('Madonna'), { first: 'Madonna', last: '' });
+    assert.deepEqual(splitName(''), { first: '', last: '' });
+    assert.deepEqual(rosterEntry('Avi New', ' Avi.New@Gmail.com '),
+        { first: 'Avi', last: 'New', id: '', email: 'avi.new@gmail.com', group: '', staff: false });
+    assert.equal(rosterEntry('', 'noname@gmail.com').first, 'noname', 'no name from Google: the part before @');
+    assert.equal(joinStep(null), 'ask');
+    assert.equal(joinStep({ status: 'pending' }), 'waiting');
+    assert.equal(joinStep({ status: 'ok' }), 'added');
+    assert.equal(joinStep({ status: 'no' }), 'refused');
+    assert.equal(joinStep({ status: 'strange' }), 'ask');
 });
