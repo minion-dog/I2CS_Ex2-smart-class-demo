@@ -23,11 +23,11 @@ The design stands on a few promises. Each has tests that fail if the promise bre
 
 | Level | What runs | How to run | Size |
 |---|---|---|---|
-| **Logic** | The pure functions of `web/js/core`, the prompts, the AI Worker. No browser, no network, no packages. | `npm test` | 95 tests, about 25 s |
-| **Camera simulation** | Inside the logic tests: the code is "filmed" by a simulated phone at 30 pictures a second, with sensor noise, a shaking hand and a small far code. Attacks: one photo, joined photos (3 to 90), a burst of 3, a frozen picture. | `npm test` | 12 of the 95 |
+| **Logic** | The pure functions of `web/js/core`, the prompts, the AI Worker. No browser, no network, no packages. | `npm test` | 96 tests, about 30 s |
+| **Camera simulation** | Inside the logic tests: the code is "filmed" by a simulated phone at 30 pictures a second, with sensor noise, a shaking hand and a small far code. Attacks: one photo, joined photos (3 to 90), a burst of 3, a frozen picture. The gentle colours (white against grey) are filmed and attacked too. | `npm test` | 13 of the 96 |
 | **Rules** | The local server's rules, one action at a time: who may do what, and what each user is sent. The same checks as `firestore.rules`. | `python -m unittest server/test_server.py` | 22 tests, about 1 s |
 | **Automatic class** | 40 automatic students over real HTTP, all at once: sign in, register, mark themselves in the photo, comment, vote. Checks that everything is right and how long it took. | part of the rules tests (TC-SRV-23) | 240 requests in about 0.5 s |
-| **Automatic lesson in a browser** | A lecturer and students in a real browser go through whole lessons on the real pages: attendance, the big code, adding by hand, photo, challenge, end of lesson, the appeal week, sheet and Excel, a second lesson on the same day, comment, poll, recorded lesson, homework, a lesson left open, the demo alone. The phone's camera is replaced by a moving picture of the board. | `npm run test:browser` (needs Playwright once) | 60 checks, about 1 minute |
+| **Automatic lesson in a browser** | A lecturer and students in a real browser go through whole lessons on the real pages: attendance, the big code, adding by hand, photo, challenge, end of lesson, the appeal week, sheet and Excel, a second lesson on the same day (with the gentle flicker), comment, poll, recorded lesson, homework, a lesson left open, the demo alone. The phone's camera is replaced by a moving picture of the board. | `npm run test:browser` (needs Playwright once) | 61 checks, about 1 minute |
 | **Two devices** | The lecturer's PC and two phones are separate browsers that share only the network, with the real local server over HTTPS: one day with two lessons. | `npm run test:devices` | 18 checks, about 25 s |
 | **Planted bugs** | Eleven bugs are planted one at a time in a copy of the project; a test must catch each. | `python tools/planted_bugs.py` | 11 of 11 caught |
 | **Real phones** | The lecturer's computer and board, several phones, front and back rows. | By hand, checklist in section 6 | |
@@ -133,12 +133,12 @@ What the tests of the main classes show:
 
 | Suite | Result |
 |---|---|
-| Logic and camera simulation (`npm test`) | 95 of 95 |
+| Logic and camera simulation (`npm test`) | 96 of 96 |
 | Rules and the automatic class (`unittest`) | 22 of 22 |
-| Automatic lesson in a browser | 60 of 60 checks |
+| Automatic lesson in a browser | 61 of 61 checks |
 | One day on two devices with the real local server | 18 of 18 checks |
 | Planted bugs | 11 of 11 caught |
-| Hebrew and English texts | the same 433 keys in both |
+| Hebrew and English texts | the same 435 keys in both |
 
 Measured:
 
@@ -150,6 +150,24 @@ Measured:
 | Standard code readers on 150 live pictures | 0 of 150 | checked while designing, with two well-known open readers |
 | 40 students, 240 requests | about 0.5 s | TC-SRV-23 |
 | Counting 43 people in a photo, in the browser | 2.7 s | the published site, 25 Nov |
+
+**A gentler flicker, measured before it was built (29 Nov).** A second AI suggested white against a
+light grey instead of black. `tools/flicker_measure.mjs` films each colour with the simulated camera.
+A cell is "runs read · median time"; a run is given 3 s near and 4 s from far.
+
+| The seat | Black (the default) | Grey 128 (the switch) | Grey 158, #9E9E9E (the suggestion) |
+|---|---|---|---|
+| Near, a steady or a shaking hand | 12/12 · 0.8 s | 12/12 · 0.8 s | 12/12 · 0.8 s |
+| Near, a noisy camera (twice the noise: a dim room) | 12/12 · 0.8 s | 12/12 · 1.0 s | 12/12 · 1.0 s |
+| The code is 30%, 20% or 15% of the picture | 6/6 · 1.7 s | 6/6 · 1.7 s | 6/6 · 1.7 s |
+| The code is 10% of the picture (the very back) | 6/6 · 1.7 s | 6/6 · 1.7 s | 5/6 · 3.6 s |
+| 20% of the picture, a noisy camera | 6/6 · 1.7 s | 6/6 · 1.7 s | 0/6 |
+| 15% of the picture, a noisy camera | 6/6 · 1.7 s | 0/6 | 0/6 |
+| 10% of the picture, a noisy camera | 6/6 · 3.5 s | 0/6 | 0/6 |
+
+What we took from it: the grey costs nothing in a normal room, and it costs distance when the camera
+is noisy. So grey 128 is a switch and black stays the default ([decision 36](11_DECISIONS.md)).
+The simulation does not show a real phone that over-exposes a bright screen; real phones were not tried with the grey code yet.
 | The numbers of a 76 to 94 minute lesson | 3 to 15 ms | nine real lessons |
 
 ## 8. Checks by hand, and what is not covered

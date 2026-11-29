@@ -27,7 +27,7 @@ what the class is seeing. Four slides only; the rest is the live system.
 | 2:40 | "Upload a transcript": the file of our 3-minute recording. Four numbers appear at once. Then "Summary for students", then "Report for the lecturer". | "This is the text file Zoom saves next to a recording. Pace and filler words are counted here, with no AI, so they are the same every time. The summary is for the students. The report is for the lecturer only: what was not clear, what he promised and did not do." |
 | 3:30 | A student's phone (or a second window): the assignment, our repository link, "AI check before submitting". The list: met, partly, missing. | "The lecturer only uploads a PDF and a date, as today. The check belongs to the student, before submitting: what is missing, compared with the class with no names. Five a day, and never a grade." |
 | 4:20 | "Attendance sheet": the rows, and under them registered / in the photo / mismatch. "Download XLSX". Then "End the lesson". | "This is what the lecturer keeps: an Excel sheet, and the lessons where the numbers did not match." |
-| 4:40 | **Slide 2:** the block diagram. **Slide 3:** the numbers of the tests. **Slide 4:** QR to GitHub. | "One website, logic apart from the pages, three places for the data. 95 and 22 tests, forty automatic students, a whole day on separate devices, eleven planted bugs caught. Everything is in the repository." |
+| 4:40 | **Slide 2:** the block diagram. **Slide 3:** the numbers of the tests. **Slide 4:** QR to GitHub. | "One website, logic apart from the pages, three places for the data. 96 and 22 tests, forty automatic students, a whole day on separate devices, eleven planted bugs caught. Everything is in the repository." |
 
 Waiting for the AI (about 10 s for the summary, 25 s for the check) is talking time. If it takes longer, open the lesson "backup".
 
@@ -35,7 +35,7 @@ Waiting for the AI (about 10 s for the summary, 25 s for the check) is talking t
 
 1. **SmartClass**: one line ("one site for the lesson: attendance, comments, polls, lesson report, homework check"), our names, a QR to the site.
 2. **How it is built**: the block diagram of [05_COMPONENTS.md](05_COMPONENTS.md).
-3. **How we know it works**: 95 + 22 tests · 40 automatic students · lessons in a real browser (60 checks) · one day on separate devices (18 checks) · 11 planted bugs caught · a photo never registers.
+3. **How we know it works**: 96 + 22 tests · 40 automatic students · lessons in a real browser (61 checks) · one day on separate devices (18 checks) · 11 planted bugs caught · a photo never registers.
 4. **Questions**: a QR to the repository.
 
 ## 4. If something fails
@@ -57,7 +57,7 @@ Waiting for the AI (about 10 s for the summary, 25 s for the check) is talking t
 | Why does every student mark himself in every lesson? You said only on a mismatch. | A count says how many, not who. One tap while the lecturer teaches, and the lecturer starts nothing. It is our decision; the cost is that tap. |
 | Do you keep our pictures? | For one week only, for appeals ("I was there"); then the photo is deleted by itself and four numbers stay. The lecturer can delete it at once. It is never exported. |
 | Is that face recognition? | No. The finder draws boxes on people so they can be counted. It does not know who anybody is; each student says which box is his. |
-| The flicker hurts the eyes. | It is on the board for the attendance minute only. A student who should not look tells the lecturer and is added by hand. |
+| The flicker hurts the eyes. | It is on the board for the attendance minute only, and the lecturer has a "gentle flicker" switch: white and grey instead of white and black. We measured it before building: as fast in a normal room, shorter reach in a dim one, so black is the default. A student who should not look at any flicker tells the lecturer and is added by hand. |
 | No internet on my phone? | The phone says at once that the scan was not registered. The student tells the lecturer, who adds him by hand: a list of names, one tap. |
 | Do I have to stay on the site after scanning? | No. "You are registered" is final. Marking yourself in the photo can wait, up to a week. |
 | A second lesson on the same day? | It is a new lesson: the phone offers to scan again. One lesson is open at a time. |

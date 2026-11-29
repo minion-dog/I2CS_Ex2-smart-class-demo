@@ -84,6 +84,7 @@ $('tr-sample').hidden = !DEMO;
 $('demo-class').hidden = !DEMO;
 $('demo-photo').hidden = !DEMO;
 const qr = new NoisyQrDisplay($('qr'), globalThis.qrcode);
+const GENTLE_KEY = 'smartclass-gentle';     // '1' = this lecturer chose the gentle flicker
 if (store.kind === 'lan')
 {
     showJoin();
@@ -364,6 +365,39 @@ document.addEventListener('fullscreenchange', () =>
         $('qr-wrap').classList.remove('full');      // left with Esc
     }
 });
+
+/**
+ * The gentle flicker: the code in white and grey instead of white and black. The lecturer's
+ * choice is kept on this computer. Off unless chosen: black gives the phones the most to read.
+ * @param {boolean} on - true for the gentle colours
+ */
+function showGentle(on)
+{
+    qr.setGentle(on);
+    $('qr-gentle').checked = on;
+    $('qr-gentle-hint').hidden = !on;
+}
+$('qr-gentle').addEventListener('change', () =>
+{
+    const on = $('qr-gentle').checked;
+    try
+    {
+        localStorage.setItem(GENTLE_KEY, on ? '1' : '0');
+    }
+    catch (e)
+    {
+        // private mode: the choice holds until the page is closed
+    }
+    showGentle(on);
+});
+try
+{
+    showGentle(localStorage.getItem(GENTLE_KEY) === '1');
+}
+catch (e)
+{
+    showGentle(false);
+}
 
 // the question for the class: the list of what was asked shows only when there is something in it
 new MutationObserver(() =>

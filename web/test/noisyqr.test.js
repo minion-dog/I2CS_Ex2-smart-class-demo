@@ -20,10 +20,10 @@ const EXPOSURE_MS = 16;
  * Films one camera frame of the screen at time t (ms).
  * @returns {Uint8ClampedArray} grey frame, (side + 2*ROOM)^2 pixels
  */
-function cameraFrame(plan, t, rng, shake)
+function cameraFrame(plan, t, rng, shake, dark = NOISE.DARK)
 {
-    const a = squaresToGrey(plan.frame(Math.floor(t / NOISE.PHASE_MS)), plan.total, SCALE);
-    const b = squaresToGrey(plan.frame(Math.floor((t + EXPOSURE_MS) / NOISE.PHASE_MS)), plan.total, SCALE);
+    const a = squaresToGrey(plan.frame(Math.floor(t / NOISE.PHASE_MS)), plan.total, SCALE, dark);
+    const b = squaresToGrey(plan.frame(Math.floor((t + EXPOSURE_MS) / NOISE.PHASE_MS)), plan.total, SCALE, dark);
     const side = a.side;
     const full = side + 2 * ROOM;
     const out = new Uint8ClampedArray(full * full).fill(120);
@@ -45,7 +45,7 @@ function cameraFrame(plan, t, rng, shake)
  * Films n frames with a slow random-walk hand shake.
  * @returns {{frames:Uint8ClampedArray[], side:number}} frames
  */
-function film(seed, n, shakeStep)
+function film(seed, n, shakeStep, dark = NOISE.DARK)
 {
     const m = matrixFromText(qrcode, TEXT);
     const plan = new FlickerSchedule(m, seed * 7919);
@@ -60,7 +60,7 @@ function film(seed, n, shakeStep)
             shake.x += rng() < 0.5 ? -1 : 1;
             shake.y += rng() < 0.5 ? -1 : 1;
         }
-        frames.push(cameraFrame(plan, t0 + k * CAMERA_MS, rng, shake));
+        frames.push(cameraFrame(plan, t0 + k * CAMERA_MS, rng, shake, dark));
     }
     return { frames: frames, side: Math.sqrt(frames[0].length) };
 }
@@ -284,7 +284,8 @@ test('TC-QR-8: a frozen picture held in front of the scanner (forwarded photo) n
 // ---------------------------------------------------------------------
 //  From the back of the class: the code is small in the camera picture
 // ---------------------------------------------------------------------
-const FAR = { W: 1280, H: 720, SIDE: 400, MIN_CROP: 200, FILL: 1.35, ZOOM_WHEN: 0.6 };
+// BLACK and WHITE: what the camera sees of the screen's black and white from far (never 0 and 255)
+const FAR = { W: 1280, H: 720, SIDE: 400, MIN_CROP: 200, FILL: 1.35, ZOOM_WHEN: 0.6, BLACK: 25, WHITE: 230 };
 
 /**
  * A 720p camera films a room where the code covers only `frac` of the picture height.
@@ -292,7 +293,7 @@ const FAR = { W: 1280, H: 720, SIDE: 400, MIN_CROP: 200, FILL: 1.35, ZOOM_WHEN: 
  * scaled to SIDE x SIDE like the real scanner does.
  * @returns {Uint8ClampedArray} grey analysed frame
  */
-function farFrame(plan, box, t, crop, shake, rng)
+function farFrame(plan, box, t, crop, shake, rng, low = FAR.BLACK)
 {
     const n = plan.total;
     const a = plan.frame(Math.floor(t / NOISE.PHASE_MS));
@@ -312,7 +313,7 @@ function farFrame(plan, box, t, crop, shake, rng)
                 let v = 60;                                   // the dark room around the screen
                 if (r >= 0 && r < n && c >= 0 && c < n)
                 {
-                    v = ((a[r * n + c] ? 25 : 230) + (b[r * n + c] ? 25 : 230)) / 2;
+                    v = ((a[r * n + c] ? low : FAR.WHITE) + (b[r * n + c] ? low : FAR.WHITE)) / 2;
                 }
                 acc += v;
             }
@@ -326,8 +327,9 @@ function farFrame(plan, box, t, crop, shake, rng)
  * Runs the scanner from far away, with or without zooming in on the code like scanner.js.
  * @returns {{text:string|null, box:object|null}} what was read, and the first box found
  */
-function farScanner(frac, zoom, seed, shakeStep = 1.2)
+function farScanner(frac, zoom, seed, shakeStep = 1.2, dark = NOISE.DARK)
 {
+    const low = FAR.BLACK + (FAR.WHITE - FAR.BLACK) * dark / 255;      // a grey on the screen is a grey for the camera
     const plan = new FlickerSchedule(matrixFromText(qrcode, TEXT), seed * 131);
     const rng = seededRandom(seed);
     const s = frac * FAR.H;
@@ -340,7 +342,7 @@ function farScanner(frac, zoom, seed, shakeStep = 1.2)
     {
         shake.x += (rng() - 0.5) * shakeStep;
         shake.y += (rng() - 0.5) * shakeStep;
-        map.push(farFrame(plan, box, k * CAMERA_MS, crop, shake, rng));
+        map.push(farFrame(plan, box, k * CAMERA_MS, crop, shake, rng, low));
         if (map.count() >= NOISE.FRAMES && k % 3 === 0)
         {
             const text = decode(map.image(FAR.SIDE), FAR.SIDE);
@@ -445,4 +447,33 @@ test('TC-QR-12: the scan engine (the scanner\'s second thread) reads the code fr
         frozen = still.handle({ rgba: rgbaOf(frames[0]), gen: 1, reset: false, decode: true }) || frozen;
     }
     assert.equal(frozen.box, null);
+});
+
+test('TC-QR-13: the gentle flicker (white against grey) reads as fast as black, and a photo of it shows nothing', () =>
+{
+    const GREY = NOISE.GENTLE_DARK;
+    let near = 0;
+    for (let seed = 1; seed <= 6; seed++)
+    {
+        const steady = film(seed, TWO_SECONDS, 0, GREY);
+        const shaking = film(seed + 100, TWO_SECONDS, 0.3, GREY);
+        near += (ourScanner(steady.frames, steady.side) === TEXT ? 1 : 0) + (ourScanner(shaking.frames, shaking.side) === TEXT ? 1 : 0);
+    }
+    assert.ok(near >= 11, 'near, within 2 s: decoded ' + near + '/12');
+    // from the back of the class, zoomed in, within 3 s
+    for (const frac of [0.2, 0.15])
+    {
+        assert.equal(farScanner(frac, true, 1, 1.2, GREY).text, TEXT, 'code at ' + frac);
+    }
+    // the photo attacks of TC-QR-2 and TC-QR-3, on the grey code
+    for (let seed = 1; seed <= 4; seed++)
+    {
+        const one = film(seed, 1, 0, GREY);
+        assert.equal(attackerReads(one.frames[0], one.side), false, 'one photo, seed ' + seed);
+    }
+    for (const k of [3, 10, 30])
+    {
+        const many = film(k * 13 + 1, k, 0, GREY);
+        assert.equal(attackerReads(mergedPhoto(many.frames), many.side), false, k + ' joined photos');
+    }
 });
