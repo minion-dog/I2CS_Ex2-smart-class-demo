@@ -236,6 +236,9 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .comment h4 { margin: 12px 0 4px; font-size: .95rem; }
 .comment h4:first-child { margin-block-start: 0; }
 .transcript-text { white-space: pre-wrap; max-height: 320px; overflow-y: auto; font-size: .9rem; }
+/* the computer's camera, shown in the photo card while the lecturer takes the class photo */
+.cam-box { margin-block: 12px; }
+.cam-box video { display: block; width: 100%; max-height: 62vh; border-radius: 16px; background: #000; margin-block-end: 10px; }
 .head-compare { font-weight: 600; margin: 10px 0; }
 .head-compare.ok-text { color: var(--ok); }
 /* The result of the attendance check ("registered 38 · in the photo 32") is the main message

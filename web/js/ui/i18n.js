@@ -135,7 +135,7 @@ const STRINGS = {
         seconds: 'שניות',
         close: 'סגירה',
         classPhoto: 'תמונת הכיתה',
-        photoHint: 'מצלמים תמונה אחת של הכיתה. המערכת סופרת את האנשים (בלי זיהוי פנים) ומשווה למספר הסורקים. אחרי הסריקה כל סטודנט מסמן את עצמו בתמונה. התמונה נשמרת שבוע אחרי השיעור לבירורים, ואז נמחקת; נשארים רק המספרים.',
+        photoHint: 'מצלמים תמונה אחת של הכיתה, או מעלים תמונה שכבר צולמה. המערכת סופרת את האנשים (בלי זיהוי פנים) ומשווה למספר הסורקים. אחרי הסריקה כל סטודנט מסמן את עצמו בתמונה. התמונה נשמרת שבוע אחרי השיעור לבירורים, ואז נמחקת; נשארים רק המספרים.',
         photoKept: 'סימנו את עצמם: {n}. התמונה נמחקה.',
         photoUntil: 'השיעור הסתיים. התמונה נשמרת לבירורים עד {date}, ואז נמחקת; נשארים רק המספרים.',
         photoForget: 'מחיקת התמונה עכשיו',
@@ -143,7 +143,6 @@ const STRINGS = {
         photoAfter: 'השיעור "{title}" הסתיים. אפשר עדיין לסמן את עצמך בתמונה עד {date}.',
         sheetCheckHint: 'בתחתית: כמה נרשמו וכמה נספרו בתמונה בכל שיעור',
         photoNone: 'בשיעור הזה לא צולמה תמונה.',
-        takePhoto: 'צילום הכיתה',
         retakePhoto: 'צילום מחדש',
         findingFaces: 'סופר אנשים…',
         facesFound: 'אנשים בתמונה',
@@ -411,7 +410,12 @@ const STRINGS = {
         demoClassOff: 'הדגמה: הסרת הסטודנטים לדוגמה',
         demoClassCleared: 'הדגמה: {n} הסטודנטים לדוגמה הוסרו מהשיעור.',
         demoAgain: 'התחלת ההדגמה מחדש',
-        demoAgainAsk: 'למחוק את כל מה שההדגמה שמרה בדפדפן הזה (שיעורים, נוכחות, מטלות) ולהתחיל מחדש?'
+        demoAgainAsk: 'למחוק את כל מה שההדגמה שמרה בדפדפן הזה (שיעורים, נוכחות, מטלות) ולהתחיל מחדש?',
+        photoNow: 'צילום עכשיו',
+        photoUpload: 'העלאת תמונה מהמכשיר',
+        camHint: 'מכוונים את המצלמה אל הכיתה ולוחצים "צלם".',
+        camShoot: 'צלם',
+        camNone: 'לא נמצאה מצלמה במכשיר הזה, או שלדפדפן אין הרשאה להשתמש בה. אפשר ללחוץ "העלאת תמונה מהמכשיר".'
     },
     en: {
         appName: 'SmartClass',
@@ -542,7 +546,7 @@ const STRINGS = {
         seconds: 'seconds',
         close: 'Close',
         classPhoto: 'The class photo',
-        photoHint: 'Take one photo of the class. The system counts the people (no face recognition) and compares with the number of scans. After scanning, each student marks themselves in the photo. The photo is kept for a week after the lesson for appeals and then deleted; only the numbers stay.',
+        photoHint: 'Take one photo of the class, or upload one that was already taken. The system counts the people (no face recognition) and compares with the number of scans. After scanning, each student marks themselves in the photo. The photo is kept for a week after the lesson for appeals and then deleted; only the numbers stay.',
         photoKept: 'Marked themselves: {n}. The photo was deleted.',
         photoUntil: 'The lesson has ended. The photo is kept for appeals until {date} and then deleted; only the numbers stay.',
         photoForget: 'Delete the photo now',
@@ -550,8 +554,7 @@ const STRINGS = {
         photoAfter: 'The lesson "{title}" has ended. You can still mark yourself in the photo until {date}.',
         sheetCheckHint: 'at the bottom: how many registered and how many were counted in the photo, per lesson',
         photoNone: 'No photo was taken in this lesson.',
-        takePhoto: 'Take a class photo',
-        retakePhoto: 'Retake',
+        retakePhoto: 'Take it again',
         findingFaces: 'Counting people…',
         facesFound: 'people in the photo',
         editHint: 'Tap a box to remove it · tap a person with no box to add one. Zoom: + or two fingers.',
@@ -818,7 +821,12 @@ const STRINGS = {
         demoClassOff: 'Demo: remove the sample students',
         demoClassCleared: 'Demo: the {n} sample students were removed from the lesson.',
         demoAgain: 'Start the demo over',
-        demoAgainAsk: 'Delete everything the demo saved in this browser (lessons, attendance, assignments) and start over?'
+        demoAgainAsk: 'Delete everything the demo saved in this browser (lessons, attendance, assignments) and start over?',
+        photoNow: 'Take a photo now',
+        photoUpload: 'Upload a photo from this device',
+        camHint: 'Point the camera at the class and press "Take the photo".',
+        camShoot: 'Take the photo',
+        camNone: 'No camera was found on this device, or the browser may not use it. You can press "Upload a photo from this device".'
     }
 };
 

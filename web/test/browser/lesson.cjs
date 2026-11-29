@@ -30,7 +30,7 @@
 // Run:  npm run test:browser
 // Needs Playwright once:  npm i --no-save playwright && npx playwright install chromium
 
-const { chromium } = require('playwright');
+const { chromium, devices } = require('playwright');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -287,7 +287,7 @@ async function main()
     check('three students were added by hand with one tap each', await L.textContent('#n-manual') === '3'
         && (await L.textContent('#n-present')).startsWith('4/'));
     await L.click('#manual-open');
-    await L.setInputFiles('#photo', PHOTO);
+    await L.setInputFiles('#photo-file', PHOTO);      // "upload a photo from this device"
     await L.waitForSelector('#face-edit:not([hidden])');
     await L.waitForTimeout(1200);
     await L.evaluate(() => document.querySelector('#face-edit-view').scrollIntoView());
@@ -296,7 +296,7 @@ async function main()
     {
         await L.mouse.click(box.x + fx * box.width, box.y + 0.76 * box.height);
     }
-    check('the lecturer added two boxes by tapping', await L.textContent('#face-count') === '2');
+    check('a photo uploaded from the device opens, and the lecturer added two boxes by tapping', await L.textContent('#face-count') === '2');
     await L.click('#face-save');
     await L.waitForSelector('#face-live:not([hidden])');
     const line = await L.textContent('#head-compare');
@@ -426,8 +426,9 @@ async function main()
     await L.waitForTimeout(300);
     await L.click('#quiz-stage .qz-go');
     await L.waitForTimeout(300);
-    await S.waitForFunction(() => document.querySelector('#quiz-play').hidden, null, { timeout: 15000 });
-    check('the finished question leaves the phone by itself: nothing holds the student', await S2.isHidden('#quiz-play'));
+    // each phone closes its own thank-you screen a few seconds after it got the end: wait for both
+    const leaves = (page) => page.waitForFunction(() => document.querySelector('#quiz-play').hidden, null, { timeout: 15000 }).then(() => true, () => false);
+    check('the finished question leaves the phone by itself: nothing holds the student', await leaves(S) && await leaves(S2));
 
     // ------------------------------------------------------ 3. recorded lesson
     scene = 'recorded lesson';
@@ -483,10 +484,50 @@ async function main()
     const shared = await L.evaluate(() => localStorage.getItem('smartclass-demo-v1'));
     check('the student\'s check is not in the shared data, so the lecturer never gets it', !shared.includes('results are not saved'));
 
-    scene = 'delete the photo now';
+    // Two buttons bring the class photo, and each does what it says on every device (29 Nov):
+    // "take a photo now" is the computer's own camera in the page, or the phone's camera.
+    scene = 'bringing the class photo';
     await L.click('[data-tab="live"]');
-    await L.setInputFiles('#photo', PHOTO);
+    await L.evaluate(async (src) =>
+    {
+        // the computer's camera of this test looks at the sample photo
+        const img = new Image();
+        img.src = src;
+        await img.decode();
+        const room = document.createElement('canvas');
+        room.width = 1280;
+        room.height = Math.round(1280 * img.height / img.width);
+        const draw = () =>
+        {
+            room.getContext('2d').drawImage(img, 0, 0, room.width, room.height);
+            requestAnimationFrame(draw);
+        };
+        draw();
+        navigator.mediaDevices.getUserMedia = async () => room.captureStream(15);
+    }, 'test/assets/class-sample.jpg');
+    await L.click('#photo-now');
+    await L.waitForSelector('#cam-box:not([hidden])');
+    await L.waitForFunction(() => document.querySelector('#cam-video').videoWidth > 0);
+    await L.click('#cam-shoot');
     await L.waitForSelector('#face-edit:not([hidden])');
+    check('on a computer "take a photo now" shows the computer\'s camera, and the picture it takes opens for checking',
+        await L.isHidden('#cam-box') && await L.evaluate(() => document.querySelector('#face-edit-view img').naturalWidth > 0));
+    const pocket = await browser.newContext(Object.assign({}, devices['Pixel 7']));
+    await pocket.route(/jsdelivr|storage\.googleapis|generativelanguage/, (r) => r.abort());
+    await pocket.route('**/js/ai-key.local.js', (r) => r.fulfill({ contentType: 'text/javascript', body: "export const GEMINI_KEY = '';" }));
+    const P = await pocket.newPage();
+    P.on('pageerror', (e) => errors.push('phone lecturer: ' + e.message));
+    await P.goto(site.url + '/index.html?demo=1');
+    await P.waitForSelector('#demo-student option', { state: 'attached' });
+    await P.tap('#demo-lecturer');
+    await P.waitForURL(/lecturer/);
+    await P.tap('#start-session');
+    await P.waitForSelector('#live:not([hidden])');
+    const [chooser] = await Promise.all([P.waitForEvent('filechooser', { timeout: 8000 }), P.tap('#photo-now')]);
+    check('on a phone "take a photo now" opens the phone\'s own camera', await chooser.element().getAttribute('capture') === 'environment');
+    await pocket.close();
+
+    scene = 'delete the photo now';
     await L.waitForTimeout(1200);
     await L.evaluate(() => document.querySelector('#face-edit-view').scrollIntoView());
     const again = await (await L.$('#face-edit-view img')).boundingBox();

@@ -49,7 +49,7 @@ a summary and report of the recorded lesson, and a homework check before submitt
 | A-4 | read the code with the phone's camera within **2 seconds** when the phone is held steady or shaking, and within **3 seconds** from the back of the room with zoom. | C | TC-QR-5, 6, 10, 11; phones |
 | A-5 | identify the student by the Google account he is signed in with; refuse an e-mail that is not on the class list; never ask for a password. | C | TC-SRV-7; rules |
 | A-6 | register a student **once** per lesson; a second scan changes nothing. A second lesson on the same day is a new lesson with its own registration. | C | TC-SRV-2; TC-SCH-5; browser; two devices |
-| A-7 | let the lecturer take a class photo (more than once), **count the people** in it, and show the count within **5 seconds**. It shall not recognise who a person is. | C | TC-FACE-1..4, 9; measured: 2.7 s for 43 people |
+| A-7 | let the lecturer bring a class photo (more than once), by taking it now with the device's camera or by uploading a picture from the device, **count the people** in it, and show the count within **5 seconds**. It shall not recognise who a person is. | C | TC-FACE-1..4, 9; measured: 2.7 s for 43 people |
 | A-8 | show on the lecturer's screen "registered N · in the photo M", large at the top of the page and next to the photo, and mark a mismatch in red. | C | TC-FACE-8; browser |
 | A-9 | let the lecturer correct the count: tap a box to remove it, tap a person with no box to add one, undo. | I | TC-FACE-5, 6; browser |
 | A-10 | run the challenge: each registered student sees the photo, taps his own box and confirms. One student per box. | C | TC-SRV-13, 23; TC-FACE-7; browser |

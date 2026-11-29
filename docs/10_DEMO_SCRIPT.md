@@ -20,7 +20,7 @@ what the class is seeing. Four slides only; the rest is the live system.
 |---|---|---|
 | 0:00 | **Slide 1:** the name, one line, a QR to the site | "SmartClass is one site for the lesson. We start with attendance, with you, now." |
 | 0:15 | "Start lesson" → "Big code for the projector". The volunteers scan. Their phones say "You are registered". Names appear in "Who registered". | "The code flickers thirty times a second. Every single picture of it is random dots, so a photo sent to a friend at home shows nothing. The phone films it for a second and reads what changes. The code itself is replaced every five seconds." |
-| 0:45 | On the phone: "Take a class photo" → the boxes → "Save and show to students". The line "Registered 5 · in the photo 5. They match." appears large at the top of the board's page (or the mismatch in red). | "We count people; we do not recognise faces. The lecturer sees two numbers: who registered, and how many are really in the room." |
+| 0:45 | On the phone: "Take a photo now" → the boxes → "Save and show to students". The line "Registered 5 · in the photo 5. They match." appears large at the top of the board's page (or the mismatch in red). | "We count people; we do not recognise faces. The lecturer sees two numbers: who registered, and how many are really in the room." |
 | 1:15 | The volunteers tap themselves. "Marked themselves" climbs. | "Each student marks himself, one tap, and the photo closes: he is done. One student per box. The photo is kept one week for appeals and then deleted; only the numbers stay." |
 | 1:45 | A volunteer writes "I did not understand anything", anonymous. It appears on the board. | "For the student who will not raise a hand. The lecturer can also ask for comments only after the lesson, and gets them as Excel." |
 | 2:10 | One tap on "Did you understand?". Buttons on the phones, bars on the board. | "One tap. It closes by itself after two minutes." |
@@ -39,7 +39,7 @@ With no internet: [SmartClass_slides.pdf](slides/SmartClass_slides.pdf), the sam
 
 1. **SmartClass**: one line ("one site for the lesson: attendance, comments, polls, lesson report, homework check"), our names, a QR to the site.
 2. **How it is built**: the block diagram of [05_COMPONENTS.md](05_COMPONENTS.md).
-3. **How we know it works**: 96 + 22 tests · 40 automatic students · lessons in a real browser (64 checks) · one day on separate devices (18 checks) · 11 planted bugs caught · a photo never registers.
+3. **How we know it works**: 96 + 22 tests · 40 automatic students · lessons in a real browser (66 checks) · one day on separate devices (18 checks) · 11 planted bugs caught · a photo never registers.
 4. **Questions**: a QR to the repository.
 
 ## 4. If something fails

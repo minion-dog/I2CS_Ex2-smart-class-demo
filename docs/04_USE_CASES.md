@@ -55,7 +55,7 @@ are explained in the [SRS](03_SRS.md), section 1. Names in "quotes" are the butt
 1. On the classroom computer he opens the site. The page "A new lesson" has the lesson's name (today's date is already written) and one button. He presses "Start lesson".
 2. The attendance code appears. He presses "Big code for the projector": the code fills the screen.
 3. The students register (use case 1). The list "Who registered" fills, and the number "Registered" climbs: "38/40".
-4. On his phone, in the same page, he presses "Take a class photo" and photographs the class.
+4. On his phone, in the same page, he presses "Take a photo now" and photographs the class. (On a computer the same button shows the computer's camera in the page; "Upload a photo from this device" takes a picture that was already taken.)
 5. The system counts the people and draws a box on each. He looks, and presses "Save and show to students".
 6. The screen shows: "✓ Registered 38 · in the photo 38. They match."
 7. He clicks the big code to make it small again, and teaches. The students mark themselves in the photo (use case 3). A green box is a student who marked himself; a yellow box is not marked yet.
