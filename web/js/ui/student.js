@@ -1081,6 +1081,12 @@ function drawTicket(tally)
         state = 'out';
     }
     $('me-ticket').dataset.state = state;
+    // what was checked, in one line (decision 60): the anti-cheat, visible to the student too
+    $('me-trust').hidden = state !== 'in';
+    if (state === 'in')
+    {
+        $('me-trust').textContent = t(mine.status === 'manual' ? 'trustByHand' : store.kind === 'demo' ? 'trustDemo' : 'trustScan');
+    }
     // the lesson page says whether I am registered now; the ticket is my attendance so far
     $('me-title').textContent = t({ in: 'ticketNone', pending: 'ticketPending', out: 'ticketOut', none: 'ticketNone' }[state]);
     $('me-sub').textContent = tally.counted > 0 ? t('ticketRing').replace('{a}', tally.came).replace('{b}', tally.counted) : t('ticketEmpty');

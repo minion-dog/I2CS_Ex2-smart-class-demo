@@ -72,6 +72,8 @@ BUGS = [
      ".filter((s) => s.attended < LOW.SHARE * lessons)", ".filter((s) => false)", "js"),
     ("a private comment reaches the summary that every student reads", "web/js/ai/prompts.js",
      "if (!c || c.visibility !== 'public' || c.fromLecturer === true)", "if (!c)", "js"),
+    ("the photo test shows one photo as if it were ten joined", "web/js/core/noisyqr.js",
+     "out[i + c] = Math.round(sum / n);", "out[i + c] = photos[0][i + c];", "js"),
 ]
 
 

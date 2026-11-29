@@ -94,6 +94,32 @@ export function offerStrongCode(gentleSince, now, registeredCount, students)
 }
 
 /**
+ * Ten photos of the board joined into one, like a long exposure: each pixel is the average of
+ * the photos (decision 60: the lecturer shows the class what a photo of the code gives).
+ * @param {(Uint8ClampedArray|number[])[]} photos - RGBA pictures of one size
+ * @returns {Uint8ClampedArray} the joined picture, RGBA (alpha 255)
+ */
+export function joinedPhoto(photos)
+{
+    const n = photos.length;
+    const out = new Uint8ClampedArray(n > 0 ? photos[0].length : 0);
+    for (let i = 0; i < out.length; i += 4)
+    {
+        for (let c = 0; c < 3; c++)
+        {
+            let sum = 0;
+            for (const p of photos)
+            {
+                sum += p[i + c];
+            }
+            out[i + c] = Math.round(sum / n);
+        }
+        out[i + 3] = 255;
+    }
+    return out;
+}
+
+/**
  * A gentle look of black on a grey of the lecturer's choice, for trying greys on real phones
  * (?grey=NN on the lecturer's page). Outside NOISE.GREY the default dark look is used.
  * @param {number} grey - 0..255, the light squares' grey

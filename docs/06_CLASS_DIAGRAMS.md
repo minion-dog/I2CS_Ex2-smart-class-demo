@@ -229,7 +229,7 @@ Plain functions, no screen and no network. Each is tested with no browser.
 
 | Module | Main functions | Tests |
 |---|---|---|
-| `core/noisyqr.js` | `FlickerSchedule`, `ChangeMap`, `matrixFromText`, `greyLook`, `offerStrongCode` | TC-QR-1 … 11, 17, 18 |
+| `core/noisyqr.js` | `FlickerSchedule`, `ChangeMap`, `matrixFromText`, `greyLook`, `offerStrongCode`, `joinedPhoto` | TC-QR-1 … 11, 17 … 19 |
 | `core/scan-engine.js` | `ScanEngine` | TC-QR-12 … 17, TC-FRM-4, 5 |
 | `core/frame.js` | `findFrame`, `squareTo`, `straighten` | TC-FRM-1 … 3 |
 | `core/payload.js` | `encodePayload`, `decodePayload`, `isCurrentCode` | TC-PL-1 … 4 |

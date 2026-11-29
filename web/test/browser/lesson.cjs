@@ -493,7 +493,7 @@ async function main()
     const foot = await L.$$eval('#sheet-table tfoot tr', (trs) => trs.map((tr) => [...tr.children].map((td) => td.textContent).join('|')));
     check('the sheet shows registered 4, in the photo 2, mismatch', foot[0].includes('|4|') && foot[1].includes('|2|')
         && await L.locator('#sheet-table tfoot td.mismatch').count() === 1);
-    check('"needs attention" waits for the third lesson (one lesson so far)', await L.isHidden('#sheet-low'));
+    check('"needs attention" waits for the fourth lesson (one lesson so far)', await L.isHidden('#sheet-low'));
     const [xlsx] = await Promise.all([L.waitForEvent('download'), L.click('#sheet-xlsx')]);
     check('the attendance Excel file downloads', fs.readFileSync(await xlsx.path()).slice(0, 2).toString() === 'PK');
 
@@ -544,6 +544,14 @@ async function main()
         colours.brightest <= 80 && colours.brightest > 0 && colours.grey && colours.ring && await L.isVisible('#qr-gentle-hint') && await L.isHidden('#qr-strong')
         && await S.evaluate(() => !document.querySelector('#me-state').hidden));
     await L.uncheck('#qr-gentle');
+    // the anti-cheat, visible (decision 60): what a photo of the code shows, and the student's check marks
+    await L.click('#qr-photo-test');
+    await L.waitForSelector('#photo-test[open]');
+    const verdicts = [await L.textContent('#pt-one-v'), await L.textContent('#pt-many-v')];
+    check('"what a photo of the code shows": a normal QR reader finds no code in one photo or in ten joined',
+        verdicts.every((v) => v.startsWith('✗')) && await L.evaluate(() => document.querySelector('#pt-many').width > 100));
+    await L.click('#photo-test-close');
+    check('the student sees what was checked, in one line', (await S.textContent('#me-trust')).includes('✓') && await S.isVisible('#me-trust'));
     await S.reload();                                 // he leaves the site and comes back
     await registered(S);
     check('a student who leaves and comes back is still registered: his course page opens, with no scan button',
