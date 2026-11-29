@@ -1,5 +1,105 @@
 [
  {
+  "when": "2026-11-29 23:05",
+  "code": "f7261db+",
+  "seconds": 2636.982,
+  "warnings": 0,
+  "suites": [
+   {
+    "key": "logic",
+    "total": 136,
+    "pass": 136,
+    "seconds": 113.558,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "server",
+    "total": 23,
+    "pass": 23,
+    "seconds": 1.041,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "realstore",
+    "total": 128,
+    "pass": 128,
+    "seconds": 0.142,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "browser",
+    "total": 78,
+    "pass": 78,
+    "seconds": 66.908,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "devices",
+    "total": 19,
+    "pass": 19,
+    "seconds": 17.786,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "realmode",
+    "total": 18,
+    "pass": 18,
+    "seconds": 11.002,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "course",
+    "total": 31,
+    "pass": 31,
+    "seconds": 6.52,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "reach",
+    "total": 33,
+    "pass": 33,
+    "seconds": 55.744,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "update",
+    "total": 4,
+    "pass": 4,
+    "seconds": 17.259,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "planted",
+    "total": 25,
+    "pass": 24,
+    "seconds": 2347.01,
+    "failed": [
+     "the scanner looks at brightness only (the yellow code is not read)  (the line changed in web/js/core/scan-engine.js: update this script)"
+    ],
+    "warnings": 0,
+    "note": ""
+   }
+  ]
+ },
+ {
   "when": "2026-11-29 20:31",
   "code": "1bacfd2+",
   "seconds": 1687.632,

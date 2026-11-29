@@ -56,13 +56,22 @@ BUGS = [
     ("a student who must scan lands on his course page", "web/js/core/course.js",
      "return lessonOpen && (step === 'scan' || step === 'mark') ? 'lesson' : 'course';", "return 'course';", "js"),
     ("the scanner looks at brightness only (the yellow code is not read)", "web/js/core/scan-engine.js",
-     "constructor(side, read, channels = [CHANNELS.LUMA, CHANNELS.BLUE, CHANNELS.BLUE_INVERTED])", "constructor(side, read, channels = [CHANNELS.LUMA])", "js"),
+     "constructor(side, read, channels = [CHANNELS.LUMA, CHANNELS.BLUE, CHANNELS.BLUE_INVERTED], useFrame = true)",
+     "constructor(side, read, channels = [CHANNELS.LUMA], useFrame = true)", "js"),
     ("the scanner never leaves its first picture (an edge in brightness holds it)", "web/js/core/scan-engine.js",
      "if (this.misses >= CHANNELS.SWITCH_AFTER && found.length > 1)", "if (false)", "js"),
     ("the scanner never sees blue (the blue code is not read)", "web/js/core/scan-engine.js",
      "else if (rgba[i + 2] - luma >= CHANNELS.COLOUR_GAP)", "else if (false)", "js"),
     ("the scanner never looks for the frame (a turning hand smears the code)", "web/js/core/scan-engine.js",
      "const ring = this.useFrame ? findFrame(toGrey(msg.rgba), this.side) : null;", "const ring = null;", "js"),
+    ("a comment that starts with = runs as a formula in the lecturer's Excel", "web/js/core/archive.js",
+     "if (typeof v === 'string' && ARCHIVE.FORMULA_START.test(s) && !ARCHIVE.PLAIN_NUMBER.test(s))", "if (false)", "js"),
+    ("the board never offers the strong code when the gentle one is not read", "web/js/core/noisyqr.js",
+     "if (gentleSince === null || now - gentleSince < NOISE.HELP.AFTER_MS)", "if (true)", "js"),
+    ("a student who missed most lessons is not listed as needing attention", "web/js/core/sheet.js",
+     ".filter((s) => s.attended < LOW.SHARE * lessons)", ".filter((s) => false)", "js"),
+    ("a private comment reaches the summary that every student reads", "web/js/ai/prompts.js",
+     "if (!c || c.visibility !== 'public' || c.fromLecturer === true)", "if (!c)", "js"),
 ]
 
 

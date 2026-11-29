@@ -61,11 +61,52 @@ export const NOISE = Object.freeze({
         blue: Object.freeze({ dark: Object.freeze([0, 0, 255]), light: Object.freeze([46, 46, 210]) }),
         // the gentle switch since the night of 29 Nov (decision 55): black on a dark grey. Maor's
         // phone did not see the two blues apart (his video: one flat blue), so the gentle code
-        // differs in brightness, which phones see best, but at the dark end: the screen sends 4%
-        // of white's light, and the step is 8% of white, under the 10% of a flash (WCAG 2.3.1)
-        dark: Object.freeze({ dark: Object.freeze([0, 0, 0]), light: Object.freeze([80, 80, 80]) })
-    })
+        // differs in brightness, which phones see best, but at the dark end, under the 10% of a
+        // flash (WCAG 2.3.1). Grey 80 read well on Maor's phone and he asked for darker: grey 72,
+        // a step of 6.5% of white; the screen sends 3% of white's light (decision 56)
+        dark: Object.freeze({ dark: Object.freeze([0, 0, 0]), light: Object.freeze([72, 72, 72]) })
+    }),
+    // ?grey=NN on the lecturer's page tries another grey on real phones (decision 56); 88 is the
+    // lightest grey whose step stays under the 10% of a flash (9.8%)
+    GREY: Object.freeze({ MIN: 48, MAX: 88 }),
+    // the board offers the strong code when the gentle one is not read (decision 57, an idea of
+    // nitay12, a classmate): a minute after it went on the board, fewer than a third registered
+    HELP: Object.freeze({ AFTER_MS: 60_000, SHARE: 1 / 3 })
 });
+
+/**
+ * Whether the board should offer the strong (black and white) code: the gentle code has been on the
+ * board for a minute and fewer than a third of the class registered (with no class list: nobody did).
+ * The lecturer decides; nothing switches by itself.
+ * @param {number|null} gentleSince - when the gentle code went on the board, ms (null: it is not on it)
+ * @param {number} now - ms
+ * @param {number} registeredCount - students registered in this lesson
+ * @param {number} students - students on the class list (0: no list)
+ * @returns {boolean} true to show the offer
+ */
+export function offerStrongCode(gentleSince, now, registeredCount, students)
+{
+    if (gentleSince === null || now - gentleSince < NOISE.HELP.AFTER_MS)
+    {
+        return false;
+    }
+    return students > 0 ? registeredCount < NOISE.HELP.SHARE * students : registeredCount === 0;
+}
+
+/**
+ * A gentle look of black on a grey of the lecturer's choice, for trying greys on real phones
+ * (?grey=NN on the lecturer's page). Outside NOISE.GREY the default dark look is used.
+ * @param {number} grey - 0..255, the light squares' grey
+ * @returns {{dark:number[], light:number[]}} the look
+ */
+export function greyLook(grey)
+{
+    if (!Number.isInteger(grey) || grey < NOISE.GREY.MIN || grey > NOISE.GREY.MAX)
+    {
+        return NOISE.LOOKS.dark;
+    }
+    return Object.freeze({ dark: Object.freeze([0, 0, 0]), light: Object.freeze([grey, grey, grey]) });
+}
 
 // ---------------------------------------------------------------------
 //  BUILD THE MATRIX

@@ -4,21 +4,25 @@ Written by `npm run report` ([tools/test_report.cjs](../../tools/test_report.cjs
 measures the time, and adds one row here. GitHub runs the same command on every push
 ([the workflow](../../.github/workflows/tests.yml)). What each suite proves: [testing strategy](../08_TESTING_STRATEGY.md).
 
-## Last run: everything passes
+## Last run: SOMETHING FAILS
 
-- **When:** 2026-11-29 20:31 UTC · **code:** `1bacfd2+` (the commit, and changes not committed yet)
-- **Logic:** 126 of 126 in 75 s
-- **Local server:** 23 of 23 in 1.1 s
+- **When:** 2026-11-29 23:05 UTC · **code:** `f7261db+` (the commit, and changes not committed yet)
+- **Logic:** 136 of 136 in 1 min 54 s
+- **Local server:** 23 of 23 in 1.0 s
 - **Real store:** 128 of 128 in 0.1 s
-- **Browser lessons:** 76 of 76 in 67 s
-- **Two devices:** 19 of 19 in 17 s
+- **Browser lessons:** 78 of 78 in 67 s
+- **Two devices:** 19 of 19 in 18 s
 - **Real mode:** 18 of 18 in 11 s
-- **Course page:** 31 of 31 in 6.8 s
+- **Course page:** 31 of 31 in 6.5 s
 - **Phone screen:** 33 of 33 in 56 s
-- **Update:** 4 of 4 in 18 s
-- **Planted bugs:** 20 of 20 in 23 min 55 s
+- **Update:** 4 of 4 in 17 s
+- **Planted bugs:** 24 of 25 in 39 min 7 s
 - **Warnings printed by the tools:** 0
-- **Against the run before:** Logic: 125 → 126 checks. Logic: slower, 57 s → 75 s. Planted bugs: 19 → 20 checks. Planted bugs: slower, 12 min 5 s → 23 min 55 s.
+- **Against the run before:** Logic: 126 → 136 checks. Logic: slower, 75 s → 1 min 54 s. Browser lessons: 76 → 78 checks. Planted bugs: 20 → 25 checks. Planted bugs: 1 failed now; all passed before. Planted bugs: slower, 23 min 55 s → 39 min 7 s.
+
+### What failed
+
+- Planted bugs: the scanner looks at brightness only (the yellow code is not read)  (the line changed in web/js/core/scan-engine.js: update this script)
 
 ## Every run (newest first)
 
@@ -26,6 +30,7 @@ A cell is "passed/all · time". "–" means the suite was not part of that run (
 
 | When (UTC) | Code | Logic | Local server | Real store | Browser lessons | Two devices | Real mode | Course page | Phone screen | Update | Planted bugs | Warnings | All together |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2026-11-29 23:05 | `f7261db+` | 136/136 · 1 min 54 s | 23/23 · 1.0 s | 128/128 · 0.1 s | 78/78 · 67 s | 19/19 · 18 s | 18/18 · 11 s | 31/31 · 6.5 s | 33/33 · 56 s | 4/4 · 17 s | **24/25 ✗** · 39 min 7 s | 0 | 43 min 57 s |
 | 2026-11-29 20:31 | `1bacfd2+` | 126/126 · 75 s | 23/23 · 1.1 s | 128/128 · 0.1 s | 76/76 · 67 s | 19/19 · 17 s | 18/18 · 11 s | 31/31 · 6.8 s | 33/33 · 56 s | 4/4 · 18 s | 20/20 · 23 min 55 s | 0 | 28 min 8 s |
 | 2026-11-29 13:35 | `721540b` | 125/125 · 57 s | 23/23 · 1.2 s | 128/128 · 0.2 s | 76/76 · 69 s | 19/19 · 19 s | 18/18 · 12 s | 31/31 · 7.3 s | 33/33 · 57 s | 4/4 · 18 s | 19/19 · 12 min 5 s | 0 | 16 min 6 s |
 | 2026-11-29 11:40 | `7ecc76f` | 124/124 · 50 s | 23/23 · 1.2 s | 128/128 · 0.1 s | 76/76 · 81 s | 19/19 · 18 s | 18/18 · 12 s | 31/31 · 7.6 s | 33/33 · 57 s | 4/4 · 19 s | 18/18 · 10 min 50 s | 0 | 14 min 57 s |

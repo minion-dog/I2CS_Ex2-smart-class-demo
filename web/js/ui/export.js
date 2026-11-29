@@ -85,7 +85,7 @@ export async function exportComments(store, session)
  * @param {function(function(*):void):function():void} watch - store.watchX(..., cb)
  * @returns {Promise<*>} the first value (null after ONCE_MS)
  */
-function once(watch)
+export function once(watch)
 {
     return new Promise((resolve) =>
     {

@@ -18,6 +18,16 @@ test('TC-ZIP-1: safe names and Excel-friendly CSV (Hebrew, commas, quotes)', () 
     assert.ok(text.includes('"שלום, ""עולם"""'));
 });
 
+test('TC-ZIP-4: a name or a comment that starts like a formula is written as text, a number stays a number', () =>
+{
+    const line = csv([['=HYPERLINK("http://x.example","click")', '@SUM(A1)', '+1+1', '-2+3', '\tx', 'שלום', '-5', -5, 7.5, '']])
+        .slice(1).replace(/\r\n$/, '');
+    assert.equal(line, '"\'=HYPERLINK(""http://x.example"",""click"")","\'@SUM(A1)","\'+1+1","\'-2+3","\'\tx",שלום,-5,-5,7.5,');
+    // a real comment from the archive: the lesson's comments file
+    const sheet = csv([['time', 'visibility', 'from', 'text'], ['10:05', 'public', '=1+1', '-- no idea']]);
+    assert.ok(sheet.includes('"\'=1+1","\'-- no idea"'), 'the author and the text cannot run');
+});
+
 test('TC-ZIP-2: one folder per lecture and per assignment, with every part', () =>
 {
     const files = buildArchive({

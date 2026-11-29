@@ -493,6 +493,7 @@ async function main()
     const foot = await L.$$eval('#sheet-table tfoot tr', (trs) => trs.map((tr) => [...tr.children].map((td) => td.textContent).join('|')));
     check('the sheet shows registered 4, in the photo 2, mismatch', foot[0].includes('|4|') && foot[1].includes('|2|')
         && await L.locator('#sheet-table tfoot td.mismatch').count() === 1);
+    check('"needs attention" waits for the third lesson (one lesson so far)', await L.isHidden('#sheet-low'));
     const [xlsx] = await Promise.all([L.waitForEvent('download'), L.click('#sheet-xlsx')]);
     check('the attendance Excel file downloads', fs.readFileSync(await xlsx.path()).slice(0, 2).toString() === 'PK');
 
@@ -539,8 +540,9 @@ async function main()
     await registered(S, 25000);
     await L.waitForFunction(() => document.querySelector('#n-present').textContent.startsWith('1/'));
     check('the same student is registered in the second lesson too', (await S.textContent('#me-state-sub')).includes('Lesson 2'));
-    check('the gentle flicker: the code is black on a dark grey (no colour, nothing brighter than 80) inside the still black frame, the hint is shown, and a student who films it is registered',
-        colours.brightest <= 80 && colours.brightest > 0 && colours.grey && colours.ring && await L.isVisible('#qr-gentle-hint') && await S.evaluate(() => !document.querySelector('#me-state').hidden));
+    check('the gentle flicker: the code is black on a dark grey (no colour, nothing brighter than 80) inside the still black frame, the hint is shown, no offer of the strong code yet, and a student who films it is registered',
+        colours.brightest <= 80 && colours.brightest > 0 && colours.grey && colours.ring && await L.isVisible('#qr-gentle-hint') && await L.isHidden('#qr-strong')
+        && await S.evaluate(() => !document.querySelector('#me-state').hidden));
     await L.uncheck('#qr-gentle');
     await S.reload();                                 // he leaves the site and comes back
     await registered(S);
@@ -592,6 +594,13 @@ async function main()
     await L.click('#make-coach');
     await L.waitForSelector('#coach-card:not([hidden])');
     check('the report is still shown when the AI answer is unusable', await L.isVisible('#coach-box'));
+    // the summary is asked with the lesson's public comment, and no name (decision 58)
+    const asksBefore = aiCalls.length;
+    await L.click('#make-summary');
+    await L.waitForFunction(() => document.querySelector('#rec-status').textContent === '✓', null, { timeout: 15000 });
+    const summaryAsk = aiCalls.slice(asksBefore).join('\n');
+    check('the summary is asked with the lesson\'s public comment, and no name or e-mail', summaryAsk.includes('I did not understand the last part')
+        && summaryAsk.includes('questions and comments') && !emails.some((e) => summaryAsk.includes(e)));
     const transcript = await L.textContent('#transcript-box');
     check('no speaker name is stored in the transcript', !/דנה|יוסי/.test(transcript) && /דובר 1/.test(transcript));
     await S.click('#tabs button[data-tab="course"]');
