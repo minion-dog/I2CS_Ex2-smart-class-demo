@@ -1,7 +1,7 @@
 // Tests for the "QR you can't photograph" v2 (core/noisyqr.js): the flicker code.
 // A simulated hand-held 30 fps camera films the screen (exposure blends phases,
-// sensor noise, hand shake). TC-QR-1..16; TC-QR-13 to 15 film the yellow code, TC-QR-16 the
-// blue one, with a camera that sees colour (color-camera.js). Run: npm test
+// sensor noise, hand shake). TC-QR-1..17; TC-QR-13 to 15 film the yellow code, TC-QR-16 the
+// blue one, TC-QR-17 the dark one, with a camera that sees colour (color-camera.js). Run: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -729,4 +729,45 @@ test('TC-QR-16: the blue code (the gentle switch) is read in the blue picture tu
     }
     // not a flash by WCAG 2.3.1: the two blues are equally bright (and both dark)
     assert.ok(Math.abs(luminance(blue.light) - luminance(blue.dark)) < 0.1, 'blue: no flash');
+});
+
+test('TC-QR-17: the dark code (the gentle switch: black on a dark grey) is read in brightness, near and from the back of a dark room; a photo shows nothing; it is no flash', () =>
+{
+    // decision 55: Maor's phone did not see the soft colours apart, so the gentle code differs in
+    // brightness (what phones see best), at the dark end, by less than a flash
+    const dark = NOISE.LOOKS.dark;
+    let near = 0;
+    for (let seed = 1; seed <= 3; seed++)
+    {
+        for (const shake of [0, 0.3])
+        {
+            const { frames, side } = filmColour(seed + (shake ? 100 : 0), TWO_SECONDS, shake, dark);
+            const r = engineReads(frames, side);
+            near += r.text === TEXT && r.channel === CHANNELS.LUMA ? 1 : 0;
+        }
+    }
+    assert.ok(near >= 5, 'near, within 2 s, in brightness: ' + near + '/6');
+    for (const seed of [1, 2])
+    {
+        const r = farColour(0.15, seed, dark, { lumaNoise: 16, chromaNoise: 8, overExpose: 4 });
+        assert.equal(r.text, TEXT, 'the back of a dark room, seed ' + seed);
+    }
+    for (let seed = 1; seed <= 3; seed++)
+    {
+        const one = filmColour(seed, 1, 0, dark);
+        for (let c = 0; c < 4; c++)
+        {
+            assert.equal(attackerReads(colourPlane(one.frames[0], c), one.side), false, 'one photo, seed ' + seed + ', colour ' + c);
+        }
+    }
+    for (const k of [3, 10, 30])
+    {
+        const many = filmColour(k * 13 + 1, k, 0, dark);
+        for (let c = 0; c < 4; c++)
+        {
+            assert.equal(attackerReads(mergedPhoto(many.frames.map((f) => colourPlane(f, c))), many.side), false, k + ' joined photos, colour ' + c);
+        }
+    }
+    const step = Math.abs(luminance(dark.light) - luminance(dark.dark));
+    assert.ok(step < 0.1, 'a step of ' + (100 * step).toFixed(1) + '% of white: no flash by WCAG 2.3.1');
 });

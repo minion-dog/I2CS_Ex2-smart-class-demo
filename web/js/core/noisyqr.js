@@ -58,7 +58,12 @@ export const NOISE = Object.freeze({
     LOOKS: Object.freeze({
         black: Object.freeze({ dark: Object.freeze([0, 0, 0]), light: Object.freeze([255, 255, 255]) }),
         yellow: Object.freeze({ dark: Object.freeze([255, 255, 0]), light: Object.freeze([255, 251, 160]) }),
-        blue: Object.freeze({ dark: Object.freeze([0, 0, 255]), light: Object.freeze([46, 46, 210]) })
+        blue: Object.freeze({ dark: Object.freeze([0, 0, 255]), light: Object.freeze([46, 46, 210]) }),
+        // the gentle switch since the night of 29 Nov (decision 55): black on a dark grey. Maor's
+        // phone did not see the two blues apart (his video: one flat blue), so the gentle code
+        // differs in brightness, which phones see best, but at the dark end: the screen sends 4%
+        // of white's light, and the step is 8% of white, under the 10% of a flash (WCAG 2.3.1)
+        dark: Object.freeze({ dark: Object.freeze([0, 0, 0]), light: Object.freeze([80, 80, 80]) })
     })
 });
 

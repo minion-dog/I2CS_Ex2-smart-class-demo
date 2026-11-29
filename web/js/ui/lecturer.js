@@ -401,15 +401,20 @@ document.addEventListener('fullscreenchange', () =>
     }
 });
 
+/** The gentle look: dark, unless the address asks for another to compare (?gentle=blue). */
+const GENTLE_LOOK = ['dark', 'blue', 'yellow'].includes(new URLSearchParams(location.search).get('gentle'))
+    ? new URLSearchParams(location.search).get('gentle') : 'dark';
+
 /**
- * The gentle flicker: blue squares on a softer blue ground instead of black and white (decision 53);
- * the scanner reads blue as black in the blue colour of the picture, turned around. The lecturer's
- * choice is kept on this computer. Off unless chosen, until real phones in a real class have read it.
+ * The gentle flicker: black on a dark grey instead of black and white (decision 55): a small step of
+ * brightness at the dark end, which phones read like black. The lecturer's choice is kept on this
+ * computer. Off unless chosen, until real phones in a real class have read it. For comparing looks on
+ * real phones, ?gentle=blue or ?gentle=yellow in the address shows the earlier gentle looks.
  * @param {boolean} on - true for the gentle colours
  */
 function showGentle(on)
 {
-    qr.setGentle(on);
+    qr.setGentle(on, GENTLE_LOOK);
     $('qr-gentle').checked = on;
     $('qr-gentle-hint').hidden = !on;
 }
