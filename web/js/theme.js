@@ -14,6 +14,10 @@
     };
     var KEY = 'smartclass-theme';
 
+    /**
+     * The look this browser chose before.
+     * @returns {string|null} 'soft', 'night', or null when none was chosen (or storage is blocked)
+     */
     function saved()
     {
         try
@@ -27,12 +31,20 @@
         }
     }
 
+    /**
+     * The look to start with: the saved one, else the phone's own light or dark setting.
+     * @returns {string} 'soft' or 'night'
+     */
     function initial()
     {
         var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
         return saved() || (dark ? 'night' : 'soft');
     }
 
+    /**
+     * Puts a look on the page: the colours, the phone's bar colour and the button's name.
+     * @param {string} t - 'soft' or 'night'
+     */
     function apply(t)
     {
         document.documentElement.setAttribute('data-theme', t);

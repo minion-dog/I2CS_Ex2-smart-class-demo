@@ -155,8 +155,11 @@ export function setupHomework(store, user, list, options = {})
         const node = el('div', { class: 'card hw-card', 'data-todo': stillToDo(a, null, Date.now()) ? '1' : '0' });
         checkBtn.onclick = () => runCheck(a, repo, files, result, checkBtn, busy);
         submitBtn.onclick = () => submit(a, repo, files, submitBtn, result, checkBtn, busy, resubmitWarning);
-        // a new submission after the grade, or one that turns an on-time submission late: said first
-        // (Maor, 30 Nov 2026, after the red-team review: the old grade stayed on the new work)
+        /**
+         * The warning before a submission that replaces a graded one, or turns an on-time one late
+         * (Maor, 30 Nov 2026, after the red-team review: the old grade stayed on the new work).
+         * @returns {string} the text's key ('resubmitGraded' or 'resubmitLate'), '' when there is nothing to say
+         */
         function resubmitWarning()
         {
             const mine = lastRows ? lastRows[0] : null;

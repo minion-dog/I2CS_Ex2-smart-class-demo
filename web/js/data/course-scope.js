@@ -283,6 +283,12 @@ export function scopeToCourse(inner, course = savedCourse() || MAIN)
         };
     }
     return new Proxy(inner, {
+        /**
+         * A method of the course scope when it has one, else the store's own (bound to the store).
+         * @param {object} target - the store
+         * @param {string|symbol} prop - the name asked for
+         * @returns {*} the value
+         */
         get(target, prop)
         {
             if (Object.prototype.hasOwnProperty.call(scope, prop))
@@ -292,6 +298,13 @@ export function scopeToCourse(inner, course = savedCourse() || MAIN)
             const v = Reflect.get(target, prop, target);
             return typeof v === 'function' ? v.bind(target) : v;
         },
+        /**
+         * Writes to the course scope when it has the name, else to the store.
+         * @param {object} target - the store
+         * @param {string|symbol} prop - the name
+         * @param {*} value - the new value
+         * @returns {boolean} true (the write is done)
+         */
         set(target, prop, value)
         {
             if (Object.prototype.hasOwnProperty.call(scope, prop))
@@ -304,6 +317,12 @@ export function scopeToCourse(inner, course = savedCourse() || MAIN)
             }
             return true;
         },
+        /**
+         * "name in store" is true for the course scope's names and the store's.
+         * @param {object} target - the store
+         * @param {string|symbol} prop - the name
+         * @returns {boolean} whether either has it
+         */
         has(target, prop)
         {
             return Object.prototype.hasOwnProperty.call(scope, prop) || prop in target;

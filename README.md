@@ -118,7 +118,7 @@ the code.
 | From far (a simulated 720p camera, with zoom) | readable at 10% of the picture's height |
 | Through a Zoom call (a real test) | not readable |
 
-**The class can see it, in the presentation.** One frame of the board and ten frames joined like a long exposure,
+In the presentation the class sees it: one frame of the board and ten frames joined like a long exposure,
 made by the site from its own code, and a normal QR reader (dark-on-light and light-on-dark) finds no code in either
 ([decision 60](docs/11_DECISIONS.md); the same test runs on every push, TC-QR-19). Since 30 Nov it is slide 2, not a
 button on the board: the board shows the code and what to do, nothing else. A registered student sees one line of
@@ -219,7 +219,7 @@ Start Demo.bat, Start LAN Server.bat, Setup AI Worker.bat   (double-click, Windo
 Branches: `main` is the work. `android-app` holds an Android app we started and left out
 (the assignment asks for a web application).
 
-## Limits, said openly
+## Limits
 
 - **The real system is new (29 Nov).** It runs on Firebase with Google sign-in. Firebase's rules run on
   Google's emulator on every push (301 checks); a full class of real phones on it was not tried yet.
@@ -259,4 +259,4 @@ Branches: `main` is the work. `android-app` holds an Android app we started and 
   phone's camera smooths small differences of colour; brightness is what it sees best. The scanner still reads
   them. Black stays the default until real phones in a real class read the gentle code.
 - **One course, one lecturer.** The checker's batch check of a whole class's repositories is not built.
-- **The AI's new requests** (28 Nov) were tested with faked answers, not yet again with the real AI.
+- **The AI's new requests** (28 Nov) were tested with faked answers; on the real AI only short ones were run (a summary and a recording, 30 Nov), not whole lessons.

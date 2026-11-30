@@ -57,7 +57,13 @@ export function setupQuizPlay(store, user, panel, reopen)
         const st = quiz.state;
         panel.hidden = false;
         const me = st.scores && st.scores[user.uid] ? st.scores[user.uid] : { score: 0, rank: 0 };
-        const close = el('button', { class: 'qz-close', text: t('close') + ' ✕', onclick: () => { closedKey = phaseKey(); draw(); } });
+        const close = el('button', {
+            class: 'qz-close', text: t('close') + ' ✕', onclick: () =>
+            {
+                closedKey = phaseKey();
+                draw();
+            }
+        });
         if (st.phase === 'lobby')
         {
             fill(panel, close, el('div', { class: 'qz-big', dir: 'auto', text: quiz.title }), el('p', { class: 'qz-sub', text: t('quizReady') }));
