@@ -82,6 +82,7 @@ to audit the repository"). What the audit found is in section 7.
 | What the server refused is said on the page | G-12 | 38 | `ui/page.js` | lessons (the real sign-in page, no connection) | not shown |
 | Accessibility | G-15 | 33 | every page | `tools/a11y_check.cjs` (WCAG 2.2 A and AA, 44 screens) | not shown |
 | The lecturer's home, notifications, one account on both sides | G-17, G-18, G-19 | 65, 66, 67, 70 | `ui/lecturer.js`, `ui/page.js` | TC-REQ-4; course page | 2:15 |
+| The AI keeps answering when Google's model is busy (Maor: "the AI just needs to work") | G-20 | 90 | `worker/src/index.js` (`askModels`, `groqTries`) | TC-WRK-9, TC-WRK-10; live on 30 Nov: summary 23 s, recording 4.5 s | 2:55 (the summary is made through it) |
 
 ## 7. What the audit found
 
@@ -95,4 +96,4 @@ Building this table, row by row, against the code and the tests:
 | A phone that does not give its camera had no way forward but the settings | Decision 88, A-43 |
 | A recording's status said "✓" when every piece failed | The status says what happened, with the AI's own answer (R-9) |
 | Covered by hand only, not by an automatic test: projector mode (A-34), a comment sent after the internet came back (C-6), one account on both sides on the real site (G-18) | Said in the SRS's "Tested by" cells and here; tried by us on the demo and the live site |
-| Not yet run with the real AI on the live site: the summary and the report of a whole lesson (R-3, R-4), a whole recording (R-9: Google's AI answered our tries with a server error on 30 Nov) | Noam tests the AI on known good and bad examples; the [conclusion](09_CONCLUSION.md) says it |
+| Not yet run with the real AI on the live site: the summary and the report of a whole lesson (R-3, R-4) and a whole recording (R-9). On 30 Nov Google's main model answered every try with "high demand"; since decision 90 a short summary (23 s) and a short recording (4.5 s) went through on the live site, from another model | Noam tests the AI on known good and bad examples; the [conclusion](09_CONCLUSION.md) says it |

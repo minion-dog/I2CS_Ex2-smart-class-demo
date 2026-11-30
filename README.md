@@ -177,7 +177,7 @@ More: [components](docs/05_COMPONENTS.md), [decisions](docs/11_DECISIONS.md).
 
 | Suite | Command | Result (30 Nov 2026) |
 |---|---|---|
-| Logic, with a simulated phone camera and photo attacks | `npm test` | 172 of 172 |
+| Logic, with a simulated phone camera and photo attacks | `npm test` | 174 of 174 |
 | Rules of the local server, with 40 automatic students at once | `cd server && python -m unittest` | 25 of 25 |
 | **The real store and Firebase's rules:** a whole lesson with ten Google accounts, and every cheat straight against the database (since 30 Nov also requests with a note, a second course, who joined a lesson, and editing a comment), on Google's own Firestore emulator (GitHub runs it on every push) | `npm run test:rules` (here without the emulator: `npm run test:real`, 166 checks) | 301 checks on GitHub |
 | Automatic lessons in a real browser (a lecturer and students; the join code and who joined, "Take attendance", the camera is a moving picture of the board; a lesson's video transcribed in pieces; the real sign-in page) | `npm run test:browser` | 105 of 105 checks |
@@ -228,7 +228,9 @@ Branches: `main` is the work. `android-app` holds an Android app we started and 
   day, checked against the file on GitHub). Since 30 Nov (afternoon) the AI runs through our
   Cloudflare Worker, which holds the Gemini key as a secret ([setup guide](docs/SETUP_HE.md), part 3): it
   refuses a request with no sign-in (401) and answered a signed-in lecturer from the live site (200, about
-  8 seconds). The long AI requests (a whole lesson's summary, a student's check) were not yet run there.
+  8 seconds). That evening Google answered "high demand" to every request, so the Worker now asks other
+  Gemini models when one is busy or silent, and Groq last (decision 90): on the live site a lesson summary
+  came back in 23 s and a recording's text in 4.5 s from gemini-3.5-flash-lite.
 - **A long recording is transcribed while the page is open.** The browser opens the video's sound (about 1 GB of
   memory for two hours) and sends one five-minute piece at a time (15-30 s each); closing the page stops it, and
   what was done is kept. A file the browser cannot open needs its sound saved alone (Zoom's "audio only" .m4a).

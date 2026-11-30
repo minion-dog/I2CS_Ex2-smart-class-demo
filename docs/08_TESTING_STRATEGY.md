@@ -14,7 +14,7 @@ The design stands on a few promises. Each has tests that fail if the promise bre
 | 6 | No picture of a person is kept after the appeal week (7 days) or leaves the system. | TC-FACE-11, 12; TC-SRV-22; TC-ZIP-2; browser test |
 | 7 | The numbers of a lesson (pace, filler words) are right and the same every time. | TC-TRN-1 … 9; nine real lessons |
 | 8 | The homework review is the student's only, anonymous towards classmates, limited to 5 a day, and never a grade. | TC-AI-5, 6; TC-HW-5, 6; TC-SRV-19, 24; TC-WRK-5, 6; the real store's story; browser tests |
-| 9 | The AI key never reaches a student's browser or the repository. | TC-WRK-1 … 7; TC-SRV-11; TC-SW-2; a key scan before every commit |
+| 9 | The AI key never reaches a student's browser or the repository. | TC-WRK-1 … 7, 9, 10 (the Gemini key never goes to Groq); TC-SRV-11; TC-SW-2; a key scan before every commit |
 | 10 | A registered student is never held by the site, and registers again in the next lesson of the same day. | TC-FACE-13; TC-SCH-5, 6; browser test; the two-device day |
 | 11 | The lecturer adds a student by his name, with no e-mail, also after the lesson. | browser test; the two-device day |
 | 12 | The code on the projector is as high as the screen. | browser test (the code is measured) |
@@ -40,7 +40,7 @@ The design stands on a few promises. Each has tests that fail if the promise bre
 
 | Level | What runs | How to run | Size |
 |---|---|---|---|
-| **Logic** | The pure functions of `web/js/core`, the prompts, the AI Worker. No browser, no network, no packages. | `npm test` | 172 tests, about 2 minutes (the colour camera films the yellow, the blue and the dark grey code, and the frame) |
+| **Logic** | The pure functions of `web/js/core`, the prompts, the AI Worker. No browser, no network, no packages. | `npm test` | 174 tests, about 2 minutes (the colour camera films the yellow, the blue and the dark grey code, and the frame) |
 | **Camera simulation** | Inside the logic tests: the code is "filmed" by a simulated phone at 30 pictures a second, with sensor noise, a shaking hand and a small far code. Attacks: one photo, joined photos (3 to 90), a burst of 3, a frozen picture. The gentle codes (yellow, blue, dark grey) and the frame are filmed by a camera that sees colour (light adds up, a phone that over-exposes the screen, colour at half the resolution, a hand that turns) and attacked in red, green, blue and brightness. | `npm test` | 24 of the 151 |
 | **Rules** | The local server's rules, one action at a time: who may do what, and what each user is sent. The same checks as `firestore.rules`. | `python -m unittest server/test_server.py` | 23 tests, about 1 s |
 | **The real store and Firebase's rules** | A whole lesson with ten Google accounts (two lecturers, four students, a visitor, an address that is not verified, two who ask to join) through the real store's own methods: the lecturers list, the class list, asking to join the class, the code and the scan, one phone per student, the class photo, comments and emojis, a question, the recorded lesson, homework with a PDF in pieces and five AI checks, the course page (the course's name, a recording link, a submission with a PDF, the AI's review kept for the student), the end of the lesson, a request to be marked and a request for more time, each with a note, an assignment changed after it is published (notes, a file in pieces), and a second course (its own lessons and lecture times; a student reads his own class-list entry only). Then what a cheater tries straight against the database. On GitHub it runs on **Google's own Firestore emulator with our `firestore.rules`**; on our computers on a pretend database in memory (`pretend-firestore.mjs`: Firestore's own limits, no rules), so the store's code runs on every commit. | `npm run test:real` (here); `npm run test:rules` (with the emulator: Java 21 and `firebase-tools`) | 166 checks here; 301 with the emulator |
@@ -202,7 +202,7 @@ What the tests of the main classes show:
 
 | Suite | Result |
 |---|---|
-| Logic and camera simulation (`npm test`) | 172 of 172 |
+| Logic and camera simulation (`npm test`) | 174 of 174 |
 | Rules and the automatic class (`unittest`) | 25 of 25 |
 | The real store (a pretend database here) | 166 of 166 checks |
 | The real store and Firebase's rules (Google's emulator, on GitHub) | 301 of 301 checks on the last push of 30 Nov (requests with a note 15, a second course 14, who joined a lesson 9, editing and deleting a comment 9, an assignment changed after it is published 19) |

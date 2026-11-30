@@ -295,5 +295,5 @@ Plain functions, no screen and no network. Each is tested with no browser.
 | `core/requests.js` | `cleanNote`, `askState`, `canAskAttendance`, `withPersonalDue`, `suggestedDue`, `lessonNotes`, `waitingFirst` | TC-REQ-1 … 4 |
 | `core/privacy.js` | `israeliIdValid`, `stripPersonal`, `removedCount`, `addRemoved` (idea: Maayan Cohen) | TC-PRV-1 … 8 |
 | `ai/prompts.js` | `summaryPrompt`, `lessonQuestions`, `coachPrompt`, `checkPrompt`, `pickRepoFiles` | TC-AI-1 … 9 |
-| `worker/src/index.js` | `handle` | TC-WRK-1 … 7 |
+| `worker/src/index.js` | `handle`, `modelsOf`, `askModels`, `groqTries` | TC-WRK-1 … 10 |
 | `server/server.py` | `apply_action`, `view_for`, `sign_in` | TC-SRV-1 … 23 |
