@@ -1,7 +1,7 @@
 // Tests of the Cloudflare AI Worker (worker/src/index.js) with a fake Google.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { handle, corsHeaders, tokenClaims, cleanBody, checkBody, underLimit, LIMITS, CHECK_HEADER as WORKER_HEADER, modelsOf, FALLBACK_MODELS, MODEL_HEADER, TRIED_HEADER } from '../../worker/src/index.js';
+import { handle, corsHeaders, tokenClaims, cleanBody, checkBody, underLimit, LIMITS, CHECK_HEADER as WORKER_HEADER, modelsOf, FALLBACK_MODELS, MODEL_HEADER, TRIED_HEADER, DRIVE_PATH } from '../../worker/src/index.js';
 import { proxySender, CHECK_HEADER } from '../js/ai/ai.js';
 import { HW } from '../js/core/assignments.js';
 
@@ -388,4 +388,50 @@ test('TC-WRK-10: Groq gets a recording as a file for Whisper and a check as JSON
     res = await handle(photo, env, fakeModels(log, { m1: 503 }), QUICK);
     assert.equal(res.status, 503);
     assert.ok(!log.some((l) => l.url.includes('groq.com')));
+});
+
+test('TC-WRK-11: a lecturer downloads a public Drive file through the Worker; others are refused; a private file is said so (decision 91)', async () =>
+{
+    const env = { ...ENV, GROQ_KEY: undefined };
+    const get = (token, id) => new Request('https://worker.test' + DRIVE_PATH + '?id=' + id, {
+        method: 'GET', headers: token ? { 'Origin': SITE, 'Authorization': 'Bearer ' + token } : { 'Origin': SITE }
+    });
+    const ID = '1AbC_dEf-GhIjKlMnOpQ';
+    let drive = () => new Response(new Uint8Array([7, 7, 7]), { status: 200, headers: { 'Content-Type': 'video/mp4', 'Content-Length': '3' } });
+    const log = [];
+    const google = fakeGoogle(log);
+    const send = async (url, init) =>
+    {
+        if (url.includes('drive.usercontent.google.com'))
+        {
+            log.push({ url: url, init: init || {} });
+            return drive();
+        }
+        return google(url, init);
+    };
+    let res = await handle(get(LECTURER, ID), env, send);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('Content-Type'), 'video/mp4');
+    assert.equal(res.headers.get('Access-Control-Allow-Origin'), SITE);
+    assert.deepEqual([...new Uint8Array(await res.arrayBuffer())], [7, 7, 7]);
+    assert.ok(log.some((l) => l.url.endsWith('&id=' + ID)), 'Google\'s download address, with the file id');
+    assert.ok(!log.some((l) => l.url.includes('drive.usercontent') && JSON.stringify(l.init).includes('SECRET')), 'the Gemini key never goes to Drive');
+    assert.match(corsHeaders(SITE, SITE)['Access-Control-Allow-Methods'], /GET/);
+
+    // a student, a visitor, no sign-in, a bad id: never reaches Drive
+    const before = log.filter((l) => l.url.includes('drive.usercontent')).length;
+    assert.equal((await handle(get(STUDENT, ID), env, send)).status, 403);
+    assert.equal((await handle(get('', ID), env, send)).status, 401);
+    assert.equal((await handle(get(LECTURER, 'bad/../id'), env, send)).status, 400);
+    assert.equal(log.filter((l) => l.url.includes('drive.usercontent')).length, before);
+
+    // a file that is not shared with everyone: Google answers with a sign-in page
+    drive = () => new Response('<html>sign in</html>', { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+    res = await handle(get(LECTURER, ID), env, send);
+    assert.equal(res.status, 403);
+    assert.equal((await res.json()).error.message, 'drive-not-public');
+
+    // any other GET is still refused
+    const other = new Request('https://worker.test/other', { method: 'GET', headers: { 'Origin': SITE, 'Authorization': 'Bearer ' + LECTURER } });
+    assert.equal((await handle(other, env, send)).status, 405);
 });

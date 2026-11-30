@@ -13,6 +13,8 @@ import { transcribe } from '../ai/ai.js';
 import { GEMINI } from '../ai/gemini.js';
 import { clock } from '../core/transcript.js';
 import { PIECES, cutPoints, mono, loudness, wav } from '../core/audio-pieces.js';
+import { linkSource, recordingName } from '../core/recording-link.js';
+import { AI_PROXY } from '../ai-config.js';
 
 const PIECE_MS = 60000;
 const LANGUAGE = 'he';     // the lecturer teaches in Hebrew (SRS section 9)
@@ -266,4 +268,67 @@ export async function transcribeRecording(store, sid, file, progress, stopped, w
         done++;
     }
     return { pieces: pieces, done: done, failed: failed, silent: silent, saved: saved, error: error };
+}
+
+/**
+ * Downloads a lesson's recording from the link the lecturer pasted for the students (decision 91, Maor,
+ * 30 Nov 2026), so it can be transcribed like a chosen file. A Google Drive file comes through our AI
+ * Worker (Google's download address does not let another site's page read it); any other link is
+ * downloaded as it is. A Zoom or YouTube link is refused with the way around it.
+ * @param {string} url - the recording's link
+ * @param {?function():Promise<string>} token - the lecturer's sign-in token for the Worker (null: no Worker)
+ * @param {function(number, number):void} progress - (bytes so far, all bytes, 0 when not known)
+ * @returns {Promise<File>} the recording
+ * @throws {Error} 'link-none', 'link-zoom', 'link-youtube', 'link-drive-off' (no Worker here),
+ *         'link-drive-private', 'link-no-download' (the site does not let a page download it),
+ *         'link-not-file' (the link opens a web page), or 'link-failed' (with the answer's status)
+ */
+export async function downloadRecording(url, token, progress)
+{
+    const src = linkSource(url);
+    if (src.kind === 'none' || src.kind === 'zoom' || src.kind === 'youtube')
+    {
+        throw new Error('link-' + src.kind);
+    }
+    if (src.kind === 'drive' && (!AI_PROXY || token === null))
+    {
+        throw new Error('link-drive-off');
+    }
+    let res;
+    try
+    {
+        res = src.kind === 'drive'
+            ? await fetch(AI_PROXY + '/drive?id=' + encodeURIComponent(src.id), { headers: { 'Authorization': 'Bearer ' + await token() } })
+            : await fetch(url);
+    }
+    catch (e)
+    {
+        throw new Error('link-no-download');             // the site does not allow it (or no connection)
+    }
+    if (!res.ok)
+    {
+        const said = await res.json().catch(() => ({}));
+        throw new Error(said.error && said.error.message === 'drive-not-public' ? 'link-drive-private' : 'link-failed ' + res.status);
+    }
+    const type = (res.headers.get('Content-Type') || '').split(';')[0].trim();
+    if (type === 'text/html')
+    {
+        throw new Error('link-not-file');
+    }
+    const all = Number(res.headers.get('Content-Length')) || 0;
+    const reader = res.body.getReader();
+    const chunks = [];
+    let got = 0;
+    for (;;)
+    {
+        const part = await reader.read();
+        if (part.done)
+        {
+            break;
+        }
+        chunks.push(part.value);
+        got += part.value.length;
+        progress(got, all);
+    }
+    return new File(chunks, recordingName(url, type), { type: type || 'application/octet-stream' });
 }

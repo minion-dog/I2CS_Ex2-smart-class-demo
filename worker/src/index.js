@@ -36,6 +36,11 @@
 // what each one said (X-SmartClass-Tried), so a problem can be seen without logs. When the Worker
 // also has a GROQ_KEY secret (Maor added one), Groq is the last turn: Whisper for a recording, a chat
 // model for text (not for pictures), with 20 s kept free for it.
+//
+// Decision 91 (30 Nov 2026, Maor): "transcribe from the link". A lecturer's GET /drive?id=<file id>
+// downloads a Google Drive file shared as "anyone with the link" and passes it on to the page as it
+// comes (nothing is kept, nothing is read): Google's download address does not let another site's page
+// read the file itself. Lecturers only, Drive only, and a file that is not public is said so.
 
 /** Limits. */
 export const LIMITS = Object.freeze({
@@ -66,7 +71,6 @@ export const FALLBACK_MODELS = Object.freeze(['gemini-3.5-flash-lite', 'gemini-3
 export const MODEL_HEADER = 'X-SmartClass-Model';
 export const TRIED_HEADER = 'X-SmartClass-Tried';
 
-/** Google's answers after which another model may answer: gone, too many requests, busy or down, too slow. */
 /** Groq, the last turn when the Worker has a GROQ_KEY (decision 90): Whisper hears Hebrew; the chat models answer text. */
 export const GROQ = Object.freeze({
     BASE: 'https://api.groq.com/openai/v1/',
@@ -75,6 +79,12 @@ export const GROQ = Object.freeze({
     MAX_TOKENS: 16000
 });
 
+/** The lecturer's download of a public Google Drive file (decision 91): the path, the file id, Google's address. */
+export const DRIVE_PATH = '/drive';
+const DRIVE_ID = /^[A-Za-z0-9_-]{10,100}$/;
+const DRIVE_DOWNLOAD = 'https://drive.usercontent.google.com/download?export=download&confirm=t&id=';
+
+/** Google's answers after which another model may answer: gone, too many requests, busy or down, too slow. */
 const TRY_NEXT = new Set([404, 408, 429, 500, 502, 503, 504, 524]);
 const MODEL_NAME = /^[a-z0-9][a-z0-9.-]{0,63}$/;
 
@@ -118,7 +128,8 @@ export async function handle(request, env, send, times)
     {
         return new Response(null, { status: 204, headers: cors });
     }
-    if (request.method !== 'POST')
+    const drive = request.method === 'GET' && new URL(request.url).pathname === DRIVE_PATH;
+    if (request.method !== 'POST' && !drive)
     {
         return json({ error: { message: 'POST only' } }, 405, cors);
     }
@@ -133,6 +144,10 @@ export async function handle(request, env, send, times)
         return json({ error: { message: 'sign in first' } }, 401, cors);
     }
     const uid = claims.user_id || claims.sub;
+    if (drive)
+    {
+        return driveFile(request, token, claims, uid, env, send, cors);
+    }
     const assignment = request.headers.get(CHECK_HEADER) || '';
     const isCheck = assignment !== '';
     if (isCheck && !ID.test(assignment))
@@ -401,6 +416,58 @@ function geminiShape(text)
 }
 
 /**
+ * A lecturer's download of a public Google Drive file, passed on as it comes (decision 91).
+ * @param {Request} request - GET /drive?id=...
+ * @param {string} token - the lecturer's Firebase ID token
+ * @param {object} claims - its payload (not trusted)
+ * @param {string} uid - the user id in it
+ * @param {object} env - FIREBASE_PROJECT
+ * @param {function} send - fetch
+ * @param {object} cors - the CORS headers
+ * @returns {Promise<Response>} the file, or a short JSON refusal
+ */
+async function driveFile(request, token, claims, uid, env, send, cors)
+{
+    const id = new URL(request.url).searchParams.get('id') || '';
+    if (!DRIVE_ID.test(id))
+    {
+        return json({ error: { message: 'bad request' } }, 400, cors);
+    }
+    if (!await isLecturer(token, claims, env.FIREBASE_PROJECT, send))
+    {
+        return json({ error: { message: 'lecturer only' } }, 403, cors);
+    }
+    if (!underLimit(uid, Date.now()))
+    {
+        return json({ error: { message: 'too many requests, wait a minute' } }, 429, cors);
+    }
+    let res;
+    try
+    {
+        res = await send(DRIVE_DOWNLOAD + id, { redirect: 'follow' });
+    }
+    catch (e)
+    {
+        return json({ error: { message: 'drive-unreachable' } }, 502, cors);
+    }
+    const type = (res.headers.get('Content-Type') || '').split(';')[0].trim();
+    if (res.status === 403 || res.status === 404 || type === 'text/html')
+    {
+        return json({ error: { message: 'drive-not-public' } }, 403, cors);   // a sign-in page or "no access", not the file
+    }
+    if (!res.ok)
+    {
+        return json({ error: { message: 'drive-' + res.status } }, 502, cors);
+    }
+    const headers = { ...cors, 'Content-Type': type || 'application/octet-stream', 'Cache-Control': 'no-store' };
+    if (res.headers.get('Content-Length'))
+    {
+        headers['Content-Length'] = res.headers.get('Content-Length');
+    }
+    return new Response(res.body, { status: 200, headers: headers });
+}
+
+/**
  * CORS headers for an allowed origin, or null.
  * @param {string} origin - request Origin
  * @param {string} allowed - comma-separated list
@@ -415,7 +482,7 @@ export function corsHeaders(origin, allowed)
     }
     return {
         'Access-Control-Allow-Origin': origin,
-        'Access-Control-Allow-Methods': 'POST, OPTIONS',
+        'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
         'Access-Control-Allow-Headers': 'Authorization, Content-Type, ' + CHECK_HEADER,
         'Access-Control-Expose-Headers': MODEL_HEADER + ', ' + TRIED_HEADER,
         'Access-Control-Max-Age': '600',

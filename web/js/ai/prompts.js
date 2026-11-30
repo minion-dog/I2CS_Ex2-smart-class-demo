@@ -69,6 +69,7 @@ export function summaryPrompt(title, transcript, uiLang, questions = [])
                 'where each topic starts, so a student can jump to it in the recording), 2) key definitions and formulas, ' +
                 '3) examples the lecturer gave, 4) what to review before next time. ' +
                 'Keep it short: a student should read it in two minutes. ' +
+                'Plain text only, no Markdown: no #, no **, no tables; a list line starts with "• ". ' +
                 'Use only what is in the transcript; if something is unclear, say so instead of guessing. ' +
                 (asked.length === 0 ? '' : 'When the students\' questions are given after the transcript, add 5) their questions: ' +
                 'for each one the lecture answered, its short answer from the transcript; then the ones it did not answer, ' +
@@ -77,6 +78,26 @@ export function summaryPrompt(title, transcript, uiLang, questions = [])
         },
         { role: 'user', content: 'Lecture: ' + title + '\n\nTranscript:\n' + text + askedPart }
     ];
+}
+
+/**
+ * The AI's summary as plain text (Maor's test on the live site, 30 Nov 2026: a fallback model wrote
+ * Markdown, and the students' page showed "###" and "**"): headings lose their "#", bold and code marks
+ * go, and a list line starts with "• ". The words stay as they are.
+ * @param {string} text - the model's answer
+ * @returns {string} the same text without Markdown marks
+ */
+export function plainText(text)
+{
+    return String(text || '').split('\n').map((line) =>
+    {
+        let l = line.replace(/^\s{0,3}#{1,6}\s+/, '');                 // a heading
+        l = l.replace(/^(\s*)[*\-+]\s+/, '$1• ');                       // a list line
+        l = l.replace(/\*\*([^*]+)\*\*/g, '$1').replace(/__([^_]+)__/g, '$1');   // bold
+        l = l.replace(/(^|[\s(])\*([^*\s][^*]*)\*(?=[\s.,;:)]|$)/g, '$1$2');    // italic
+        l = l.replace(/`([^`]+)`/g, '$1');                               // code
+        return /^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(l) ? '' : l;          // a rule line
+    }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 /**

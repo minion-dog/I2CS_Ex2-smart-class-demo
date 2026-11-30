@@ -789,6 +789,25 @@ async function main()
         && document.querySelector('#rec-status').textContent.length > 10, null, { timeout: 30000 });
     check('a silent recording: "no sound in this recording", nothing sent to the AI',
         /לא נמצא קול|no sound/i.test(await L.textContent('#rec-status')) && audioAsks.length === soundsBefore);
+    // "transcribe from the link" (decision 91): a direct link to the lesson's file is downloaded and cut into pieces
+    // like a chosen file; a Zoom link says what to do instead, and nothing is sent
+    await L.route('https://media.example.test/**', (route) => route.fulfill({
+        status: 200, body: fs.readFileSync(LESSON_VIDEO),
+        headers: { 'Content-Type': 'video/webm', 'Access-Control-Allow-Origin': '*' }
+    }));
+    const linkAsksBefore = audioAsks.length;
+    await L.fill('#rec-link', 'https://media.example.test/lesson-3.webm');
+    await L.click('#rec-from-link');
+    await L.waitForFunction(() => document.querySelector('#rec-upload-stop').hidden
+        && document.querySelector('#rec-status').textContent.startsWith('✓'), null, { timeout: 30000 });
+    check('"transcribe from the link": a direct link to the recording is downloaded and transcribed in its pieces',
+        audioAsks.length === linkAsksBefore + 2);
+    await L.fill('#rec-link', 'https://ariel-ac-il.zoom.us/rec/share/abc?pwd=x');
+    await L.click('#rec-from-link');
+    await L.waitForFunction(() => /זום|Zoom/.test(document.querySelector('#rec-status').textContent));
+    check('a Zoom link: the page says to download it from Zoom and choose the file; nothing is sent',
+        audioAsks.length === linkAsksBefore + 2 && !(await L.isDisabled('#rec-from-link')));
+    await L.fill('#rec-link', '');
     // the AI refuses every piece (on 30 Nov the free Worker was stopped by its host): never "✓", and the reason is said
     audioRefused = true;
     const refusedRun = await L.evaluate(async () =>

@@ -1,7 +1,7 @@
 // Tests for the AI helpers that do not need the network.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { summaryPrompt, coachPrompt, quizPrompt, githubParts, pickRepoFiles, submissionText, checkPrompt, lessonQuestions, LIMITS } from '../js/ai/prompts.js';
+import { summaryPrompt, coachPrompt, quizPrompt, githubParts, pickRepoFiles, submissionText, checkPrompt, lessonQuestions, LIMITS, plainText } from '../js/ai/prompts.js';
 import { keysOf } from '../js/ui/i18n.js';
 import { readFileSync } from 'node:fs';
 
@@ -189,4 +189,12 @@ test('TC-AI-11: the lecturer\'s report reads what the class asked, each question
     assert.match(m[0].content, /many 👍/);
     assert.equal(coachPrompt('Sorting', 'x', null, 'en', []).at(1).content.includes('public questions'), false);
     assert.equal(coachPrompt('Sorting', 'x', null, 'en').at(1).content.includes('public questions'), false);
+});
+
+test('TC-AI-12: the summary reaches the students as plain text: no "###", "**" or "*" marks, the words kept (Maor\'s live test, 30 Nov)', () =>
+{
+    const md = '### 1) נושאים מרכזיים\n* **[0:00]** הצגת המשחק – *הגדרות* ומהירות\n- `Power-up` וטיימר\n---\n\n\n\n## 2) הגדרות\nטקסט רגיל, 3 * 4 = 12';
+    assert.equal(plainText(md), '1) נושאים מרכזיים\n• [0:00] הצגת המשחק – הגדרות ומהירות\n• Power-up וטיימר\n\n2) הגדרות\nטקסט רגיל, 3 * 4 = 12');
+    assert.equal(plainText('no marks at all'), 'no marks at all');
+    assert.match(summaryPrompt('L', '[0:00] x', 'he')[0].content, /no Markdown/);
 });
