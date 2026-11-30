@@ -676,7 +676,13 @@ async function main()
     await S.locator('#my-course-cards .course-card', { hasText: 'אלגברה ליניארית' }).click();
     check('a course card opens that course alone, and the cards step aside', await S.locator('#lesson-list details.lesson').count() === 1
         && await S.isHidden('#my-course-cards') && await S.locator('#course-chips .course-chip.on', { hasText: 'אלגברה ליניארית' }).count() === 1);
-    await S.locator('#course-chips .course-chip').first().click();
+    await S.click('#courses-menu-btn');
+    await S.waitForSelector('#courses-sheet[open]');
+    check('"My courses" in the bottom bar slides up a menu: home, and each course', await S.locator('#courses-sheet-list .course-chip').count() === 3);
+    await picture(S, '12d-student-courses-sheet');
+    await S.locator('#courses-sheet-list .course-chip').first().click();
+    check('a choice in the menu closes it and opens that page', !(await S.evaluate(() => document.querySelector('#courses-sheet').open))
+        && await S.isVisible('#my-course-cards') && await shownTab(S) === 'course');
     await S.locator('#course-chips .course-chip', { hasText: 'אלגברה ליניארית' }).click();
     check('a course chip shows that course alone', await S.locator('#lesson-list details.lesson').count() === 1
         && await S.locator('#lesson-list .course-tag').count() === 0);

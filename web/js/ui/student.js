@@ -728,6 +728,15 @@ function goHome()
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 $('reg-done-go').onclick = goHome;
+$('courses-menu-btn').onclick = () => $('courses-sheet').showModal();
+$('courses-sheet-close').onclick = () => $('courses-sheet').close();
+$('courses-sheet').addEventListener('click', (e) =>
+{
+    if (e.target === $('courses-sheet'))
+    {
+        $('courses-sheet').close();         // a tap outside the menu closes it
+    }
+});
 $('reg-done').addEventListener('close', () =>
 {
     if (page === 'scan')
@@ -1414,7 +1423,7 @@ function chooseCourse(cid)
 function drawCourses()
 {
     const box = $('course-chips');
-    box.hidden = myCourses.length < 2;
+    box.hidden = myCourses.length < 1;
     box.setAttribute('aria-label', t('courseChipsLabel'));
     // the first chip is "all my courses": his home page collects every course (Maor, 30 Nov 2026: a student in
     // two courses was sent to the first one, "instead of a home page that collects all their courses")
@@ -1426,10 +1435,24 @@ function drawCourses()
         style: c.id === ALL ? '' : '--cc:' + courseColor(c.id), 'aria-pressed': String(c.id === chosen),
         text: c.name || t(c.id === MAIN ? 'courseDefault' : 'courseUnnamed'), onclick: () => chooseCourse(c.id)
     })));
+    // the same menu slides up from the bottom bar: a tap opens that course's home
+    $('courses-menu-btn').hidden = myCourses.length < 1;
+    fill($('courses-sheet-list'), ...chips.map((c) => el('button', {
+        type: 'button', class: 'course-chip' + (c.id === ALL ? ' home' : ' sub') + (c.id === chosen ? ' on' : ''),
+        style: c.id === ALL ? '' : '--cc:' + courseColor(c.id), 'aria-pressed': String(c.id === chosen),
+        text: c.name || t(c.id === MAIN ? 'courseDefault' : 'courseUnnamed'),
+        onclick: () =>
+        {
+            $('courses-sheet').close();
+            chooseCourse(c.id);
+            showTab('course');
+            window.scrollTo({ top: 0 });
+        }
+    })));
     const mine = myCourses.find((c) => c.id === chosen);
-    $('course-name').textContent = chosen === ALL && myCourses.length > 1 ? t('courseAllTitle') : (mine && mine.name) || t('courseDefault');
+    $('course-name').textContent = chosen === ALL && myCourses.length > 0 ? t('courseAllTitle') : (mine && mine.name) || t('courseDefault');
     // the band in the course's colour, as on the lecturer's page; "all my courses" keeps the site's green
-    document.documentElement.style.setProperty('--course-base', courseColor(chosen === ALL && myCourses.length > 1 ? MAIN : chosen));
+    document.documentElement.style.setProperty('--course-base', courseColor(chosen === ALL && myCourses.length > 0 ? MAIN : chosen));
     watchInfo();
 }
 
@@ -1441,7 +1464,7 @@ function drawCourses()
 function drawMyCourseCards()
 {
     const box = $('my-course-cards');
-    const show = myCourses.length > 1 && chosen === ALL;
+    const show = myCourses.length > 0 && chosen === ALL;
     box.hidden = !show;
     if (!show)
     {
@@ -1538,9 +1561,10 @@ store.watchCourses((list) =>
 {
     myCourses = list;
     const open = openLesson(sessions, Date.now());
-    if (list.length > 1)
+    if (list.length > 0)
     {
-        // several courses: all of them, unless he picked one on this visit
+        // his home page first, even with one course (Maor, 30 Nov 2026: "even with one course he needs to see
+        // the home page"), unless he picked a course on this visit
         chosen = pickedHere && (chosen === ALL || list.some((c) => c.id === chosen)) ? chosen : ALL;
     }
     else

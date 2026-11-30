@@ -904,3 +904,13 @@ body.projector .feed-latest { display: none; }
 #course-cards .course-card.needs, #my-course-cards .course-card.needs { box-shadow: 0 0 0 2px var(--warn); }
 #my-course-cards .course-card .cc-go, #course-cards .course-card .cc-go { font-size: .85rem; font-weight: 600; color: var(--accent); }
 .to-home { margin: 6px 0 0; }
+
+/* my courses, as a menu that slides up from the bottom (Maor, 30 Nov 2026) */
+dialog.sheet { border: 0; margin: auto auto 0; padding: 18px 16px calc(16px + env(safe-area-inset-bottom)); width: min(560px, 100vw); max-width: 100vw;
+    border-radius: 20px 20px 0 0; background: var(--card); color: var(--text); animation: sheet-up .22s ease-out; }
+dialog.sheet::backdrop { background: rgba(0, 0, 0, .45); }
+dialog.sheet h2 { margin: 0 0 10px; font-size: 1.1rem; }
+dialog.sheet .course-chips { border: 0; padding: 0; margin: 0 0 12px; background: transparent; }
+dialog.sheet #courses-sheet-close { width: 100%; margin: 0; }
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { dialog.sheet { animation: none; } }
