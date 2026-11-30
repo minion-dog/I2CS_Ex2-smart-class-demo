@@ -46,8 +46,8 @@ export const LIMITS = Object.freeze({
     DAY_MS: 24 * 3600 * 1000,
     PER_MINUTE: 30,                     // requests per user per minute
     CHECK_TTL_MS: 5 * 60 * 1000,        // a lecturer check is reused for 5 minutes
-    FIRST_MS: 45 * 1000,                // the main model's time before the next one is asked
-    NEXT_MS: 30 * 1000,                 // each next model's time
+    FIRST_MS: 35 * 1000,                // the main model's time before the next one is asked
+    NEXT_MS: 25 * 1000,                 // each next model's time
     ALL_MS: 95 * 1000,                  // all the models together: under the 100 s after which we saw 524
     MIN_TRY_MS: 3 * 1000,               // less time than this left: no new model is asked
     GROQ_MS: 20 * 1000,                 // each Groq model's time (kept free for it at the end)
@@ -58,7 +58,9 @@ export const LIMITS = Object.freeze({
 export const CHECK_HEADER = 'X-SmartClass-Check';
 
 /** The models asked after the main one (env.MODEL), in this order; env.FALLBACK_MODELS (a comma list) replaces them. */
-export const FALLBACK_MODELS = Object.freeze(['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
+// Order from the live test (30 Nov 2026, 20:00): 3.5-flash-lite answered a recording while 3.5-flash, 3.8-flash
+// and 3.6-flash were busy or silent, so the light model comes right after the main one.
+export const FALLBACK_MODELS = Object.freeze(['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.1-flash-lite', 'gemini-3.6-flash']);
 
 /** The answer's headers: the model that answered, and what each model that was asked said. */
 export const MODEL_HEADER = 'X-SmartClass-Model';
