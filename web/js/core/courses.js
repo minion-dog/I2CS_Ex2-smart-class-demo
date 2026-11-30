@@ -31,6 +31,51 @@ export function courseOf(item)
  * @param {?{courses?:string[]}} entry - his class-list entry
  * @returns {string[]} course ids (['main'] for an entry from before there were courses)
  */
+/** Where a phone keeps the courses it joined by a lesson's QR code (Maor, 30 Nov 2026). */
+const JOINED_KEY = 'smartclass-joined-courses';
+
+/**
+ * The courses this phone joined by scanning a lesson's QR code (kept in this browser).
+ * @returns {string[]} course ids
+ */
+export function joinedCourses()
+{
+    try
+    {
+        const list = JSON.parse(localStorage.getItem(JOINED_KEY) || '[]');
+        return Array.isArray(list) ? list.filter((c) => typeof c === 'string' && COURSES.ID.test(c)).slice(0, COURSES.MAX) : [];
+    }
+    catch (e)
+    {
+        return [];
+    }
+}
+
+/**
+ * Keeps the course of the lesson's QR code this phone opened (index.html?course=...), so the
+ * student's page shows that course and its lesson, even when the class list has him in another one.
+ * @param {string} cid - the course in the address
+ */
+export function rememberJoined(cid)
+{
+    if (typeof cid !== 'string' || !COURSES.ID.test(cid))
+    {
+        return;
+    }
+    try
+    {
+        const list = joinedCourses();
+        if (!list.includes(cid))
+        {
+            localStorage.setItem(JOINED_KEY, JSON.stringify(list.concat([cid]).slice(-COURSES.MAX)));
+        }
+    }
+    catch (e)
+    {
+        // no storage (a private window): the class list alone decides
+    }
+}
+
 export function coursesOf(entry)
 {
     const list = entry && Array.isArray(entry.courses) ? entry.courses.filter((c) => typeof c === 'string' && COURSES.ID.test(c)) : [];

@@ -20,6 +20,10 @@ import { SAMPLE_CLASS } from '../data/sample-class.js';
 import { applyLanguage, toggleLanguage, t } from './i18n.js';
 import { el, fill, ask } from './dom.js';
 import { showJoinCode, onThisPc } from './join.js';
+import { rememberJoined } from '../core/courses.js';
+
+// the lesson's QR code says its course: keep it for the student's page (Maor, 30 Nov 2026)
+rememberJoined(new URLSearchParams(location.search).get('course') || '');
 
 const store = getStore();
 const suffix = modeSuffix();
