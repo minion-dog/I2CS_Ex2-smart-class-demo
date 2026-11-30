@@ -914,3 +914,9 @@ dialog.sheet .course-chips { border: 0; padding: 0; margin: 0 0 12px; background
 dialog.sheet #courses-sheet-close { width: 100%; margin: 0; }
 @keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { dialog.sheet { animation: none; } }
+
+/* where am I (Maor, 30 Nov 2026): a label on top, and the lesson now on a dark band, home in the course's colour */
+.hero-where { display: inline-block; margin: 0 0 8px; padding: 3px 12px; border-radius: 999px; font-weight: 700; font-size: .9rem;
+    background: rgba(255, 255, 255, .2); color: inherit; }
+body[data-page="scan"] .hero { background: #1c2230; color: #fff; }
+body[data-page="scan"] .hero-where { background: #e0243f; color: #fff; }

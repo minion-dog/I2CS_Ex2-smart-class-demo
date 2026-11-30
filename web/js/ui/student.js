@@ -92,6 +92,9 @@ const showTab = setupTabs($('tabs'), (name) =>
 {
     page = name;
     pageChosen = true;
+    // where am I: the lesson now and the home page look different (Maor, 30 Nov 2026: "it confused me where exactly I am")
+    document.body.dataset.page = name;
+    $('hero-where').textContent = t(name === 'scan' ? 'whereLesson' : 'whereHome');
     if (name !== 'scan' && scanner)
     {
         stopCamera();
