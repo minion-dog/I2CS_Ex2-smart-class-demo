@@ -29,17 +29,19 @@ and the green course band of another. No brand's colours, fonts, logos or layout
 
 ## Screens (the fusion mockup, `mid-4`)
 
-- **Lecturer, open lesson:** the course band holds the lesson's two buttons ("Big code for the
-  projector", "End the lesson"; an ended lesson has one: "Back to the lessons"). Under it four soft
-  number boxes (registered out of the class list, marked themselves in the photo, not marked yet,
-  added by hand), then the "Who registered" table (avatar, name, time, in the photo, status tag,
+- **Lecturer, open lesson:** the course band holds the lesson's buttons ("Take attendance", "End the
+  lesson"; an ended lesson has one: "Back to the lessons"). Under it four soft number boxes, the three
+  checkpoints in their order (joined and registered out of the class list, marked themselves in the
+  photo with "N not marked yet" under it, added by hand; decision 80), then the "Who is in the lesson" table (avatar, name, joined, registered, in the photo, status tag,
   "Remove registration") with "The class photo" (a button with what the photo needs now, and a count of
   the requests for a box) and "+ Add by hand" (a list of names), beside the small attendance-code card
   (blue); the "Shortcuts" card was taken out on 30 Nov. Then, in the order of a lesson: a question for
   the class and comments from the students; the recorded lesson has its own tab ("Lesson summary", three
-  numbered steps on the sun tint). The band holds "🔒 Projector mode" during a live lesson. The code card shows the lesson's join
+  numbered steps on the sun tint). The top bar holds "🔒 Projector mode" next to the e-mail during a live lesson (decision 82; only the lock on a phone).
+  Rows of the table: registered (both times), then "joined, not registered" (blue tag, "Mark present"), then, behind
+  "+ N more of the class who did not join", the rest of the class list (outlined grey tag). The code card shows the lesson's join
   code first; "Take attendance" under it (step 1 the photo pop-up, then the flickering code, until
-  "Close attendance"). "Big code for the projector" sits right under the code; the big code has a
+  "Close attendance"). "Full screen" sits in the top corner of the code card (decision 82); the big code has a
   white "✕ Back" button in its corner (30 Nov). Under the code: the gentle switch, and, only when few
   register with the gentle code, an amber button that brings the strong code back. A request to be
   marked shows as an amber-edged card ("Asked to be marked present") above the lesson's columns.

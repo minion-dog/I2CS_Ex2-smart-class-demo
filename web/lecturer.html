@@ -15,6 +15,10 @@
     <header class="topbar">
         <span class="brand" aria-label="SmartClass">Smart<span class="brand-tag">Class</span></span>
         <span class="who"></span>
+        <!-- projector mode (Maor, 30 Nov 2026): during a live lesson the page is on the board, so private notes,
+             requests and names in messages stay off it until the lecturer turns it off. It is a setting of the
+             page, so it sits by the e-mail it hides (in the band it looked like a step of the lesson). -->
+        <button class="secondary small projector-btn" id="projector-btn" type="button" aria-pressed="true" hidden><span aria-hidden="true" id="projector-lock">🔒</span><span id="projector-text"></span></button>
         <button class="secondary small theme-btn" id="theme-btn" type="button" aria-label="עיצוב"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.9 1.2-1.8l-.4-.9c-.5-1 .2-2.3 1.4-2.3H17a4 4 0 0 0 4-4c0-4.9-4-9-9-9z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7" r="1.2"/><circle cx="15.5" cy="7.5" r="1.2"/></svg><span id="theme-name"></span></button>
         <button class="secondary small" id="lang" data-i18n="langSwitch">English</button>
         <!-- an account that is lecturer and student moves between the sides here (30 Nov 2026) -->
@@ -45,9 +49,9 @@
         <header class="hero" id="hero">
             <div class="hero-text" aria-live="polite"><p class="hero-hi" id="hero-hi"></p><h1 class="hero-title" id="hero-title"></h1><p class="hero-sub" id="hero-sub"></p></div>
             <div class="hero-actions" id="hero-actions" hidden>
-                <!-- projector mode (Maor, 30 Nov 2026): during a live lesson the page is on the board, so
-                     private notes, requests and names in messages stay off it until the lecturer turns it off -->
-                <button class="hero-btn ghost" id="projector-btn" type="button" aria-pressed="true" hidden></button>
+                <!-- the lesson's main step, in the band where the eye starts (red-team review, 30 Nov 2026: "Take
+                     attendance" was below the fold and "End the lesson" was the band's only button) -->
+                <button class="hero-btn solid" id="hero-att" type="button" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span data-i18n="attOpen"></span></button>
                 <button class="hero-btn ghost" id="end-session" data-i18n="endSession"></button>
                 <button class="hero-btn ghost" id="close-view" data-i18n="backToLessons"></button>
             </div>
@@ -134,10 +138,11 @@
                     <button id="still-yes" class="small" data-i18n="stillYes"></button>
                     <button id="still-new" class="secondary small" data-i18n="stillNew"></button>
                 </div>
+                <!-- the three checkpoints of a lesson, in their order (Maor, 30 Nov 2026), out of the class list -->
                 <div class="kpis">
+                    <div class="stat k-sun"><span data-i18n="kpiJoined"></span><b id="n-joined">0</b></div>
                     <div class="stat k-violet"><span data-i18n="kpiPresent"></span><b id="n-present">0</b></div>
-                    <div class="stat k-green"><span data-i18n="kpiConfirmed"></span><b id="k-confirmed">–</b></div>
-                    <div class="stat k-sun"><span data-i18n="kpiWaiting"></span><b id="k-waiting">–</b></div>
+                    <div class="stat k-green"><span data-i18n="kpiConfirmed"></span><b id="k-confirmed">–</b><small class="k-sub" id="k-waiting"></small></div>
                     <div class="stat k-rose"><span data-i18n="kpiManual"></span><b id="n-manual">0</b></div>
                 </div>
                 <!-- the answer of the attendance check, where nobody has to scroll for it -->
@@ -180,11 +185,13 @@
                         </div>
                         <div class="table-wrap">
                             <table class="att">
-                                <thead><tr><th data-i18n="colName"></th><th data-i18n="colTime"></th><th data-i18n="colPhoto"></th><th data-i18n="colStatus"></th><th></th></tr></thead>
+                                <thead><tr><th data-i18n="colName"></th><th data-i18n="colJoined"></th><th data-i18n="colTime"></th><th data-i18n="colPhoto"></th><th data-i18n="colStatus"></th><th></th></tr></thead>
                                 <tbody id="attendance-list"></tbody>
                             </table>
                         </div>
                         <p class="att-empty" id="att-empty" data-i18n="nobodyYet"></p>
+                        <!-- the rest of the class list, one press away (decision 80): under the table, so a phone reaches it -->
+                        <p class="rest-line" id="rest-line" hidden><button type="button" class="secondary small" id="class-rest" aria-expanded="false" aria-controls="attendance-list"></button></p>
                     </div>
                     <div class="live-side">
                         <!-- The lesson's code, in two steps (decision 63, 30 Nov 2026):
@@ -192,7 +199,10 @@
                              2. "Take attendance", when the lecturer chooses (usually at the end): the class
                                 photo, then the flickering attendance code, until "Close attendance". -->
                         <div class="card qr-card t-blue" id="qr-card">
-                            <div class="row"><h2 class="grow" id="qr-title" data-i18n="joinCodeTitle"></h2></div>
+                            <!-- the code on the whole screen, in the card's corner (Maor, 30 Nov 2026: at the bottom,
+                                 next to "Take attendance", the two buttons looked like they did the same job) -->
+                            <div class="row qr-head"><h2 class="grow" id="qr-title" data-i18n="joinCodeTitle"></h2>
+                                <button type="button" id="fullscreen" class="secondary small qr-full" data-i18n-title="qrProjectTitle"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg><span data-i18n="qrProject"></span></button></div>
                             <p class="qr-step" id="qr-step" data-i18n="joinCodeLine"></p>
                             <div class="qr-wrap" id="qr-wrap">
                                 <canvas id="join-code" width="480" height="480" aria-label="QR"></canvas>
@@ -203,9 +213,8 @@
                                 <!-- on the whole screen: a clear way back (a click anywhere works too) -->
                                 <button type="button" class="qr-back" id="qr-back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg><span data-i18n="qrBack"></span></button>
                             </div>
-                            <!-- the code's own button, right under it (30 Nov 2026: up in the band it was not found) -->
+                            <!-- the lesson's step under the code: take attendance, then close it -->
                             <div class="qr-actions">
-                                <button type="button" id="fullscreen" class="secondary"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg><span data-i18n="qrProject"></span></button>
                                 <button type="button" id="att-open"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span data-i18n="attOpen"></span></button>
                                 <button type="button" id="att-close" class="secondary" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1"/></svg><span data-i18n="attClose"></span></button>
                             </div>
@@ -297,17 +306,20 @@
                     <h3><span class="step-num" aria-hidden="true">2</span> <span data-i18n="recStepTranscript"></span></h3>
                     <p class="hint" data-i18n="recStepTranscriptHint"></p>
                     <div class="row wrap">
-                        <label class="btn" style="display:inline-flex;align-items:center;margin:0">
-                            <span data-i18n="uploadTranscript"></span>
-                            <input id="tr-upload" type="file" accept=".vtt,.srt,.txt,text/vtt,text/plain" hidden>
-                        </label>
-                        <button id="tr-sample" class="secondary" data-i18n="sampleTranscript"></button>
-                        <button id="rec-start" class="secondary" data-i18n="recordStart"></button>
-                        <button id="rec-stop" class="secondary" data-i18n="recordStop" hidden></button>
-                        <label class="btn secondary" id="rec-upload-box" style="display:inline-flex;align-items:center;margin:0">
+                        <!-- the lesson's recording itself, of any length (Maor, 30 Nov 2026): the browser takes out the
+                             sound, cuts it into pieces of about five minutes and each piece is transcribed with its time -->
+                        <label class="btn" id="rec-upload-box" style="display:inline-flex;align-items:center;margin:0">
                             <span data-i18n="uploadRecording"></span>
                             <input id="rec-upload" type="file" accept="audio/*,video/*" hidden>
                         </label>
+                        <button id="rec-upload-stop" class="secondary" type="button" data-i18n="recUploadStop" hidden></button>
+                        <label class="btn secondary" style="display:inline-flex;align-items:center;margin:0">
+                            <span data-i18n="uploadTranscript"></span>
+                            <input id="tr-upload" type="file" accept=".vtt,.srt,.txt,text/vtt,text/plain" hidden>
+                        </label>
+                        <button id="rec-start" class="secondary" data-i18n="recordStart"></button>
+                        <button id="rec-stop" class="secondary" data-i18n="recordStop" hidden></button>
+                        <button id="tr-sample" class="secondary" data-i18n="sampleTranscript"></button>
                     </div>
                     <p class="hint" id="rec-status" role="status"></p>
                     <!-- the numbers of the lesson: counted in the browser, no AI -->

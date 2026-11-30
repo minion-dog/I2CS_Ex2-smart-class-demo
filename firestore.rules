@@ -283,6 +283,26 @@ service cloud.firestore {
         allow delete: if isLecturer();
       }
 
+      // "I am in this lesson" (Maor, 30 Nov 2026): the first time a student opened the open lesson on
+      // his phone, by the join code or from the site. The first of three checkpoints (joined,
+      // registered with the attendance code, marked in the class photo); the other two are the
+      // proof of being in the room. Written once, as himself, while the lesson is open, with the
+      // server's time; nobody changes it, so the time stays the time he came in.
+      match /joins/{email} {
+        allow read: if isLecturer() || (isStudent() && email == myEmail());
+        allow create: if isStudent()
+          && email == myEmail()
+          && onlyKeys(['email', 'uid', 'name', 'at'])
+          && request.resource.data.email == myEmail()
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.name is string
+          && request.resource.data.name.size() <= 100
+          && request.resource.data.at == request.time
+          && get(/databases/$(db)/documents/sessions/$(s)).data.endedAt == null;
+        allow update: if false;
+        allow delete: if isLecturer();
+      }
+
       // One attendance document per student per lecture, id = the email.
       match /attendance/{email} {
         allow read: if isLecturer() || (isStudent() && email == myEmail());

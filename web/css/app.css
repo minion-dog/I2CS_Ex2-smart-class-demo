@@ -822,4 +822,23 @@ body.projector #ask-list, body.projector #asks-card .asks-hint { display: none; 
 body.projector #comment-feed .comment.private > * { display: none; }
 body.projector #comment-feed .comment.private::before { content: attr(data-hidden); color: var(--muted); font-size: .9rem; }
 body.projector .topbar .who { visibility: hidden; }
-#projector-btn[aria-pressed="false"] { opacity: .85; }
+/* the switch sits by the e-mail it hides (Maor, 30 Nov 2026); on a phone only its lock shows */
+.projector-btn { display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 700px) {
+    #projector-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+/* the code card: "full screen" in its corner, the lesson's steps under the code */
+.qr-head { flex-wrap: nowrap; }
+.qr-head > .grow { flex: 1 1 0; min-width: 0; }
+.qr-full { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.qr-full .ico { width: 16px; height: 16px; }
+/* who is in the lesson: the three checkpoints (Maor, 30 Nov 2026) */
+.kpis .stat .k-sub { order: 3; font-size: .8rem; color: var(--muted); }
+.kpis .stat .k-sub:empty { display: none; }
+.badge.joined { background: var(--t-blue); color: var(--text); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--info) 35%, transparent); }
+.badge.absent { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); }
+.rest-line { margin: 10px 0 0; text-align: center; }
+/* the recording's upload while it is transcribed: one at a time */
+label.btn.disabled { pointer-events: none; opacity: .65; }
+/* a row's button on one line where there is room (the joined column made the table tighter) */
+@media (min-width: 701px) { table.att td:last-child button { white-space: nowrap; } }

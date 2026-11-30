@@ -138,6 +138,7 @@ classDiagram
         endSession(id, headcount, photoUntil)
         forgetPhoto(id, headcount)
         publishCode(sid, token)
+        joinLesson(sid)
         markMe(sid, rec)
         savePhoto(sid, photo)
         chooseFace(sid, v, face)
@@ -277,12 +278,13 @@ Plain functions, no screen and no network. Each is tested with no browser.
 | `core/classlist.js` | `parseCsv`, `rosterFromRows`, `importPlan`, `mergeImport` | TC-CL-1 … 4 |
 | `core/quiz.js` | `validateQuiz`, `presetPoll`, `answerCounts`, `scoreboard`, `questionResults`, `weakestQuestion` | TC-QZ-1 … 8 |
 | `core/transcript.js` | `parseTranscript`, `talkStats`, `tipsFromStats`, `cuesToText`, `parseCoach` | TC-TRN-1 … 9 |
+| `core/audio-pieces.js` | `cutPoints`, `mono`, `loudness`, `wav` | TC-AU-1 … 5 |
 | `core/assignments.js` | `dueMs`, `lateBy`, `timeLeft`, `checksUsed`, `parseCheck`, `notSubmitted` | TC-HW-1 … 7 |
 | `core/archive.js` | `buildArchive`, `csv`, `safeName` | TC-ZIP-1, 2, 4 |
 | `core/schedule.js` | `cleanSlots`, `dueSlot`, `newlyOpened`, `openLesson`, `lessonsToEnd`, `askIfSame` | TC-SCH-1 … 6 |
 | `core/reactions.js` | `cleanEmojis`, `tally`, `byLikes` | TC-RX-1 … 4 |
 | `core/staff.js`, `core/signin.js` | `cleanEmail`, `lecturerRows`, `phoneId`, `phoneState`, `joinStep`, `authErrorKey` | TC-STF-1 … 8; TC-SGN-1, 2 |
-| `core/course.js` | `cleanCourseName`, `cleanRecordingUrl`, `cleanReview`, `lessonRows`, `attendanceTally`, `landingPage`, `stillToDo`, `takingAttendance` | TC-CRS-1 … 9 |
+| `core/course.js` | `cleanCourseName`, `cleanRecordingUrl`, `cleanReview`, `lessonRows`, `attendanceTally`, `landingPage`, `stillToDo`, `takingAttendance`, `joinTimes` | TC-CRS-1 … 10 |
 | `core/courses.js` | `courseOf`, `coursesOf`, `inCourse`, `mergeRoster`, `pickCourse` | TC-MCR-1 … 3 |
 | `data/course-scope.js` | `scopeToCourse` (a Decorator over the store: one course at a time), `savedCourse`, `rememberCourse` | TC-SCP-1 … 4 |
 | `core/requests.js` | `cleanNote`, `askState`, `canAskAttendance`, `withPersonalDue`, `suggestedDue`, `lessonNotes`, `waitingFirst` | TC-REQ-1 … 4 |

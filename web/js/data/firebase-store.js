@@ -1619,6 +1619,39 @@ export class FirebaseStore
     }
 
     /**
+     * "I am in this lesson" (student; Maor, 30 Nov 2026): the first time he opened the open lesson on
+     * his phone, by the join code or from the site. The first of a lesson's three checkpoints (joined,
+     * registered with the attendance code, marked in the class photo). Written once: the rules let
+     * nobody change it, so the time stays the time he came in.
+     * @param {string} sid - the open lesson
+     */
+    async joinLesson(sid)
+    {
+        await this.ready;
+        const f = this.fs;
+        const ref = f.doc(this.db, 'sessions', sid, 'joins', this.user.email);
+        if ((await f.getDoc(ref)).exists())
+        {
+            return;
+        }
+        await f.setDoc(ref, {
+            email: this.user.email, uid: this.user.uid, name: String(this.user.name || this.user.email).slice(0, 100), at: f.serverTimestamp()
+        });
+    }
+
+    /**
+     * Watches who joined a lesson (lecturer).
+     * @param {string} sid - the lesson
+     * @param {function(object[]):void} cb - receives {email, uid, name, at (ms)}
+     * @returns {function():void} unsubscribe
+     */
+    watchJoins(sid, cb)
+    {
+        // quiet until the rules know joins (they are published by hand): nobody joined
+        return this.watchAll(['sessions', sid, 'joins'], cb);
+    }
+
+    /**
      * Answers an attendance request (lecturer): yes marks the student by hand, in one write
      * with the answer.
      * @param {string} sid - the lesson

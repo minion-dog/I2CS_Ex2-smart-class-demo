@@ -10,7 +10,9 @@
 // transcript, so the summary can name where each topic starts.
 
 import { transcribe } from '../ai/ai.js';
+import { GEMINI } from '../ai/gemini.js';
 import { clock } from '../core/transcript.js';
+import { PIECES, cutPoints, mono, loudness, wav } from '../core/audio-pieces.js';
 
 const PIECE_MS = 60000;
 const LANGUAGE = 'he';     // the lecturer teaches in Hebrew (SRS section 9)
@@ -143,4 +145,115 @@ export async function transcribeUpload(store, sid, file)
 {
     const text = await transcribe(file, LANGUAGE);
     await store.addTranscript(sid, Date.now(), text);
+}
+
+/** Waits before a piece is sent again (the AI's free plan has a limit a minute). */
+const RETRY_WAIT_MS = [10000, 30000];
+
+/**
+ * Opens a recording's sound in the browser: the video or audio file's sound, at 16,000 samples a second.
+ * @param {File} file - video or audio
+ * @returns {Promise<AudioBuffer>} the sound
+ */
+async function openSound(file)
+{
+    const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const ctx = new Ctx(1, 1, PIECES.RATE);              // its rate is the rate the sound is opened at
+    return await ctx.decodeAudioData(await file.arrayBuffer());
+}
+
+/**
+ * Sends one piece to the AI, again after a short wait when it did not go through.
+ * @param {File} piece - a WAV file
+ * @returns {Promise<?string>} the text, or null when it did not go through
+ * @throws {Error} 'no-key' when the AI is not set up (no use trying again)
+ */
+async function sendWithRetry(piece)
+{
+    for (let attempt = 0; ; attempt++)
+    {
+        try
+        {
+            return await transcribe(piece, LANGUAGE);
+        }
+        catch (e)
+        {
+            if (e.message === 'no-key')
+            {
+                throw e;                         // the AI is not set up: no use trying again
+            }
+            if (attempt >= RETRY_WAIT_MS.length)
+            {
+                return null;
+            }
+            await new Promise((done) => setTimeout(done, RETRY_WAIT_MS[attempt]));
+        }
+    }
+}
+
+/**
+ * Transcribes a whole recorded lesson, a video or an audio file of any length the browser can open
+ * (Maor, 30 Nov 2026: a real lesson's file was far bigger than the one request we sent before).
+ * The browser takes out the sound and cuts it into pieces of about five minutes, each cut in a quiet
+ * moment (core/audio-pieces.js); each piece is transcribed with its time from the start and saved
+ * at once, so the transcript grows on the screen and nothing is lost when one piece fails or the
+ * lecturer stops. A file the browser cannot open is sent whole when it is small enough.
+ * @param {object} store - data layer
+ * @param {string} sid - the lesson
+ * @param {File} file - video or audio
+ * @param {function(number, number, number):void} progress - (piece now (1..), pieces, seconds of sound)
+ * @param {function():boolean} stopped - true once the lecturer pressed "Stop"
+ * @returns {Promise<{pieces:number, done:number, failed:number}>} what was done
+ * @throws {Error} 'cannot-open' when the browser cannot open the sound and the file is too big to send
+ */
+export async function transcribeRecording(store, sid, file, progress, stopped)
+{
+    let sound = null;
+    try
+    {
+        sound = await openSound(file);
+    }
+    catch (e)
+    {
+        if (file.size <= GEMINI.MAX_INLINE_BYTES)
+        {
+            progress(1, 1, 0);
+            await transcribeUpload(store, sid, file);
+            return { pieces: 1, done: 1, failed: 0 };
+        }
+        throw new Error('cannot-open');
+    }
+    const channels = [];
+    for (let c = 0; c < sound.numberOfChannels; c++)
+    {
+        channels.push(sound.getChannelData(c));
+    }
+    const rate = sound.sampleRate;
+    const cuts = cutPoints(channels[0], rate);
+    const pieces = cuts.length - 1;
+    const base = Date.now();                 // the pieces keep their order among the lesson's transcript
+    let done = 0;
+    let failed = 0;
+    for (let k = 0; k < pieces && !stopped(); k++)
+    {
+        progress(k + 1, pieces, sound.duration);
+        const part = mono(channels, cuts[k], cuts[k + 1]);
+        if (loudness(part) < PIECES.SILENT)
+        {
+            done++;
+            continue;                         // silence: nothing to send
+        }
+        const text = await sendWithRetry(new File([wav(part, rate)], 'piece-' + (k + 1) + '.wav', { type: 'audio/wav' }));
+        if (text === null)
+        {
+            failed++;
+            continue;
+        }
+        if (text.trim() !== '')
+        {
+            await store.addTranscript(sid, base + k, '[' + clock(cuts[k] / rate) + '] ' + text.trim());
+        }
+        done++;
+    }
+    return { pieces: pieces, done: done, failed: failed };
 }

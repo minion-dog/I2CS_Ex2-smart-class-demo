@@ -100,7 +100,9 @@ export function setupQuizPlay(store, user, panel, reopen)
             ]);
             if (answered)
             {
-                fill(panel, close, header, el('div', { class: 'qz-big', text: '✓ ' + t('quizSent') }), el('p', { class: 'qz-sub', text: t('quizWait') }));
+                // "sent" only once the answer arrived (red-team review, 30 Nov 2026: it showed before)
+                fill(panel, close, header, el('div', { class: 'qz-big', text: answered.pending ? '⏳ ' + t('quizSending') : '✓ ' + t('quizSent') }),
+                    answered.pending ? null : el('p', { class: 'qz-sub', text: t('quizWait') }));
             }
             else
             {
@@ -167,16 +169,29 @@ export function setupQuizPlay(store, user, panel, reopen)
         {
             navigator.vibrate(40);
         }
-        mine = mine.concat([{ index: index, option: option }]);     // show "sent" at once
+        const mineNow = { index: index, option: option, pending: true };
+        mine = mine.concat([mineNow]);              // "sending…" at once, "sent" when it arrived
         draw();
         try
         {
             await store.answerQuiz(sid, quiz.id, index, option);
+            mineNow.pending = false;
         }
         catch (e)
         {
-            toast(t('quizLate'), 'warn');
+            // the real reason: no connection (he may try again), or the question closed meanwhile
+            const offline = navigator.onLine === false;
+            if (offline)
+            {
+                mine = mine.filter((a) => a !== mineNow);
+            }
+            else
+            {
+                mineNow.pending = false;
+            }
+            toast(t(offline ? 'quizOffline' : 'quizLate'), 'warn');
         }
+        draw();
     }
 
     /**

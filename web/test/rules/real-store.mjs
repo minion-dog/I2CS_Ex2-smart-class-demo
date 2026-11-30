@@ -426,6 +426,19 @@ async function main()
     await refused('a student reads one code', () => f.getDoc(raw(dana, 'sessions', sid, 'codes', 'CODE1')));
     await refused('a student shows a code of his own', () => dana.publishCode(sid, 'MINE'));
     await refused('a code with a time that is not the server\'s', () => f.setDoc(raw(first, 'sessions', sid, 'codes', 'OLDTIME'), { createdAt: f.Timestamp.fromMillis(Date.now() - 3600000) }));
+    // ① joined (Maor, 30 Nov 2026): a student who opens the lesson on his phone, once, as himself
+    await works('a student who opens the lesson is on its list as "joined"', () => gil.joinLesson(sid));
+    await works('opening it again changes nothing: the first time counts', () => gil.joinLesson(sid));
+    const joined = await seen((cb) => first.watchJoins(sid, cb), (rows) => rows.length === 1 && rows[0].email === GIL.mail);
+    check('the lecturer sees who joined, with the server\'s time', joined.ok && typeof joined.value[0].at === 'number'
+        && Math.abs(joined.value[0].at - Date.now()) < 120000, JSON.stringify(joined.value));
+    await refused('a student says that a friend joined', () => f.setDoc(raw(tal, 'sessions', sid, 'joins', DANA.mail),
+        { email: DANA.mail, uid: TAL.uid, name: 'x', at: f.serverTimestamp() }));
+    await refused('a student joins with a time of his own (an hour early)', () => f.setDoc(raw(tal, 'sessions', sid, 'joins', TAL.mail),
+        { email: TAL.mail, uid: TAL.uid, name: TAL.name, at: f.Timestamp.fromMillis(Date.now() - 3600000) }));
+    await refused('a student changes the time he joined', () => f.updateDoc(raw(gil, 'sessions', sid, 'joins', GIL.mail), { at: f.serverTimestamp() }));
+    await refused('a student reads who else joined', () => f.getDocs(f.collection(dana.db, 'sessions', sid, 'joins')));
+    await refused('an account that is not on the class list joins', () => visitor.joinLesson(sid));
     holdPhone('dana-phone');
     await gives('a student who scanned the code is registered', () => dana.markMe(sid, { token: 'CODE1' }), 'present');
     await stops('scanning again says "already"', () => dana.markMe(sid, { token: 'CODE1' }), 'already');
@@ -726,6 +739,7 @@ async function main()
     await works('the lecturer ends the lesson; the photo is kept a week for appeals', () => first.endSession(sid, numbers, Date.now() + WEEK_MS));
     const ended = await seen((cb) => dana.watchSessions(cb), (rows) => rows.length === 1 && rows[0].endedAt !== null);
     check('students see that the lesson ended, and its numbers', ended.ok && ended.value[0].headcount.count === 3 && ended.value[0].summary === 'The summary.');
+    await refused('nobody joins a lesson that ended', () => tal.joinLesson(sid));
     await works('the lecturer deletes the photo now; only the numbers stay', () => first.forgetPhoto(sid, numbers));
     check('the photo, who marked which face and the box requests are gone', (await adminGet('sessions', sid, 'photo', 'main')) === null
         && (await adminGet('sessions', sid, 'claims', '2_1')) === null && (await adminGet('sessions', sid, 'requests', TAL.mail)) === null

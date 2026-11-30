@@ -26,7 +26,7 @@ sequenceDiagram
     D->>D: on the class list? first time? the token exists and is under 12 s old?
     D-->>S: registered
     S->>S: "You are registered" pops up, and its button goes to his home page
-    D-->>L: the student appears in "Who registered"
+    D-->>L: the student appears in "Who is in the lesson" as registered
     alt a photo of the code
         S->>S: nothing changes between pictures, so nothing is read
     else the code is older than the one before the current

@@ -6,7 +6,12 @@
 
 [![tests](https://github.com/minion-dog/I2CS_Ex2-smart-class-demo/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/minion-dog/I2CS_Ex2-smart-class-demo/actions/workflows/tests.yml) every push runs all the test suites (Firebase's rules on Google's emulator included); the report of each run is on its page.
 
-<img src="docs/manual/14b-count-at-top.png" width="640" alt="The lecturer's page in a lesson: four numbers, the line 'registered 44 · in the photo 43. They match', the list of who registered, the attendance code"> <img src="docs/manual/13-student-done.png" width="200" alt="A student's phone: you are registered, you may close the site">
+**From requirement to test:** every requirement of the [SRS](docs/03_SRS.md) names the test that proves it (its
+"Tested by" column, e.g. A-39 → the real store's story and the browser lesson), every promise of the
+[testing strategy](docs/08_TESTING_STRATEGY.md#1-what-must-be-proven) names its suite, and every decision
+([decisions](docs/11_DECISIONS.md)) says why, and what it costs.
+
+<img src="docs/manual/14b-count-at-top.png" width="640" alt="The lecturer's page in a lesson: four numbers (joined, registered, in the photo, by hand), the line 'registered 44 · in the photo 43. They match', who is in the lesson, the attendance code"> <img src="docs/manual/13-student-done.png" width="200" alt="A student's phone: you are registered, you may close the site">
 
 ## The problem
 
@@ -24,10 +29,10 @@ One website. It opens from a link on any phone or computer; nothing is installed
 
 | # | For the lesson | In one sentence |
 |---|---|---|
-| 1 | **Attendance** (the main feature) | Students scan a code on the board that a photo cannot copy; the lecturer takes one photo of the class; the system counts the people and shows "registered 38 · in the photo 32". In the attendance sheet a click on a student's lesson changes it: "was there" or "was not there". |
+| 1 | **Attendance** (the main feature) | Three checkpoints for every student: he **joined** (opened the lesson on his phone), he **registered** with a code on the board that a photo cannot copy, and he **marked himself in the class photo**, which also counts the people. The lecturer sees the whole class: "joined 39/44 · registered 38/44 · in the photo 32". In the attendance sheet a click on a student's lesson changes it: "was there" or "was not there". |
 | 2 | **Comments** | A student writes a short note during or after the lesson, with a name or without. |
 | 3 | **A question for the class** | One tap on "Did you understand?"; it opens on every phone and closes by itself after two minutes. After the lesson every question keeps its results (who understood what), and the AI says in one sentence what to explain again. |
-| 4 | **Recorded lesson** | Its own tab, in three steps: the recording's link for the students, the text file that Zoom saves with a recording, then a short summary for the students and a one-screen report for the lecturer. The student finds every lesson's recording, summary and transcript on his home page. |
+| 4 | **Recorded lesson** | Its own tab, in three steps: the recording's link for the students; the transcript, **made from the lesson's recording itself** (a video or audio file of a whole lesson: the browser takes out the sound, cuts it into five-minute pieces and the AI transcribes each one with its time), from the text file Zoom saves, or from recording on the page; then a short summary for the students and a one-screen report for the lecturer. The student finds every lesson's recording, summary and transcript on his home page. |
 | 5 | **Homework review** | Every submission gets the AI's review: what is met and what is missing, compared with the class. It is kept for the student only, and his ID number, e-mail, phone and name are taken out of the work before the AI reads it (an idea of Maayan Cohen, a classmate). No grade. |
 
 A lesson has two steps: a plain **join code** lets the class in from the start (questions, quizzes), and
@@ -60,7 +65,7 @@ Who uses it: a lecturer (or teacher) and the students of his courses, in a physi
 | Attendance for students who are **in the room** | Attendance for students on Zoom |
 | Counting the people in a class photo | Recognising who is who by the face; a kept collection of pictures of people (a class photo is deleted one week after its lesson) |
 | The attendance table on the screen and as an Excel file | Connecting to Moodle, Zoom or the university's systems (the assignment's guideline) |
-| A summary and a report from a recorded lesson's text file, or a short recording | Working on long video files |
+| A transcript, a summary and a report from a whole recorded lesson (its video or audio file, any length the browser can open), from Zoom's text file, or from recording on the page | Transcribing in the background after the page is closed (the page must stay open while the pieces are transcribed) |
 | A homework review for the **student**, on every submission and kept for him, with no grade, compared with the class; personal details taken out before the AI | A grade from the computer; a grading table (rubric); a batch check of a whole class's repositories for the checker |
 | A link to each lesson's recording | Keeping video or audio files (the free plan has no file storage) |
 | Several courses for a lecturer (a course bar); Hebrew with an English switch; free services only | Groups inside a course; anything that costs money; notices sent to the phone (an open page updates by itself) |
@@ -167,10 +172,10 @@ More: [components](docs/05_COMPONENTS.md), [decisions](docs/11_DECISIONS.md).
 
 | Suite | Command | Result (30 Nov 2026) |
 |---|---|---|
-| Logic, with a simulated phone camera and photo attacks | `npm test` | 156 of 156 |
+| Logic, with a simulated phone camera and photo attacks | `npm test` | 162 of 162 |
 | Rules of the local server, with 40 automatic students at once | `cd server && python -m unittest` | 23 of 23 |
-| **The real store and Firebase's rules:** a whole lesson with ten Google accounts, and every cheat straight against the database (since 30 Nov also requests with a note and a second course), on Google's own Firestore emulator (GitHub runs it on every push) | `npm run test:rules` (here without the emulator: `npm run test:real`, 146 checks) | 264 checks on GitHub |
-| Automatic lessons in a real browser (a lecturer and students; the join code, "Take attendance", the camera is a moving picture of the board; the real sign-in page) | `npm run test:browser` | 85 of 85 checks |
+| **The real store and Firebase's rules:** a whole lesson with ten Google accounts, and every cheat straight against the database (since 30 Nov also requests with a note and a second course), on Google's own Firestore emulator (GitHub runs it on every push) | `npm run test:rules` (here without the emulator: `npm run test:real`, 149 checks) | 264 checks on GitHub |
+| Automatic lessons in a real browser (a lecturer and students; the join code and who joined, "Take attendance", the camera is a moving picture of the board; a lesson's video transcribed in pieces; the real sign-in page) | `npm run test:browser` | 95 of 95 checks |
 | One day with two lessons on separate devices and the real local server | `npm run test:devices` | 19 of 19 checks |
 | **The live site's real mode on four devices** (Google's sign-in and database replaced by stand-ins): sign-in, a request to join, a scan, one phone one student, the lesson's end | `npm run test:real-browser` | 19 of 19 checks |
 | **The class photo pop-up, the student's home page, the AI's review** (no ID, e-mail or phone reaches the AI), **requests with a note, more time, several courses, a notification, the home tab, the summary tab, the sheet** | `npm run test:course` | 66 of 66 checks |
@@ -219,8 +224,11 @@ Branches: `main` is the work. `android-app` holds an Android app we started and 
   Cloudflare Worker, which holds the Gemini key as a secret ([setup guide](docs/SETUP_HE.md), part 3): it
   refuses a request with no sign-in (401) and answered a signed-in lecturer from the live site (200, about
   8 seconds). The long AI requests (a whole lesson's summary, a student's check) were not yet run there.
-- **The summary needs the lesson's transcript.** The AI reads text, not video: the recording's link is for the
-  students, and the summary waits for Zoom's transcript file (or a recording made on the page).
+- **A long recording is transcribed while the page is open.** The browser opens the video's sound (about 1 GB of
+  memory for two hours) and sends one five-minute piece at a time (15-30 s each); closing the page stops it, and
+  what was done is kept. A file the browser cannot open needs its sound saved alone (Zoom's "audio only" .m4a).
+- **"Joined" is not proof of being in the room.** A student can open the lesson from home; the attendance code
+  and the class photo are the proof, and the list shows who joined and did not register.
 - **Projector mode is the lecturer's switch.** It is on by default during a live lesson; a lecturer who turns
   it off on the computer that is on the board shows the private notes to the class.
 - **Courses share one site.** All lecturers of the site see all its courses, and the rules know who is a

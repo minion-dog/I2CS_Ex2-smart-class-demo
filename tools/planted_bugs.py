@@ -84,6 +84,12 @@ BUGS = [
      "waiting: asks.filter((r) => r && r.status === 'pending').length,", "waiting: asks.length,", "js"),
     ("the lecturer's \"was not there\" in the sheet marks the student present", "web/js/core/sheet.js",
      "return { change: true, write: present ? STATUS.MANUAL : null };", "return { change: true, write: STATUS.MANUAL };", "js"),
+    ("a recording is cut in the middle of a word (no quiet moment is looked for)", "web/js/core/audio-pieces.js",
+     "if (sum < quiet)", "if (false)", "js"),
+    ("a piece of a recording is too big for one request to the AI", "web/js/core/audio-pieces.js",
+     "PIECE_S: 300,", "PIECE_S: 900,", "js"),
+    ("a student who registered without opening the lesson first is not counted as joined", "web/js/core/course.js",
+     "if (r.status === 'present' && r.scannedAt && (!at.has(r.email) || r.scannedAt < at.get(r.email)))", "if (false)", "js"),
 ]
 
 

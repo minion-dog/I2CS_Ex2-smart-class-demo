@@ -1385,6 +1385,36 @@ export class FakeStore
         return this.watch(() => this.visibleAsks((this.state.sub[sid] || {}).asks), cb);
     }
 
+    /** @see FirebaseStore#joinLesson */
+    async joinLesson(sid)
+    {
+        this.latest();
+        const lesson = this.state.sessions[sid];
+        const sub = this.state.sub[sid];
+        if (!lesson || !sub || lesson.endedAt !== null)
+        {
+            throw new Error('closed');             // as the rules: only an open lesson
+        }
+        if ((sub.joins || {})[this.user.email])
+        {
+            return;                                // the first time counts: it is never changed
+        }
+        sub.joins = Object.assign({}, sub.joins, {
+            [this.user.email]: { email: this.user.email, uid: this.user.uid, name: this.user.name || this.user.email, at: Date.now() }
+        });
+        this.commit();
+    }
+
+    /** @see FirebaseStore#watchJoins */
+    watchJoins(sid, cb)
+    {
+        return this.watch(() =>
+        {
+            const all = Object.values((this.state.sub[sid] || {}).joins || {});
+            return this.user && this.user.role === 'lecturer' ? all : all.filter((j) => this.user && j.email === this.user.email);
+        }, cb);
+    }
+
     /** @see FirebaseStore#answerAsk */
     async answerAsk(sid, req, ok)
     {

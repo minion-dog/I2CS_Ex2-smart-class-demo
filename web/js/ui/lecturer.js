@@ -20,7 +20,8 @@ import { rememberCourse } from '../data/course-scope.js';
 import { MAIN, courseColor } from '../core/courses.js';
 import { lessonNotes, waitingFirst, withPersonalDue, suggestedDue } from '../core/requests.js';
 import { bindComments } from './comments.js';
-import { LectureRecorder, transcribeUpload } from './recorder.js';
+import { LectureRecorder, transcribeRecording } from './recorder.js';
+import { clock } from '../core/transcript.js';
 import { encodePayload, newToken, CODE } from '../core/payload.js';
 import { buildAttendanceSheet, lowAttendance, attendanceChange, LOW, STATUS, CHECK } from '../core/sheet.js';
 import { parseCsv, rosterFromRows, importPlan, mergeImport } from '../core/classlist.js';
@@ -37,7 +38,7 @@ import { exportEverything, exportComments, once } from './export.js';
 import { FACES, claimsOf, photoStats, compareWithScans, storedSize, keptCount, registered, keepPhotoUntil, photosToForget } from '../core/faces.js';
 import { HW, dueMs, dueFromInputs, dueInputs, lateBy, span, timeLeft, titleFromFile, bytesToBase64, notSubmitted } from '../core/assignments.js';
 import { openPdf, openSubmissionPdf } from './pdf-open.js';
-import { cleanCourseName, cleanRecordingUrl, takingAttendance } from '../core/course.js';
+import { cleanCourseName, cleanRecordingUrl, takingAttendance, joinTimes } from '../core/course.js';
 
 // ---------------------------------------------------------------------
 //  CONSTANTS & FIELDS
@@ -62,6 +63,8 @@ let rotateTimer = null;
 let countdownTimer = null;
 let recorder = null;
 let attendanceNow = [];
+let joinsNow = [];             // who opened the lesson on the screen on his phone: {email, name, at}
+let showRest = false;          // "who is in the lesson" also lists the class members who did not join
 // Lessons this browser tab started or answered "the same lesson?" for. Kept for the tab's life
 // (sessionStorage): switching the language reloads the page, and the question came back with
 // "end it" as its main button (red-team review, 30 Nov 2026).
@@ -78,11 +81,11 @@ const editView = new FaceView($('face-edit-view'), { mode: 'edit', onChange: (b)
 const watchView = new FaceView($('face-watch-view'), { mode: 'watch', onBox: showBoxInfo });
 const watchQuizzes = setupQuizHost(store, () => current,
     () => (current !== null && sumId === current.id ? $('transcript-box').textContent : '') || (current && current.summary) || '',
-    // the students in class: known only once attendance was taken and closed (decision 63 takes it at the
-    // end). Before that it is 0 = unknown, and a timed question waits for its time (red-team review,
-    // 30 Nov 2026: with 0 registered, a poll closed on every phone after the first answer)
-    () => (current !== null && current.attendanceOpen !== true && Number(current.attendanceOpenedAt) > 0
-        ? attendanceNow.filter((r) => r.status === STATUS.PRESENT || r.status === STATUS.MANUAL).length : 0),
+    // the class size comes from the class list in the database (Maor, 30 Nov 2026): a timed question ends
+    // by itself only when the whole class answered, otherwise at its time or by the lecturer's button, so
+    // a student who comes in late is never cut off (red-team review, 30 Nov 2026: with the number of the
+    // registered, a poll before attendance closed on every phone after the first answer)
+    () => (current !== null ? classSize() : 0),
     { blocks: $('quiz-blocks'), title: $('quiz-name'), add: $('quiz-add'), save: $('quiz-save'), now: $('quiz-now'), ai: $('quiz-ai'),
         topic: $('quiz-topic'), list: $('quiz-list'), stage: $('quiz-stage'), presets: $('quiz-presets') });
 // The recorded lesson: transcript file, the numbers, and the lecturer's own report (ui/lesson-report.js).
@@ -465,7 +468,9 @@ function drawProjector()
     document.body.classList.toggle('projector', projector && live);
     $('projector-btn').hidden = !live;
     $('projector-btn').setAttribute('aria-pressed', String(projector));
-    $('projector-btn').textContent = t(projector ? 'projectorOn' : 'projectorOff');
+    $('projector-lock').textContent = projector ? '🔒' : '🔓';
+    $('projector-text').textContent = t(projector ? 'projectorOn' : 'projectorOff');
+    $('projector-btn').title = t('projectorWhat');     // what it hides, on hover
 }
 
 $('projector-btn').onclick = () =>
@@ -568,6 +573,7 @@ async function drawCodeCard()
     $('att-open').hidden = taking;
     $('att-when').hidden = taking;
     $('att-close').hidden = !taking;
+    $('hero-att').hidden = !open || taking;     // the same step, in the band (until attendance is open)
     $('qr-gentle-box').hidden = !taking;
     if (taking && rotateTimer === null)
     {
@@ -642,6 +648,7 @@ $('att-skip').onclick = async () =>
     await setAttendance(true);
 };
 $('att-close').onclick = () => setAttendance(false);
+$('hero-att').onclick = () => $('att-open').click();
 
 document.addEventListener('fullscreenchange', () =>
 {
@@ -817,6 +824,16 @@ function openLive(s)
     showManual(false);
     drawCodeCard();
     stopWatchers.push(store.watchAttendance(s.id, renderAttendance));
+    // the first checkpoint: who opened this lesson on his phone (the local server has none)
+    joinsNow = [];
+    if (typeof store.watchJoins === 'function')
+    {
+        stopWatchers.push(store.watchJoins(s.id, (list) =>
+        {
+            joinsNow = list;
+            drawAttendanceRows();
+        }));
+    }
     stopWatchers.push(bindComments(store, user, s.id, {
         feed: $('comment-feed'), input: $('comment-text'), send: $('comment-send'), top: $('comments-top')
     }));
@@ -936,14 +953,79 @@ function renderAttendance(list)
 }
 
 /**
- * Draws the "who is here" table (newest first) and the four numbers.
- * A student who scanned but has not chosen a face on the current photo is
- * shown as "waiting for the photo".
+ * The class size: the students of the class list in the database (the staff are not counted).
+ * @returns {number} students
+ */
+function classSize()
+{
+    return roster.filter((r) => !r.staff).length;
+}
+
+/**
+ * One row of "who is in the lesson": the name and the three checkpoints.
+ * @param {string} name - shown name
+ * @param {?number} joined - when he joined (null = not)
+ * @param {?number} registered - when he registered (null = not)
+ * @param {boolean} onPhoto - marked himself in the class photo
+ * @param {{kind:string, label:string}} badge - the state
+ * @param {Element} action - the row's button
+ * @param {string} [cls] - the row's class
+ * @returns {Element} row
+ */
+function classRow(name, joined, registered, onPhoto, badge, action, cls)
+{
+    let hash = 0;
+    for (const ch of name)
+    {
+        hash = (hash * 31 + ch.charCodeAt(0)) % 997;
+    }
+    const time = (ms) => (ms ? when(ms).split(', ').pop() : '—');
+    return el('tr', { class: cls || '' }, [
+        el('td', {}, [el('span', { class: 'who-cell' }, [
+            el('span', { class: 'av', text: name.trim().charAt(0) || '?', style: 'background:' + AVATAR_TINTS[hash % AVATAR_TINTS.length] }),
+            el('span', { text: name })
+        ])]),
+        el('td', { class: 'mono muted', text: time(joined) }),
+        el('td', { class: 'mono muted', text: time(registered) }),
+        el('td', { class: onPhoto ? 'ok-text' : 'muted', text: onPhoto ? '✓' : '—' }),
+        el('td', {}, [el('span', { class: 'badge ' + badge.kind, text: badge.label })]),
+        el('td', {}, [action])
+    ]);
+}
+
+/**
+ * "Mark present" on a row of someone who did not register: the lecturer's hand, from the real list.
+ * @param {string} email - the student
+ * @param {string} name - shown name
+ * @returns {Element} button
+ */
+function markHereButton(email, name)
+{
+    return el('button', {
+        class: 'secondary small', text: t('markHere'), 'aria-label': t('markHere') + ': ' + name,
+        onclick: () => addByHand({ email: email, first: name, last: '' })
+    });
+}
+
+$('class-rest').onclick = () =>
+{
+    showRest = !showRest;
+    drawAttendanceRows();
+};
+
+/**
+ * Draws "who is in the lesson" and the four numbers: the whole class with its three checkpoints
+ * (Maor, 30 Nov 2026): ① joined, ② registered with the attendance code, ③ marked in the class photo.
+ * Registered students come first (newest first), then those who joined and did not register (out
+ * of the room, or late for the code), then, behind one button, the rest of the class list.
+ * A student who scanned but has not chosen a face on the current photo is "waiting for the photo".
  */
 function drawAttendanceRows()
 {
     const counts = { present: 0, manual: 0 };
     const rows = [];
+    const joinedAt = joinTimes(joinsNow, attendanceNow);     // ① joined (core/course.js)
+    const here = new Set(attendanceNow.map((r) => r.email));
     const sorted = attendanceNow.slice().sort((a, b) => (b.scannedAt || 0) - (a.scannedAt || 0));
     for (const r of sorted)
     {
@@ -957,20 +1039,8 @@ function drawAttendanceRows()
             kind = 'pending';
             label = t('waitingPhoto');
         }
-        let hash = 0;
-        for (const ch of name)
-        {
-            hash = (hash * 31 + ch.charCodeAt(0)) % 997;
-        }
-        rows.push(el('tr', {}, [
-            el('td', {}, [el('span', { class: 'who-cell' }, [
-                el('span', { class: 'av', text: name.trim().charAt(0) || '?', style: 'background:' + AVATAR_TINTS[hash % AVATAR_TINTS.length] }),
-                el('span', { text: name })
-            ])]),
-            el('td', { class: 'mono muted', text: r.scannedAt ? when(r.scannedAt).split(', ').pop() : '—' }),
-            el('td', { class: onPhoto ? 'ok-text' : 'muted', text: onPhoto ? '✓' : '—' }),
-            el('td', {}, [el('span', { class: 'badge ' + kind, text: label })]),
-            el('td', {}, [el('button', {
+        rows.push(classRow(name, joinedAt.get(r.email) || null, r.scannedAt || null, onPhoto, { kind: kind, label: label },
+            el('button', {
                 class: 'secondary small', text: t('markAbsent'), 'aria-label': t('markAbsent') + ': ' + name,
                 onclick: async () =>
                 {
@@ -980,14 +1050,38 @@ function drawAttendanceRows()
                         store.setAttendance(sid, r.email, null);
                     }
                 }
-            })])
-        ]));
+            }), 'att-row'));
+    }
+    // joined and did not register: he opened the lesson, and the attendance code did not reach him
+    const joinedOnly = joinsNow.filter((j) => !here.has(j.email)).sort((a, b) => (b.at || 0) - (a.at || 0));
+    for (const j of joinedOnly)
+    {
+        const onList = roster.some((x) => x.email === j.email);
+        const name = onList ? displayName(j.email) : (j.name || j.email);
+        rows.push(classRow(name, j.at || null, null, false, { kind: 'joined', label: t('joinedOnly') }, markHereButton(j.email, name), 'joined-row'));
+    }
+    // the rest of the class list: one button shows them, so the whole class can be seen
+    const joinedSet = new Set(joinsNow.map((j) => j.email));
+    const rest = roster.filter((x) => !x.staff && !here.has(x.email) && !joinedSet.has(x.email))
+        .sort((a, b) => (a.first + ' ' + a.last).localeCompare(b.first + ' ' + b.last, 'he'));
+    $('rest-line').hidden = rest.length === 0;
+    $('class-rest').textContent = t(showRest ? 'classRestHide' : 'classRestShow').replace('{n}', rest.length);
+    $('class-rest').setAttribute('aria-expanded', String(showRest));
+    if (showRest)
+    {
+        for (const x of rest)
+        {
+            const name = (x.first + ' ' + x.last).trim() || x.email;
+            rows.push(classRow(name, null, null, false, { kind: 'absent', label: t('notJoined') }, markHereButton(x.email, name), 'rest-row'));
+        }
     }
     fill($('attendance-list'), ...rows);
-    $('att-empty').hidden = rows.length > 0;
-    // "registered 38/40": the students of the class list (the staff are not counted)
-    const students = roster.filter((r) => !r.staff).length;
-    $('n-present').textContent = registered(attendanceNow) + (students > 0 ? '/' + students : '');
+    $('att-empty').hidden = sorted.length + joinedOnly.length > 0;
+    // "registered 38/40" and "joined 39/40": out of the class list in the database
+    const students = classSize();
+    const of = students > 0 ? '/' + students : '';
+    $('n-joined').textContent = joinedAt.size + of;
+    $('n-present').textContent = registered(attendanceNow) + of;
     $('n-manual').textContent = counts.manual;
     $('demo-class').textContent = t(attendanceNow.some((r) => r.sample === true) ? 'demoClassOff' : 'demoClass');
     drawManual();
@@ -1444,6 +1538,17 @@ $('rec-stop').onclick = () =>
     drawSummaryTab();
 };
 
+// A whole recorded lesson, video or audio (Maor, 30 Nov 2026): the sound is cut into pieces of about
+// five minutes and each one is transcribed with its time; the transcript grows on the screen, and
+// "Stop" keeps what was done.
+let recUploadStop = false;
+$('rec-upload-stop').onclick = () =>
+{
+    recUploadStop = true;
+    $('rec-upload-stop').disabled = true;
+    $('rec-status').textContent = t('recUploadStopping');
+};
+
 $('rec-upload').onchange = async (ev) =>
 {
     const file = ev.target.files[0];
@@ -1453,15 +1558,37 @@ $('rec-upload').onchange = async (ev) =>
     {
         return;
     }
-    $('rec-status').textContent = t('working');
+    recUploadStop = false;
+    $('rec-upload').disabled = true;
+    $('rec-upload-box').classList.add('disabled');
+    $('rec-upload-stop').disabled = false;
+    $('rec-upload-stop').hidden = false;
+    $('rec-status').textContent = t('recOpening');
     try
     {
-        await transcribeUpload(store, s.id, file);
-        $('rec-status').textContent = t('recTranscribed');
+        const r = await transcribeRecording(store, s.id, file, (n, all, seconds) =>
+        {
+            // seconds = 0: the browser could not open the sound, and the small file goes whole
+            $('rec-status').textContent = seconds > 0 ? t('recPieces').replace('{n}', n).replace('{all}', all).replace('{time}', clock(seconds)) : t('working');
+        }, () => recUploadStop);
+        if (r.failed > 0)
+        {
+            $('rec-status').textContent = t('recSomeFailed').replace('{n}', r.failed).replace('{all}', r.pieces);
+        }
+        else
+        {
+            $('rec-status').textContent = t(recUploadStop && r.done < r.pieces ? 'recUploadStopped' : 'recTranscribed');
+        }
     }
     catch (e)
     {
-        $('rec-status').textContent = t('error') + ': ' + e.message;
+        $('rec-status').textContent = e.message === 'cannot-open' ? t('recCannotOpen') : t('error') + ': ' + e.message;
+    }
+    finally
+    {
+        $('rec-upload').disabled = false;
+        $('rec-upload-box').classList.remove('disabled');
+        $('rec-upload-stop').hidden = true;
     }
 };
 
@@ -2013,14 +2140,14 @@ function updatePhotoStats()
     {
         $('n-head').textContent = '–';
         $('k-confirmed').textContent = '–';
-        $('k-waiting').textContent = '–';
+        $('k-waiting').textContent = '';
         drawPhotoButton();
         return;
     }
     const st = photoStats(photo.boxes, attendanceNow, photo.v);
     $('n-head').textContent = st.faces;
     $('k-confirmed').textContent = st.confirmed;
-    $('k-waiting').textContent = st.waiting;
+    $('k-waiting').textContent = st.waiting > 0 ? t('kpiWaitingN').replace('{n}', st.waiting) : '';
     $('f-faces').textContent = st.faces;
     $('f-confirmed').textContent = st.confirmed;
     $('f-waiting').textContent = st.waiting;

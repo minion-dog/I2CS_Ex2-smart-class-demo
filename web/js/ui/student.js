@@ -907,6 +907,26 @@ function setResult(text, kind)
 //  THE LESSON NOW: questions to the lecturer, and the quiz
 // ---------------------------------------------------------------------
 
+// The first of a lesson's three checkpoints (Maor, 30 Nov 2026): the student opened the open lesson
+// on his phone, by the join code on the screen or straight from the site. Once per lesson; a failure
+// (no connection, or the rules for it not published yet) is quiet and is tried again with the next
+// change of the lessons: registering with the attendance code counts as joining anyway.
+const joinedHere = new Set();
+
+/**
+ * Tells the lecturer's list that this student is in the open lesson.
+ * @param {?object} open - the open lesson, or null
+ */
+function joinOpen(open)
+{
+    if (open === null || joinedHere.has(open.id) || typeof store.joinLesson !== 'function')
+    {
+        return;
+    }
+    joinedHere.add(open.id);
+    store.joinLesson(open.id).catch(() => joinedHere.delete(open.id));
+}
+
 /**
  * Shows the open lesson's questions on "The lesson now" (nothing when no lesson is open).
  * @param {?string} sid - the open lesson, or null
@@ -1074,7 +1094,7 @@ function lessonCard(sid)
         feed: el('div', { class: 'feed' }),
         later: el('p', { class: 'hint', hidden: true, text: t('commentsLater') }),
         input: el('input', { type: 'text', placeholder: t('writeComment'), 'aria-label': t('writeComment') }),
-        visibility: el('select', { class: 'grow', 'aria-label': t('public') + ' / ' + t('private') }, [
+        visibility: el('select', { class: 'grow', 'aria-label': t('whoSees') }, [
             el('option', { value: 'public', text: t('public') }), el('option', { value: 'private', text: t('private') })]),
         anon: el('input', { type: 'checkbox' }),
         send: el('button', { type: 'button', text: t('send') })
@@ -1082,7 +1102,7 @@ function lessonCard(sid)
     const questions = el('details', { class: 'lesson-more' }, [
         el('summary', { text: t('lessonQuestions') }),
         box.feed, box.later, box.input,
-        el('div', { class: 'row' }, [box.visibility, el('label', { class: 'check' }, [box.anon, ' ', el('span', { text: t('anonymous') })]), box.send])
+        el('div', { class: 'row' }, [box.visibility, el('label', { class: 'check' }, [box.anon, ' ', el('span', { text: t('anonymousHow') })]), box.send])
     ]);
     // "I was here, mark me" (decision 65): for a lesson he is not registered in
     const ask = askBox({
@@ -1422,6 +1442,7 @@ store.watchSessions((list) =>
     }
     followQuiz(open ? open.id : null);       // a quiz of the open lecture pops up by itself
     bindLive(open ? open.id : null);
+    joinOpen(open);                          // ① joined: on the lecturer's list from now
     setHero(open ? open.title : null, open ? when(open.startedAt) + ' · ' + t('heroLive') : '');
     watchAllAttendance();
     if (!pageChosen && open === null)
