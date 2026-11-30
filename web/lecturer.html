@@ -58,8 +58,9 @@
 
         <!-- ============================ LIVE LECTURE ============================ -->
         <section id="tab-live">
-            <!-- no lesson on the screen: start one, or open an earlier one -->
-            <div id="no-session" class="card">
+            <!-- no lesson on the screen: start one, or open an earlier one from the feed below -->
+            <div id="no-session">
+            <div class="card">
                 <h2 data-i18n="newLesson"></h2>
                 <label for="session-title" data-i18n="sessionTitle"></label>
                 <div class="row">
@@ -67,10 +68,6 @@
                     <button id="start-session" data-i18n="startSession"></button>
                 </div>
                 <p class="hint" data-i18n="startHint"></p>
-                <div id="past-box" hidden>
-                    <h3 data-i18n="pastLessons"></h3>
-                    <ul class="list" id="past-sessions"></ul>
-                </div>
                 <details id="schedule-box">
                     <summary data-i18n="scheduleTitle"></summary>
                     <p class="hint" data-i18n="scheduleHint"></p>
@@ -80,6 +77,18 @@
                         <button id="schedule-save" class="small" data-i18n="save"></button>
                     </div>
                 </details>
+            </div>
+            <!-- the home page (decision 65): one card per lesson, newest first; a lit note on a card
+                 = something waits there (a request to answer, new questions, new private notes) -->
+            <section id="past-box" class="feed-box" hidden>
+                <h2 class="section-title" data-i18n="feedTitle"></h2>
+                <p class="hint" data-i18n="feedHint"></p>
+                <div class="lesson-feed" id="past-sessions"></div>
+                <details id="older-box" hidden>
+                    <summary data-i18n="feedOlder"></summary>
+                    <ul class="list" id="older-sessions"></ul>
+                </details>
+            </section>
             </div>
 
             <div id="live" hidden>
@@ -98,6 +107,12 @@
                 </div>
                 <!-- the answer of the attendance check, where nobody has to scroll for it -->
                 <p id="head-top" class="head-compare" role="status" hidden></p>
+                <!-- students who missed the code asked to be marked, each with a note (decision 65) -->
+                <div class="card asks-card" id="asks-card" hidden>
+                    <h2><span aria-hidden="true">🙋</span> <span data-i18n="asksTitle"></span></h2>
+                    <p class="hint" data-i18n="asksHint"></p>
+                    <ul class="list ask-list" id="ask-list"></ul>
+                </div>
                 <div class="live-main">
                     <div class="card att-card">
                         <div class="row att-head">
@@ -368,6 +383,11 @@
                 <div class="row">
                     <h2 class="grow" id="a-current"></h2>
                     <span class="badge" id="a-count"></span>
+                </div>
+                <!-- "more time, please", each with a note (decision 65): yes = this student's own deadline -->
+                <div class="ext-box" id="ext-box" hidden>
+                    <h3><span aria-hidden="true">🙋</span> <span data-i18n="extTitle"></span></h3>
+                    <ul class="list ask-list" id="ext-list"></ul>
                 </div>
                 <div id="a-subs"></div>
                 <details id="a-missing-box" hidden><summary id="a-missing-title"></summary><p class="muted" id="a-missing"></p></details>

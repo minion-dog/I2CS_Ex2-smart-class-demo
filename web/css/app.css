@@ -632,3 +632,58 @@ dialog.pop.reg-done, dialog.pop.reg-done[open] { width: min(440px, calc(100vw - 
     background: var(--card); color: var(--text); border: 1px solid var(--line); font-weight: 600;
 }
 .course-chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* ---- the lecturer's home: one feed of the lessons, with lit notes (decision 65) ---- */
+.feed-box { margin-block-start: 8px; }
+.lesson-feed { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+.feed-card {
+    display: flex; flex-direction: column; align-items: stretch; gap: 10px; width: 100%; margin: 0;
+    padding: 14px 16px; text-align: start; font: inherit; color: var(--text); cursor: pointer;
+    background: var(--card); border: var(--card-border); border-radius: var(--radius-card); box-shadow: none;
+}
+.feed-card:hover:not(:disabled) { border-color: var(--text); }
+.feed-card.needs { border-color: var(--warn); border-inline-start-width: 4px; }
+.feed-card.live { border-color: var(--ok); }
+.feed-top { display: flex; align-items: flex-start; gap: 8px; }
+.feed-name { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.feed-name b { overflow-wrap: anywhere; }
+.feed-name small { color: var(--muted); }
+.feed-notes { display: flex; flex-wrap: wrap; gap: 6px; }
+.feed-quiet { font-size: .85rem; }
+.feed-go { font-size: .85rem; font-weight: 600; color: var(--accent); }
+.note-chip {
+    display: inline-flex; align-items: center; gap: 2px; padding: 3px 10px; margin: 0;
+    border-radius: 999px; font-size: .85rem; font-weight: 600; line-height: 1.5;
+    background: var(--sunk); color: var(--text); border: 1px solid transparent;
+}
+.note-chip.q { background: #dcebfb; color: #173f73; }
+.note-chip.pn { background: var(--manual-soft); color: #43307a; }
+.note-chip.sum { background: var(--ok-soft); color: #1d5634; }
+.note-chip.ask { background: var(--warn-soft); color: #5e3c00; }
+.note-chip.lit { border-color: currentColor; box-shadow: 0 0 0 2px var(--card), 0 0 0 4px rgba(140, 90, 0, .35); }
+.note-chip.q.lit { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px rgba(36, 89, 160, .35); }
+.note-chip.pn.lit { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px rgba(106, 75, 176, .35); }
+button.note-chip { min-height: 32px; cursor: pointer; }
+@media (prefers-reduced-motion: no-preference) {
+    .note-chip.lit { animation: note-glow 2.4s ease-in-out infinite; }
+}
+@keyframes note-glow { 50% { box-shadow: 0 0 0 2px var(--card), 0 0 0 6px rgba(140, 90, 0, .18); } }
+
+/* ---- requests with a note: the lecturer's list, the student's box ---- */
+.asks-card.lit, .ext-box.lit { border-color: var(--warn); border-inline-start-width: 4px; }
+.ext-box { margin: 8px 0 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-card); }
+.ext-box h3 { margin: 0 0 6px; }
+.ask-item { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+.ask-item.done { align-items: center; }
+.ask-note { margin: 4px 0; font-style: italic; overflow-wrap: anywhere; white-space: pre-wrap; }
+.ask-actions { gap: 8px; }
+.ask-actions button { margin: 0; min-height: 44px; }
+.ext-due { gap: 8px; align-items: center; flex-wrap: wrap; }
+.ext-due input { width: auto; margin: 0; }
+.ask-box { margin: 0 0 12px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: var(--radius-card); }
+.ask-box textarea { width: 100%; }
+.ask-label { display: block; margin: 6px 0 4px; font-weight: 600; }
+.ask-state { margin: 0; font-weight: 600; }
+.ask-state.waiting { color: var(--warn); }
+.ask-state.ok { color: var(--ok); }
+.ask-state.no { color: var(--error); }

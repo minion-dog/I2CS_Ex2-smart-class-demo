@@ -741,7 +741,50 @@ async function main()
     await gives('the store gives a student no AI key', () => dana.loadAiKey(), '');
     const second = await works('a second lesson on the same day is a new lesson', () => noam.createSession('Lesson 2'));
     check('the lecturer who was added by e-mail runs a lesson like the first one', typeof second === 'string' && second !== sid);
-    const trouble = [first, noam, dana, yossi, tal].flatMap((a) => a.troubles.map((t) => a.who.name + ': ' + t));
+    // ------------------------------------------------------------------ requests with a note (decision 65)
+    scene = 'requests with a note';
+    await works('a student who missed the code asks to be marked, with a note', () => gil.askAttendance(sid, 'I came after the code'));
+    await refused('a second request while the first one waits', () => gil.askAttendance(sid, 'again'));
+    await refused('a student answers his own request', () => f.updateDoc(raw(gil, 'sessions', sid, 'asks', GIL.mail), { status: 'ok' }));
+    await refused('a student reads a friend\'s request', () => f.getDoc(raw(yossi, 'sessions', sid, 'asks', GIL.mail)));
+    await refused('a student writes a request in a friend\'s name', () => f.setDoc(raw(yossi, 'sessions', sid, 'asks', DANA.mail),
+        { email: DANA.mail, uid: YOSSI.uid, name: 'Dana', note: 'x', status: 'pending', at: f.serverTimestamp() }));
+    const askedMark = await seen((cb) => first.watchAsks(sid, cb), (rows) => rows.length === 1 && rows[0].status === 'pending' && rows[0].note === 'I came after the code');
+    check('the lecturer sees the request with its note', askedMark.ok);
+    await works('the lecturer says yes', () => first.answerAsk(sid, askedMark.value[0], true));
+    check('yes marks the student by hand, with the answer', ((await adminGet('sessions', sid, 'attendance', GIL.mail)) || {}).status === 'manual'
+        && ((await adminGet('sessions', sid, 'asks', GIL.mail)) || {}).status === 'ok');
+    const mineAsk = await seen((cb) => gil.watchMyAsk(sid, cb), (r) => r !== null && r.status === 'ok');
+    check('the student sees the answer', mineAsk.ok);
+    await works('a student asks for more time for an assignment', () => dana.askExtension(aid, 'Reserve duty this week'));
+    await refused('a student gives himself more time', () => f.updateDoc(raw(dana, 'assignments', aid, 'extensions', DANA.mail), { status: 'ok', until: Date.now() + WEEK_MS }));
+    const later = Date.now() + WEEK_MS;
+    const ext = await seen((cb) => first.watchExtensions(aid, cb), (rows) => rows.length === 1 && rows[0].status === 'pending');
+    check('the lecturer sees the request for more time', ext.ok);
+    await works('the lecturer says yes, with a new deadline for this student', () => first.answerExtension(aid, DANA.mail, true, later));
+    const mineExt = await seen((cb) => dana.watchMyExtension(aid, cb), (r) => r !== null && r.status === 'ok' && r.until === later);
+    check('the student sees his own new deadline', mineExt.ok);
+    await refused('a new deadline that is not a number', () => f.updateDoc(raw(first, 'assignments', aid, 'extensions', DANA.mail), { status: 'ok', until: 'soon' }));
+
+    // ------------------------------------------------------------------ several courses (decision 64)
+    scene = 'several courses';
+    const cid = await works('the lecturer makes a second course', () => first.createCourse('  Linear   Algebra '));
+    const coursesListed = await seen((cb) => first.watchCourseList(cb), (rows) => rows.some((c) => c.id === cid && c.name === 'Linear Algebra'));
+    check('it is on the list of courses, its name cleaned', coursesListed.ok);
+    const named2 = await seen((cb) => dana.watchCourseName(cid, cb), (c) => c.name === 'Linear Algebra');
+    check('a student reads the names of the courses', named2.ok);
+    await refused('a student makes a course', () => f.setDoc(raw(dana, 'courses', 'mine1'), { name: 'Mine', createdAt: f.serverTimestamp(), by: DANA.mail }));
+    await refused('a course document with more than a name', () => f.setDoc(raw(first, 'courses', cid), { name: 'x', key: 'y' }));
+    const algebra = await works('a lesson opens in the second course', () => first.createSession('Algebra 1', cid));
+    check('the lesson says its course; a lesson of the first course says none', ((await adminGet('sessions', algebra)) || {}).course === cid
+        && !('course' in ((await adminGet('sessions', sid)) || {})));
+    await works('the lecturer saves the second course\'s lecture times', () => first.saveSchedule([{ day: 2, start: '12:00', minutes: 90, title: 'Algebra' }], cid));
+    await gives('they are its own: the first course keeps its times', async () => (await first.loadSchedule(cid)).length === 1 && (await first.loadSchedule()).length === 1, true);
+    await gives('a student on the list from before courses is in the first course', () => dana.myCourses(DANA.mail), ['main']);
+    await works('a student reads his own class-list entry', () => f.getDoc(raw(dana, 'roster', DANA.mail)));
+    await refused('a student reads a friend\'s class-list entry (it has his ID)', () => f.getDoc(raw(dana, 'roster', YOSSI.mail)));
+    await refused('a student reads the lecture times of a course', () => f.getDoc(raw(dana, 'schedules', cid)));
+    const trouble = [first, noam, dana, yossi, tal, gil].flatMap((a) => a.troubles.map((t) => a.who.name + ': ' + t));
     check('the server refused nothing that a page does by itself', trouble.length === 0, trouble.slice(0, 4).join('; '));
     await w.close();
 }

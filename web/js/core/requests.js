@@ -1,0 +1,125 @@
+// =====================================================================
+//  requests.js - a student asks, with a note; the lecturer answers (decision 65)
+// =====================================================================
+// Maor, 30 Nov 2026: "yes both for attendance and assignment". Two kinds of request:
+//   - attendance: "I was in the lesson but missed the code" (came after it, reserve duty...):
+//     the lecturer reads the note and says yes (he is marked by hand) or no;
+//   - more time for an assignment: the lecturer says yes with a new deadline for this student
+//     only, or no.
+// A request waits on the lesson's card or the assignment's card of the lecturer, lit, until
+// he answers it; it never goes to the home page of anybody else.
+
+import { dueMs } from './assignments.js';
+
+/** Limits of a request. */
+export const REQUESTS = Object.freeze({
+    NOTE_MAX: 500,              // letters in the note (the rules allow the same)
+    EXTEND_DAYS: 3,             // the new deadline the lecturer's form starts with: the old one + 3 days
+    DAY_MS: 24 * 3600 * 1000
+});
+
+/**
+ * The student's note, ready to send: trimmed, at most NOTE_MAX letters.
+ * @param {*} text - what was typed
+ * @returns {string} the note ('' when there is nothing in it)
+ */
+export function cleanNote(text)
+{
+    return String(text === null || text === undefined ? '' : text).replace(/\r\n?/g, '\n').trim().slice(0, REQUESTS.NOTE_MAX);
+}
+
+/**
+ * Where a request stands, for the student.
+ * @param {?{status:string}} req - his request, or null
+ * @returns {string} 'none' (he may ask) | 'waiting' | 'ok' | 'no' (he may ask again)
+ */
+export function askState(req)
+{
+    if (!req)
+    {
+        return 'none';
+    }
+    return { pending: 'waiting', ok: 'ok', no: 'no' }[req.status] || 'none';
+}
+
+/**
+ * May the student ask to be marked in a lesson? Only when he is not registered in it and
+ * cannot register by himself now (its attendance code is not on), and it is a real lesson.
+ * @param {?{endedAt:?number, attendanceOpen?:boolean, practice?:boolean}} lesson - the lesson
+ * @param {?{status:string}} myRow - his attendance record in it, or null
+ * @returns {boolean} true when the "I was there" request is offered
+ */
+export function canAskAttendance(lesson, myRow)
+{
+    if (!lesson || lesson.practice === true)
+    {
+        return false;
+    }
+    if (myRow && ['present', 'manual', 'pending'].includes(myRow.status))
+    {
+        return false;
+    }
+    return !(lesson.endedAt === null && lesson.attendanceOpen === true);
+}
+
+/**
+ * The assignment as this student sees it: with the deadline the lecturer gave him, when he
+ * said yes to more time (a later deadline only; the rest of the class keeps the old one).
+ * @param {object} a - the assignment
+ * @param {?{status:string, until?:number}} ext - his request for more time, or null
+ * @returns {object} the same assignment, or a copy with his own deadline (dueAt)
+ */
+export function withPersonalDue(a, ext)
+{
+    if (!a || !ext || ext.status !== 'ok' || typeof ext.until !== 'number' || ext.until <= dueMs(a))
+    {
+        return a;
+    }
+    return Object.assign({}, a, { dueAt: ext.until, extended: true });
+}
+
+/**
+ * The deadline the lecturer's "yes" form starts with: the old deadline plus EXTEND_DAYS
+ * (or from now, when the old one has passed long ago or there is none).
+ * @param {object} a - the assignment
+ * @param {number} now - ms
+ * @returns {number} ms
+ */
+export function suggestedDue(a, now)
+{
+    const base = Math.max(dueMs(a) || 0, now);
+    return base + REQUESTS.EXTEND_DAYS * REQUESTS.DAY_MS;
+}
+
+/**
+ * The lit notes of a lesson's card on the lecturer's home page.
+ * @param {object[]} comments - the lesson's comments (watchComments)
+ * @param {object[]} asks - its attendance requests (watchAsks)
+ * @param {number} seenAt - when the lecturer last opened the lesson (ms; 0 = never)
+ * @returns {{waiting:number, questions:number, notes:number, newQuestions:boolean, newNotes:boolean}}
+ *          waiting = requests to answer; questions = public comments of students; notes = private ones
+ */
+export function lessonNotes(comments, asks, seenAt)
+{
+    const students = comments.filter((c) => c && c.fromLecturer !== true);
+    const pub = students.filter((c) => c.visibility === 'public');
+    const priv = students.filter((c) => c.visibility !== 'public');
+    const newer = (list) => list.some((c) => (Number(c.createdAt) || 0) > seenAt);
+    return {
+        waiting: asks.filter((r) => r && r.status === 'pending').length,
+        questions: pub.length,
+        notes: priv.length,
+        newQuestions: newer(pub),
+        newNotes: newer(priv)
+    };
+}
+
+/**
+ * The requests that wait for the lecturer, oldest first (the one who waited longest is first).
+ * @param {object[]} list - requests {status, at}
+ * @returns {object[]} the waiting ones
+ */
+export function waitingFirst(list)
+{
+    return list.filter((r) => r && r.status === 'pending').sort((a, b) => (Number(a.at) || 0) - (Number(b.at) || 0));
+}

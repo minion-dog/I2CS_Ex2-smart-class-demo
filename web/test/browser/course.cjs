@@ -17,6 +17,11 @@
 //      before the work reaches the AI, ID numbers, e-mails, phones and the student's name
 //      are taken out (idea of Maayan Cohen), and the student is told what was taken out.
 //      A PDF in a submission: its text goes to the AI, the PDF to the lecturer.
+//   6. (30 Nov 2026, decision 65) a student who missed the code asks to be marked, with a note;
+//      the lesson's card on the lecturer's home page lights up until he answers.
+//   7. More time for an assignment: yes gives that student his own deadline.
+//   8. (decision 64) Several courses: a new course has its own lessons; a student of the first
+//      course does not get the new course's lesson.
 // The AI is faked (no key is used in tests); its requests are kept to see what reached it.
 //
 // Run:  node web/test/browser/course.cjs        (PICTURES=<folder> keeps pictures of the steps)
@@ -372,6 +377,83 @@ async function main()
     const lecturerText = await L.textContent('#tab-assignments');
     check('the lecturer never sees the AI\'s review', !lecturerText.includes('add unit tests') && !lecturerText.includes(FAKE_CHECK.requirements[0].req));
     await picture(L, '09-lecturer-submission');
+
+    // ------------------------------------------------------------ 6. a request to be marked (decision 65)
+    scene = 'a request to be marked';
+    const S2 = await enter(ctx, site.url, students[1].email, errors);
+    await S2.waitForSelector('#lesson-list details.lesson');
+    const card2 = S2.locator('#lesson-list details.lesson').first();
+    await card2.locator('summary.lesson-head').click();
+    await S2.waitForSelector('#lesson-list details.lesson[open] .ask-box .ask-open');
+    check('a student who is not registered in a lesson that ended is offered "I was there – ask to be marked"', true);
+    await card2.locator('.ask-box .ask-open').click();
+    await card2.locator('.ask-box textarea').fill('I came after the code, I was on reserve duty');
+    await card2.locator('.ask-box .row button:not(.secondary)').click();
+    await S2.waitForSelector('#lesson-list details.lesson[open] .ask-box .ask-state.waiting');
+    check('sent: his card says it waits for the lecturer, with his note', (await card2.locator('.ask-box').textContent()).includes('reserve duty'));
+    await L.click('[data-tab="live"]');
+    if (await L.isVisible('#close-view'))
+    {
+        await L.click('#close-view');
+    }
+    await L.waitForSelector('#past-sessions .feed-card .note-chip.ask.lit');
+    check('the lecturer\'s home: the lesson\'s card has a lit note for the request', /1/.test(await L.textContent('#past-sessions .feed-card .note-chip.ask')));
+    check('the card also shows the question and the summary of the lesson',
+        await L.locator('#past-sessions .feed-card .note-chip.q').count() === 1 && await L.locator('#past-sessions .feed-card .note-chip.sum').count() === 1);
+    await picture(L, '10-lecturer-home-feed');
+    await L.click('#past-sessions .feed-card');
+    await L.waitForSelector('#asks-card:not([hidden]) #ask-list .ask-item');
+    check('in the lesson: the request with its note, and yes / no', (await L.textContent('#ask-list')).includes('reserve duty'));
+    await L.click('#ask-list .ask-actions button:not(.secondary)');
+    await L.waitForSelector('#ask-list .ask-item.done');
+    await S2.waitForSelector('#lesson-list details.lesson[open] .ask-box .ask-state.ok');
+    check('approved: the student is marked by hand, and his card says so',
+        await card2.locator('summary .badge.manual').count() === 1);
+    await L.click('#close-view');
+    await L.waitForFunction(() => !document.querySelector('#past-sessions .note-chip.ask'));
+    check('answered: the note is no longer lit on the lecturer\'s home', true);
+
+    // ------------------------------------------------------------ 7. more time for an assignment (decision 65)
+    scene = 'more time for an assignment';
+    await S2.waitForSelector('.hw-card .ask-box .ask-open');
+    await S2.click('.hw-card .ask-box .ask-open');
+    await S2.fill('.hw-card .ask-box textarea', 'I was on reserve duty this week');
+    await S2.click('.hw-card .ask-box .row button:not(.secondary)');
+    await S2.waitForSelector('.hw-card .ask-state.waiting');
+    check('the student asks for more time with a note, and sees that it waits', true);
+    await L.click('[data-tab="assignments"]');
+    await L.waitForSelector('#a-list .note-chip.ask.lit');
+    check('the assignment\'s row has a lit note for the request', true);
+    await L.click('#a-list .note-chip.ask');
+    await L.waitForSelector('#ext-box:not([hidden]) #ext-list .ask-item input[type=date]');
+    check('the request shows with its note and a new deadline to give (3 days later)', (await L.textContent('#ext-list')).includes('reserve duty'));
+    await L.click('#ext-list .ask-actions button:not(.secondary)');
+    await L.waitForSelector('#ext-list .ask-item.done');
+    await S2.waitForSelector('.hw-card .ask-state.ok');
+    check('yes: the student has his own new deadline on the card', /מועד אישי|own deadline/.test(await S2.textContent('.hw-card')));
+    await picture(S2, '11-student-more-time', true);
+
+    // ------------------------------------------------------------ 8. several courses (decision 64)
+    scene = 'several courses';
+    await L.click('[data-tab="live"]');
+    check('the lecturer\'s page says which course it works in', await L.isVisible('#course-bar') && await L.inputValue('#course-pick') === 'main');
+    await L.click('#course-new');
+    await L.fill('#course-new-name', 'אלגברה ליניארית');
+    await Promise.all([L.waitForNavigation(), L.click('#course-new-make')]);
+    await L.waitForFunction(() => document.querySelector('#course-pick').value !== 'main' && document.querySelector('#course-pick').options.length === 2);
+    check('a new course opens on its own, on its class list', await L.evaluate(() => document.querySelector('#tabs [aria-selected="true"]').dataset.tab) === 'roster');
+    await L.click('[data-tab="live"]');
+    check('the new course has no lessons of the first course', await L.isHidden('#past-box'));
+    await L.click('#start-session');
+    await L.waitForSelector('#live:not([hidden])');
+    await S.waitForTimeout(1500);
+    check('a student of the first course does not get the new course\'s lesson', await S.evaluate(() => document.querySelector('#lesson-dot').hidden));
+    await L.click('#end-session');
+    await L.waitForSelector('#close-view:not([hidden])');
+    await Promise.all([L.waitForNavigation(), L.selectOption('#course-pick', 'main')]);
+    await L.waitForSelector('#past-sessions .feed-card');
+    check('back in the first course: only its own lesson is on the home page', await L.locator('#past-sessions .feed-card').count() === 1);
+    await picture(L, '12-lecturer-course-bar');
 
     // ------------------------------------------------------------ the end
     scene = 'the end';
