@@ -46,8 +46,9 @@ lessons**: a card per lesson with **notes that light up** when something waits t
 marked, new questions, new private notes). While a lesson is live, **projector mode** keeps private notes,
 requests and names off the board. A student who
 missed the code asks **"I was there – mark me"** with a note, and asks for **more time** on an assignment the
-same way; a yes marks him by hand, or gives him his own deadline. A lecturer may teach **several courses**
-(a course bar on top of his page), and a student in several courses lands on **"All my courses"**; one account
+same way; a yes marks him by hand, or gives him his own deadline. A lecturer may teach **several courses**:
+his home tab starts with **a card per course** (a live lesson, students, lessons, average attendance, open assignments),
+and a card opens that course's page; a student in several courses lands on **"All my courses"**; one account
 can switch between the lecturer's and the student's side.
 After one "Turn on" on the home page, a lesson that starts or a request that waits also shows as a notification
 of the phone or computer while the site is open behind other apps.
@@ -173,17 +174,17 @@ More: [components](docs/05_COMPONENTS.md), [decisions](docs/11_DECISIONS.md).
 
 | Suite | Command | Result (30 Nov 2026) |
 |---|---|---|
-| Logic, with a simulated phone camera and photo attacks | `npm test` | 166 of 166 |
+| Logic, with a simulated phone camera and photo attacks | `npm test` | 167 of 167 |
 | Rules of the local server, with 40 automatic students at once | `cd server && python -m unittest` | 23 of 23 |
-| **The real store and Firebase's rules:** a whole lesson with ten Google accounts, and every cheat straight against the database (since 30 Nov also requests with a note, a second course, and who joined a lesson), on Google's own Firestore emulator (GitHub runs it on every push) | `npm run test:rules` (here without the emulator: `npm run test:real`, 153 checks) | 273 checks on GitHub |
-| Automatic lessons in a real browser (a lecturer and students; the join code and who joined, "Take attendance", the camera is a moving picture of the board; a lesson's video transcribed in pieces; the real sign-in page) | `npm run test:browser` | 100 of 100 checks |
+| **The real store and Firebase's rules:** a whole lesson with ten Google accounts, and every cheat straight against the database (since 30 Nov also requests with a note, a second course, who joined a lesson, and editing a comment), on Google's own Firestore emulator (GitHub runs it on every push) | `npm run test:rules` (here without the emulator: `npm run test:real`, 153 checks) | 282 checks on GitHub |
+| Automatic lessons in a real browser (a lecturer and students; the join code and who joined, "Take attendance", the camera is a moving picture of the board; a lesson's video transcribed in pieces; the real sign-in page) | `npm run test:browser` | 98 of 98 checks |
 | One day with two lessons on separate devices and the real local server | `npm run test:devices` | 19 of 19 checks |
 | **The live site's real mode on four devices** (Google's sign-in and database replaced by stand-ins): sign-in, a request to join, a scan, one phone one student, the lesson's end | `npm run test:real-browser` | 19 of 19 checks |
-| **The class photo pop-up, the student's home page, the AI's review** (no ID, e-mail or phone reaches the AI), **requests with a note, more time, several courses, a notification, the home tab, the summary tab, the sheet** | `npm run test:course` | 66 of 66 checks |
+| **The class photo pop-up, the student's home page, the AI's review** (no ID, e-mail or phone reaches the AI), **requests with a note, more time, several courses, a notification, the home tab, the summary tab, the sheet** | `npm run test:course` | 71 of 71 checks |
 | Phone-size screens: every control that is shown can be reached | `npm run test:reach` | 33 of 33 checks |
 | An update: a browser that holds the old version gets the new one | `npm run test:update` | 4 of 4 checks |
 | Planted bugs: a test must catch each | `python tools/planted_bugs.py` | 30 of 30 caught |
-| Accessibility: 19 screens in the light and the dark look, WCAG 2.2 A and AA rules (axe-core) | `node tools/a11y_check.cjs` | 38 screens, 0 violations |
+| Accessibility: 20 screens in the light and the dark look, WCAG 2.2 A and AA rules (axe-core) | `node tools/a11y_check.cjs` | 40 screens, 0 violations |
 
 **One command runs them and keeps a short report:** `npm run report` (add `-- --all` for the planted bugs).
 It measures the time of each suite, names the tests that failed, and adds a row to
@@ -218,7 +219,7 @@ Branches: `main` is the work. `android-app` holds an Android app we started and 
 ## Limits, said openly
 
 - **The real system is new (29 Nov).** It runs on Firebase with Google sign-in. Firebase's rules run on
-  Google's emulator on every push (273 checks); a full class of real phones on it was not tried yet.
+  Google's emulator on every push (282 checks); a full class of real phones on it was not tried yet.
   After every change of `firestore.rules` they must be published by hand in the Firebase console (the
   rules of 30 Nov, for courses and requests, were published at 15:05 that day, checked against the
   file on GitHub). Since 30 Nov (afternoon) the AI runs through our

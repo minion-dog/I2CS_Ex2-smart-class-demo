@@ -66,7 +66,6 @@ let countdownTimer = null;
 let recorder = null;
 let attendanceNow = [];
 let joinsNow = [];             // who opened the lesson on the screen on his phone: {email, name, at}
-let showRest = false;          // "who is in the lesson" also lists the class members who did not join
 // Lessons this browser tab started or answered "the same lesson?" for. Kept for the tab's life
 // (sessionStorage): switching the language reloads the page, and the question came back with
 // "end it" as its main button (red-team review, 30 Nov 2026).
@@ -116,6 +115,8 @@ const STAFF_ON = store.kind === 'firebase' && $('staff-card') !== null;
 // The bar on top says which course, and changes it; a change opens the page again in that
 // course, so nothing on the page can still belong to the one before.
 const COURSE_NEW = 'smartclass-course-new';     // a course was just made: say what comes next
+const IN_COURSE = 'smartclass-in-course';       // this browser tab is inside this course's page (decision 86)
+let courseCount = 1;                            // how many courses the lecturer has
 $('course-bar').hidden = !store.canCourses;
 // the band in the course's own colour (Maor, 30 Nov 2026): a lecturer of several courses sees at once which one this is
 document.documentElement.style.setProperty('--course-base', courseColor(store.course));
@@ -130,6 +131,8 @@ store.watchCourses((list) =>
     const pick = $('course-pick');
     fill(pick, ...list.map((c) => el('option', { value: c.id, text: c.name || t(c.id === MAIN ? 'courseFirst' : 'courseUnnamed') })));
     pick.value = store.course;
+    courseCount = list.length;
+    drawHomeView();
 });
 $('course-pick').onchange = async () =>
 {
@@ -144,8 +147,116 @@ $('course-pick').onchange = async () =>
         return;
     }
     rememberCourse(to);
+    remember(IN_COURSE, to);                    // the page opens inside the course it was asked for
     location.reload();
 };
+
+// ---------------------------------------------------------------------
+//  MY COURSES (decision 86, Maor, 30 Nov 2026: "the home page should contain all the courses; each
+//  course opens its lessons and lectures, and then the page we see now")
+// ---------------------------------------------------------------------
+// With two courses or more the home tab starts with a card per course; a card opens that course's
+// page (the page we had: what waits, a new lesson, the lesson cards) and "← All courses" comes back.
+// This browser tab remembers which course's page it is in (sessionStorage; IN_COURSE is declared
+// with the course bar, which tells how many courses there are).
+
+/**
+ * Keeps a value for this browser tab (nothing happens where storage is blocked).
+ * @param {string} key - the name
+ * @param {?string} value - the value (null removes it)
+ */
+function remember(key, value)
+{
+    try
+    {
+        if (value === null)
+        {
+            sessionStorage.removeItem(key);
+        }
+        else
+        {
+            sessionStorage.setItem(key, value);
+        }
+    }
+    catch (e)
+    {
+        // private mode: the cards come first every time
+    }
+}
+
+/** The home tab: the course cards, or the page of the course this tab is in. */
+function drawHomeView()
+{
+    let inside = false;
+    try
+    {
+        inside = sessionStorage.getItem(IN_COURSE) === store.course;
+    }
+    catch (e)
+    {
+        inside = true;
+    }
+    const several = store.canCourses && courseCount > 1;
+    const cards = several && !inside;
+    $('courses-home').hidden = !cards;
+    $('no-session').hidden = cards;
+    $('back-courses-line').hidden = !several || cards;
+}
+
+/**
+ * Opens a course's page from its card: this page's course at once, another one by opening the page in it.
+ * @param {string} id - the course
+ */
+function enterCourse(id)
+{
+    remember(IN_COURSE, id);
+    if (id === store.course)
+    {
+        drawHomeView();
+        window.scrollTo(0, 0);
+        return;
+    }
+    $('course-pick').value = id;
+    $('course-pick').onchange();                // asks first while a lesson is live, then opens the page there
+}
+
+$('back-courses').onclick = () =>
+{
+    remember(IN_COURSE, null);
+    drawHomeView();
+    $('courses-title').focus({ preventScroll: true });
+};
+
+/**
+ * Draws one card per course: its name in its colour, and what matters in it.
+ * @param {object[]} cards - core/overview.js courseCards
+ */
+function drawCourseCards(cards)
+{
+    const line = (icon, text, cls) => el('span', { class: 'cc-line' + (cls ? ' ' + cls : '') }, [el('span', { 'aria-hidden': 'true', text: icon }), el('span', { text: text })]);
+    fill($('course-cards'), ...cards.map((c) => el('button', {
+        type: 'button', class: 'course-card' + (c.id === store.course ? ' here' : ''), style: '--cc:' + c.color,
+        'aria-label': t('ovOpen') + ': ' + (c.name || t(c.id === MAIN ? 'courseFirst' : 'courseUnnamed')),
+        onclick: () => enterCourse(c.id)
+    }, [
+        el('span', { class: 'cc-band' }, [
+            el('span', { class: 'cc-name', dir: 'auto', text: c.name || t(c.id === MAIN ? 'courseFirst' : 'courseUnnamed') }),
+            c.id === store.course ? el('span', { class: 'cc-here', text: t('ovHere') }) : null
+        ]),
+        el('span', { class: 'cc-body' }, [
+            c.live ? line('🔴', t('ovLive') + (c.live.title ? ': ' + c.live.title : ''), 'cc-live') : null,
+            line('👥', t('ovStudents').replace('{n}', c.students)),
+            line('📚', c.lessons > 0 ? t(c.lessons === 1 ? 'ovLessonsOne' : 'ovLessons').replace('{n}', c.lessons).replace('{date}', when(c.lastAt).split(', ')[0]) : t('ovNoLessons')),
+            c.attendance !== null ? line('✅', t('ovAttendance').replace('{p}', c.attendance)) : null,
+            line('📝', c.openTasks > 0 ? t(c.openTasks === 1 ? 'ovTasksOne' : 'ovTasks').replace('{n}', c.openTasks) : t('ovNoTasks'))
+        ])
+    ])));
+}
+
+if (store.canCourses && typeof store.watchOverview === 'function')
+{
+    store.watchOverview(drawCourseCards);
+}
 $('course-new').onclick = () =>
 {
     $('course-new-box').hidden = false;
@@ -176,7 +287,9 @@ $('course-new-box').onsubmit = async (e) =>
     $('course-new-make').disabled = true;
     try
     {
-        rememberCourse(await store.createCourse(name));
+        const made = await store.createCourse(name);
+        rememberCourse(made);
+        remember(IN_COURSE, made);              // a new course opens on its own page
         sessionStorage.setItem(COURSE_NEW, '1');
         location.reload();
     }
@@ -1010,17 +1123,12 @@ function markHereButton(email, name)
     });
 }
 
-$('class-rest').onclick = () =>
-{
-    showRest = !showRest;
-    drawAttendanceRows();
-};
-
 /**
  * Draws "who is in the lesson" and the four numbers: the whole class with its three checkpoints
  * (Maor, 30 Nov 2026): ① joined, ② registered with the attendance code, ③ marked in the class photo.
  * Registered students come first (newest first), then those who joined and did not register (out
- * of the room, or late for the code), then, behind one button, the rest of the class list.
+ * of the room, or late for the code), then the rest of the class list (Maor, 30 Nov 2026: the whole
+ * class in view, with no button to show or hide it).
  * A student who scanned but has not chosen a face on the current photo is "waiting for the photo".
  */
 function drawAttendanceRows()
@@ -1063,20 +1171,14 @@ function drawAttendanceRows()
         const name = onList ? displayName(j.email) : (j.name || j.email);
         rows.push(classRow(name, j.at || null, null, false, { kind: 'joined', label: t('joinedOnly') }, markHereButton(j.email, name), 'joined-row'));
     }
-    // the rest of the class list: one button shows them, so the whole class can be seen
+    // the rest of the class list, always in view: the whole class can be seen
     const joinedSet = new Set(joinsNow.map((j) => j.email));
     const rest = roster.filter((x) => !x.staff && !here.has(x.email) && !joinedSet.has(x.email))
         .sort((a, b) => (a.first + ' ' + a.last).localeCompare(b.first + ' ' + b.last, 'he'));
-    $('rest-line').hidden = rest.length === 0;
-    $('class-rest').textContent = t(showRest ? 'classRestHide' : 'classRestShow').replace('{n}', rest.length);
-    $('class-rest').setAttribute('aria-expanded', String(showRest));
-    if (showRest)
+    for (const x of rest)
     {
-        for (const x of rest)
-        {
-            const name = (x.first + ' ' + x.last).trim() || x.email;
-            rows.push(classRow(name, null, null, false, { kind: 'absent', label: t('notJoined') }, markHereButton(x.email, name), 'rest-row'));
-        }
+        const name = (x.first + ' ' + x.last).trim() || x.email;
+        rows.push(classRow(name, null, null, false, { kind: 'absent', label: t('notJoined') }, markHereButton(x.email, name), 'rest-row'));
     }
     fill($('attendance-list'), ...rows);
     $('att-empty').hidden = sorted.length + joinedOnly.length > 0;

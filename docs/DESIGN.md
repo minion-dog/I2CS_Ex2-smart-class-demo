@@ -38,8 +38,8 @@ and the green course band of another. No brand's colours, fonts, logos or layout
   (blue); the "Shortcuts" card was taken out on 30 Nov. Then, in the order of a lesson: a question for
   the class and comments from the students; the recorded lesson has its own tab ("Lesson summary", three
   numbered steps on the sun tint). The top bar holds "🔒 Projector mode" next to the e-mail during a live lesson (decision 82; only the lock on a phone).
-  Rows of the table: registered (both times), then "joined, not registered" (blue tag, "Mark present"), then, behind
-  "+ N more of the class who did not join", the rest of the class list (outlined grey tag). The code card shows the lesson's join
+  Rows of the table: registered (both times), then "joined, not registered" (blue tag, "Mark present"), then the rest
+  of the class list (outlined grey tag, "Mark present"), always in view. The code card shows the lesson's join
   code first; "Take attendance" under it (step 1 the photo pop-up, then the flickering code, until
   "Close attendance"). "Full screen" sits in the top corner of the code card (decision 82); the big code has a
   white "✕ Back" button in its corner (30 Nov). Under the code: the gentle switch, and, only when few

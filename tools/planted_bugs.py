@@ -92,6 +92,8 @@ BUGS = [
      "if (r.status === 'present' && r.scannedAt && (!at.has(r.email) || r.scannedAt < at.get(r.email)))", "if (false)", "js"),
     ("a private note reaches the lesson's timeline and the lecturer's AI report", "web/js/core/timeline.js",
      ".filter((c) => c && c.visibility === 'public' && c.fromLecturer !== true", ".filter((c) => c && c.fromLecturer !== true", "js"),
+    ("a practice lesson counts as a lesson on the course's card", "web/js/core/overview.js",
+     "courseOf(s) === c.id && s.practice !== true", "courseOf(s) === c.id", "js"),
 ]
 
 

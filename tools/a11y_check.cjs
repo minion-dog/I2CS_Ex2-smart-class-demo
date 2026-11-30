@@ -223,6 +223,16 @@ async function screens(browser, base, look, found)
     await L.waitForSelector('dialog.choose[open]');
     await check(L, 'lecturer: changing a student\'s attendance in the sheet' + tag, found);
     await L.keyboard.press('Escape');
+    // decision 86: with a second course the home tab starts with a card per course
+    await L.click('[data-tab="home"]');
+    await L.click('#course-new');
+    await L.fill('#course-new-name', 'Linear algebra');
+    await Promise.all([L.waitForNavigation(), L.click('#course-new-make')]);
+    await L.waitForFunction(() => document.querySelector('#course-pick').options.length === 2);
+    await L.click('[data-tab="home"]');
+    await L.click('#back-courses');
+    await L.waitForSelector('#course-cards .course-card');
+    await check(L, 'lecturer: my courses, a card per course' + tag, found);
     await ctx.close();
 }
 

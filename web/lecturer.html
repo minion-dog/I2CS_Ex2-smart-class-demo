@@ -69,6 +69,13 @@
         <!-- The lecturer's home page (Maor, 30 Nov 2026): what waits for him, a new lesson, and the
              lessons; the live lesson has its own tab, so both are a click apart. -->
         <section id="tab-home">
+            <!-- my courses (decision 86, Maor, 30 Nov 2026): with two courses or more the home tab starts with a
+                 card per course, each with what matters in it; a card opens that course's own page below -->
+            <div class="courses-home" id="courses-home" hidden>
+                <h2 data-i18n="myCourses" tabindex="-1" id="courses-title"></h2>
+                <div class="course-cards" id="course-cards"></div>
+            </div>
+            <p class="back-courses" id="back-courses-line" hidden><button id="back-courses" class="secondary small" type="button" data-i18n="allCourses"></button></p>
             <!-- a new lesson, and the earlier ones in the feed below -->
             <div id="no-session">
             <!-- a lesson is open: one line and one button to it (the home page stays reachable during it) -->
@@ -190,8 +197,6 @@
                             </table>
                         </div>
                         <p class="att-empty" id="att-empty" data-i18n="nobodyYet"></p>
-                        <!-- the rest of the class list, one press away (decision 80): under the table, so a phone reaches it -->
-                        <p class="rest-line" id="rest-line" hidden><button type="button" class="secondary small" id="class-rest" aria-expanded="false" aria-controls="attendance-list"></button></p>
                     </div>
                     <div class="live-side">
                         <!-- The lesson's code, in two steps (decision 63, 30 Nov 2026):

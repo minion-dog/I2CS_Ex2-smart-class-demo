@@ -837,7 +837,6 @@ body.projector .topbar .who { visibility: hidden; }
 .kpis .stat .k-sub:empty { display: none; }
 .badge.joined { background: var(--t-blue); color: var(--text); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--info) 35%, transparent); }
 .badge.absent { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); }
-.rest-line { margin: 10px 0 0; text-align: center; }
 /* the recording's upload while it is transcribed: one at a time */
 label.btn.disabled { pointer-events: none; opacity: .65; }
 /* a row's button on one line where there is room (the joined column made the table tighter) */
@@ -854,3 +853,18 @@ label.btn.disabled { pointer-events: none; opacity: .65; }
 .timeline-list li { display: flex; gap: 10px; align-items: baseline; padding: 6px 10px; border-radius: 10px; background: var(--sunk, var(--bg)); }
 .timeline-list li.hot { background: color-mix(in srgb, var(--t-sun) 85%, var(--card)); }
 .timeline-list .marks { white-space: nowrap; }
+/* my courses (decision 86): a card per course, in its colour, with what matters in it */
+.courses-home h2 { margin: 4px 0 12px; }
+.courses-home h2:focus { outline: none; }
+#course-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; margin-block-end: 18px; }
+#course-cards .course-card { display: flex; flex-direction: column; align-items: stretch; padding: 0; min-height: 0; overflow: hidden; text-align: start;
+    background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 2px 10px -6px rgba(0,0,0,.25); }
+#course-cards .course-card:hover:not(:disabled) { background: var(--card); box-shadow: 0 6px 18px -8px rgba(0,0,0,.35); }
+#course-cards .course-card:focus-visible { outline: 3px solid var(--cc); outline-offset: 2px; }
+#course-cards .course-card .cc-band { display: flex; align-items: center; gap: 8px; padding: 14px 16px; background: var(--cc); color: #fff; }
+#course-cards .course-card .cc-name { flex: 1; font-weight: 700; font-size: 1.05rem; }
+#course-cards .course-card .cc-here { font-size: .78rem; background: transparent; box-shadow: inset 0 0 0 1px rgba(255,255,255,.75); padding: 2px 8px; border-radius: 999px; }
+#course-cards .course-card .cc-body { display: grid; gap: 6px; padding: 12px 16px 14px; font-size: .92rem; }
+#course-cards .course-card .cc-line { display: flex; gap: 8px; align-items: baseline; }
+#course-cards .course-card .cc-live { font-weight: 700; }
+.back-courses { margin: 0 0 10px; }
