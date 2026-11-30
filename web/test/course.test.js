@@ -2,7 +2,7 @@
 // pure logic, no browser.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { COURSE, cleanCourseName, cleanRecordingUrl, cleanReview, lessonRows, attendanceTally, landingPage, stillToDo } from '../js/core/course.js';
+import { COURSE, cleanCourseName, cleanRecordingUrl, cleanReview, lessonRows, attendanceTally, landingPage, stillToDo, takingAttendance } from '../js/core/course.js';
 import { checkPrompt } from '../js/ai/prompts.js';
 
 const H = 3600 * 1000;
@@ -104,4 +104,14 @@ test('TC-CRS-8: the AI is told whether it reviews a submission or a draft, and w
     assert.match(submitted, /just SUBMITTED/);
     assert.match(draft, /BEFORE they submit/);
     assert.match(submitted, /\[ID\][\s\S]*do not count their absence/);
+});
+
+test('TC-CRS-9: a lesson takes attendance only while the lecturer has it open, and never after it ended', () =>
+{
+    assert.equal(takingAttendance({ endedAt: null, attendanceOpen: true }), true);
+    assert.equal(takingAttendance({ endedAt: null, attendanceOpen: false }), false, 'closed again');
+    assert.equal(takingAttendance({ endedAt: null }), false, 'a lesson starts with its join code only');
+    assert.equal(takingAttendance({ endedAt: 5, attendanceOpen: true }), false, 'the lesson ended');
+    assert.equal(takingAttendance({ endedAt: null, attendanceOpen: 'yes' }), false, 'only a real true opens it');
+    assert.equal(takingAttendance(null), false);
 });

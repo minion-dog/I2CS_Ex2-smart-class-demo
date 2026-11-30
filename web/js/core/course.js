@@ -160,3 +160,15 @@ export function stillToDo(a, submission, now)
     const due = dueMs(a);
     return !(due > 0) || due > now;
 }
+
+/**
+ * Is the lesson taking attendance now? (decision 63, 30 Nov 2026) From the start a lesson's code
+ * only lets the students in (questions, quizzes); the lecturer opens attendance when he chooses,
+ * usually at the end: the class photo, then the flickering code, until he closes it.
+ * @param {?{endedAt:?number, attendanceOpen?:boolean}} s - the lesson
+ * @returns {boolean} true while its attendance code is on
+ */
+export function takingAttendance(s)
+{
+    return Boolean(s) && s.endedAt === null && s.attendanceOpen === true;
+}

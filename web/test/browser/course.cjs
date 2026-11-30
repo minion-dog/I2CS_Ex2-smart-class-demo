@@ -147,6 +147,36 @@ function shownTab(page)
     return page.evaluate(() => (document.querySelector('#tabs [aria-selected="true"]') || { dataset: {} }).dataset.tab || '');
 }
 
+/**
+ * Opens the lesson's attendance with no photo (decision 63): "Take attendance" opens the class
+ * photo as step 1, and "No photo: show the attendance code" goes on to the code.
+ * @param {object} page - the lecturer's page
+ * @returns {Promise<void>}
+ */
+async function openAttendance(page)
+{
+    await page.click('#att-open');
+    await page.waitForSelector('#photo-dialog[open]');
+    await page.click('#att-skip');
+    await page.waitForFunction(() => !document.querySelector('#qr').hidden && !document.querySelector('#photo-dialog').open);
+}
+
+/**
+ * Takes "You are registered" home when it pops up (decision 63), as a person would.
+ * @param {object} page - a student's page
+ * @returns {Promise<boolean>} true when it popped up
+ */
+async function popupHome(page)
+{
+    const popped = await page.waitForSelector('#reg-done[open]', { timeout: 2500 }).then(() => true, () => false);
+    if (popped)
+    {
+        await page.click('#reg-done-go');
+        await page.waitForFunction(() => !document.querySelector('#reg-done').open);
+    }
+    return popped;
+}
+
 /** The whole run. */
 async function main()
 {
@@ -191,6 +221,7 @@ async function main()
     scene = 'the class photo is a pop-up';
     await L.click('#start-session');
     await L.waitForSelector('#live:not([hidden])');
+    await openAttendance(L);
     check('with the pop-up closed, nothing of the class photo is on the page', await L.isHidden('#photo-now')
         && !(await L.evaluate(() => document.querySelector('#photo-dialog').open)));
     check('the button says what to do: the photo was not taken yet', (await L.textContent('#act-photo-sub')).length > 3);
@@ -201,9 +232,10 @@ async function main()
     check('during a lesson the student\'s page opens on "The lesson now"', await shownTab(S) === 'scan');
     await picture(S, '01-student-lesson-now');
     await S.click('#demo-join');
+    const popped = await popupHome(S);
     await S.waitForFunction(() => document.querySelector('#tabs [aria-selected="true"]').dataset.tab === 'course');
-    check('registered, and the lesson needs nothing more: he lands on his course page', await S.isVisible('#lesson-list')
-        && await S.isVisible('#assignment-list') && /✓/.test(await S.textContent('#toast')));
+    check('registered, and the lesson needs nothing more: "You are registered" pops up, and its button takes him to his home page',
+        popped && await S.isVisible('#lesson-list') && await S.isVisible('#assignment-list'));
     await picture(S, '02-student-course-page');
 
     await L.click('#act-photo');

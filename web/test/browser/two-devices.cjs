@@ -31,9 +31,10 @@ const path = require('path');
  * @param {number} [timeout] - ms
  * @returns {Promise<void>}
  */
-function isRegistered(page, timeout)
+async function isRegistered(page, timeout)
 {
-    return page.waitForFunction(() => !document.querySelector('#me-state').hidden, null, { timeout: timeout || 10000 }).then(() => {});
+    await page.waitForFunction(() => !document.querySelector('#me-state').hidden, null, { timeout: timeout || 10000 });
+    await popupHome(page);              // "You are registered" pops up (decision 63): its button goes home
 }
 
 /**
@@ -41,9 +42,13 @@ function isRegistered(page, timeout)
  * @param {object} page - the student's page
  * @returns {Promise<void>}
  */
-function lessonNow(page)
+async function lessonNow(page)
 {
-    return page.click('#tabs [data-tab="scan"]');
+    if (await page.evaluate(() => document.querySelector('#reg-done').open))
+    {
+        await page.click('#reg-done-go');           // "You are registered" is still up: it goes home first
+    }
+    await page.click('#tabs [data-tab="scan"]');
 }
 
 const ROOT = path.join(__dirname, '..', '..', '..');
@@ -240,6 +245,36 @@ async function giveCamera(page)
 }
 
 /**
+ * Opens the lesson's attendance with no photo (decision 63): "Take attendance" opens the class
+ * photo as step 1, and "No photo: show the attendance code" goes on to the code.
+ * @param {object} page - the lecturer's page
+ * @returns {Promise<void>}
+ */
+async function openAttendance(page)
+{
+    await page.click('#att-open');
+    await page.waitForSelector('#photo-dialog[open]');
+    await page.click('#att-skip');
+    await page.waitForFunction(() => !document.querySelector('#qr').hidden && !document.querySelector('#photo-dialog').open);
+}
+
+/**
+ * Takes "You are registered" home when it pops up (decision 63), as a person would.
+ * @param {object} page - a student's page
+ * @returns {Promise<boolean>} true when it popped up
+ */
+async function popupHome(page)
+{
+    const popped = await page.waitForSelector('#reg-done[open]', { timeout: 6000 }).then(() => true, () => false);
+    if (popped)
+    {
+        await page.click('#reg-done-go');
+        await page.waitForFunction(() => !document.querySelector('#reg-done').open);
+    }
+    return popped;
+}
+
+/**
  * The whole run.
  * @returns {Promise<void>}
  */
@@ -288,6 +323,7 @@ async function main()
         await L.fill('#session-title', 'Morning lecture');
         await L.click('#start-session');
         await L.waitForSelector('#live:not([hidden])');
+        await openAttendance(L);
         await A.waitForSelector('#scan-start:not([hidden])');
         await giveCamera(A);
         cameras.push(A);
@@ -368,6 +404,7 @@ async function main()
         await L.fill('#session-title', 'Afternoon tutorial');
         await L.click('#start-session');
         await L.waitForSelector('#live:not([hidden])');
+        await openAttendance(L);
         await A.waitForSelector('#scan-start:not([hidden])');
         check('the phone of a student of lesson 1 moves to lesson 2 and offers to register', await A.isHidden('#me-state') && await A.isHidden('#face-step'));
         await until(() => board.sid !== lesson1, 'the first code of the second lesson');
@@ -419,7 +456,7 @@ async function main()
 main().catch((e) =>
 {
     results.push({ scene: scene, what: 'the run stopped: ' + e.message.split('\n')[0], ok: false });
-    console.log('  FAILED: ' + scene + ': ' + e.message.split('\n')[0]);
+    console.log('  FAILED: ' + scene + ': ' + e.message.split('\n')[0] + (process.env.SC_STACK ? '\n' + e.stack : ''));
 }).finally(() =>
 {
     const failed = results.filter((r) => !r.ok).length;

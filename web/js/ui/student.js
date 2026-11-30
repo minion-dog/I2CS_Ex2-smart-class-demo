@@ -13,7 +13,7 @@
 
 import { startPage, setHero } from './page.js';
 import { el, fill, toast, when, setupTabs, notify } from './dom.js';
-import { lessonRows, attendanceTally, landingPage, cleanRecordingUrl } from '../core/course.js';
+import { lessonRows, attendanceTally, landingPage, cleanRecordingUrl, takingAttendance } from '../core/course.js';
 import { t } from './i18n.js';
 import { AveragingScanner } from './scanner.js';
 import { bindComments } from './comments.js';
@@ -67,6 +67,7 @@ let zoom = 1;                    // the scanner's zoom
 const fingers = new Map();       // fingers on the scanner (pinch to zoom)
 let pinchStart = null;
 const seenOpen = new Set();
+const seenAttendance = new Set();    // lessons whose "attendance is open" the student was told about (decision 63)
 let firstSessions = true;
 const followQuiz = setupQuizPlay(store, user, $('quiz-play'), $('quiz-reopen'));
 const pickView = new FaceView($('face-pick-view'), { mode: 'pick', onPick: askIsThisYou, onPlace: placeMyBox });
@@ -471,11 +472,14 @@ function drawScan(newPhoto)
     // After the lesson the student is shown only what still needs him, or what he just did.
     const registered = step !== 'scan' && (!after || step === 'mark' || step === 'refused' || face.acted);
     const practice = open !== null && open.practice === true;
+    // decision 63: in an open lesson the scan waits until the lecturer opens attendance
+    const taking = open !== null && (practice || takingAttendance(open));
+    const waiting = !registered && open !== null && !taking;
 
     // ---- not registered: scan (or nothing to do)
-    const canScan = !registered && !scanning && (open !== null || store.kind === 'demo');
-    $('scan-title').textContent = t(registered ? 'myStateTitle' : 'scanTitle');
-    $('scan-hint').textContent = registered ? '' : t(open !== null || store.kind === 'demo' ? 'scanHint' : 'scanNoLesson');
+    const canScan = !registered && !scanning && (taking || (open === null && store.kind === 'demo'));
+    $('scan-title').textContent = t(registered ? 'myStateTitle' : waiting ? 'lessonOpenTitle' : 'scanTitle');
+    $('scan-hint').textContent = registered ? '' : t(waiting ? 'lessonOpenHint' : open !== null || store.kind === 'demo' ? 'scanHint' : 'scanNoLesson');
     $('scan-hint').hidden = registered;
     $('scan-start').hidden = !canScan;
     $('scan-stop').hidden = !scanning;
@@ -487,7 +491,7 @@ function drawScan(newPhoto)
         const real = open !== null && !practice;
         $('demo-box').hidden = real && registered;
         $('demo-hint').textContent = t(real ? 'demoJoinHint' : 'demoBoxHint');
-        $('demo-join').hidden = !real || registered;
+        $('demo-join').hidden = !real || registered || !taking;
         $('demo-practice').hidden = real;
     }
 
@@ -569,12 +573,51 @@ function choosePage(open, step)
         landed.add(open.id);
         if (page === 'scan')
         {
-            showTab('course');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-            toast('✓ ' + t('landedCourse'), 'ok');
+            showRegistered(open);
         }
     }
 }
+
+/**
+ * "You are registered", as a pop-up that cannot be missed (Maor, 30 Nov 2026: on the same page "it
+ * is easier to miss and say, did it work?"), with one button to the student's home page.
+ * @param {object} lesson - the lesson he is registered in
+ */
+function showRegistered(lesson)
+{
+    const rec = myRows.get(lesson.id) || face.record;
+    const at = rec && rec.scannedAt ? when(rec.scannedAt).split(', ').pop() : when(Date.now()).split(', ').pop();
+    $('reg-done-line').textContent = t('regDoneLine').replace('{title}', lesson.title).replace('{time}', at);
+    const box = $('reg-done');
+    if (typeof box.showModal === 'function' && !box.open)
+    {
+        box.showModal();
+    }
+    else
+    {
+        goHome();
+    }
+}
+
+/** From the pop-up to the home page (the course page), at its top. */
+function goHome()
+{
+    const box = $('reg-done');
+    if (box.open)
+    {
+        box.close();
+    }
+    showTab('course');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+$('reg-done-go').onclick = goHome;
+$('reg-done').addEventListener('close', () =>
+{
+    if (page === 'scan')
+    {
+        showTab('course');              // closed with Esc: the same way home
+    }
+});
 
 /** On the course page: one line and one button when the class photo waits for this student. */
 function drawCourseNote()
@@ -1146,6 +1189,16 @@ store.watchSessions((list) =>
     // the open lesson: the newest one that was not ended (a second lesson on the same day is
     // a new lesson with its own registration), and not one that was forgotten open for hours
     const open = openLesson(list, Date.now());
+    if (open !== null && takingAttendance(open) && !seenAttendance.has(open.id))
+    {
+        seenAttendance.add(open.id);
+        const mine = myRows.get(open.id);
+        if (!mine)
+        {
+            notify(t('attNowOpen'));            // decision 63: the scan is open now
+            showTab('scan');
+        }
+    }
     followQuiz(open ? open.id : null);       // a quiz of the open lecture pops up by itself
     bindLive(open ? open.id : null);
     setHero(open ? open.title : null, open ? when(open.startedAt) + ' · ' + t('heroLive') : '');

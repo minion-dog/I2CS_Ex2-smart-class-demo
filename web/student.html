@@ -150,6 +150,15 @@
             <h2 class="section-title" id="tasks-title" data-i18n="tasksTitle"></h2>
             <div id="assignment-list"></div>
         </section>
+        <!-- registered: a pop-up that cannot be missed, then the home page (decision 63) -->
+        <dialog id="reg-done" class="pop reg-done" aria-labelledby="reg-done-title">
+            <div class="pop-body">
+                <div class="reg-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></div>
+                <h2 id="reg-done-title" data-i18n="regDoneTitle"></h2>
+                <p id="reg-done-line"></p>
+                <button id="reg-done-go" class="big" type="button" data-i18n="regDoneGo"></button>
+            </div>
+        </dialog>
     </main>
     <script src="vendor/jsQR.js"></script>
     <script type="module" src="js/ui/student.js"></script>
