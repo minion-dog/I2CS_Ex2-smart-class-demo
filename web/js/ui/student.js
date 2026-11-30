@@ -1080,6 +1080,7 @@ function announceMark(sid, before, now)
 /** Draws the course page: the numbers on top, then a card for every lesson, newest first. */
 function drawCourse()
 {
+    drawMyCourseCards();
     const rows = lessonRows(sessions.filter(inView), myRows, Date.now());
     const tally = attendanceTally(rows);
     $('tile-att-v').textContent = tally.counted > 0 ? tally.came + '/' + tally.counted : '–';
@@ -1428,6 +1429,49 @@ function drawCourses()
     // the band in the course's colour, as on the lecturer's page; "all my courses" keeps the site's green
     document.documentElement.style.setProperty('--course-base', courseColor(chosen === ALL && myCourses.length > 1 ? MAIN : chosen));
     watchInfo();
+}
+
+/**
+ * "All my courses" as a home page (Maor, 30 Nov 2026): a card per course, in its colour, with a lesson
+ * that is on now, its lessons and his attendance in it; a tap opens that course. Shown only on "all my
+ * courses" when he is in two courses or more.
+ */
+function drawMyCourseCards()
+{
+    const box = $('my-course-cards');
+    const show = myCourses.length > 1 && chosen === ALL;
+    box.hidden = !show;
+    if (!show)
+    {
+        return;
+    }
+    const now = Date.now();
+    const line = (icon, text, cls) => el('span', { class: 'cc-line' + (cls ? ' ' + cls : '') }, [el('span', { 'aria-hidden': 'true', text: icon }), el('span', { text: text })]);
+    fill(box, ...myCourses.map((c) =>
+    {
+        const mine = sessions.filter((s) => courseOf(s) === c.id);
+        const rows = lessonRows(mine, myRows, now);
+        const tally = attendanceTally(rows);
+        const live = openLesson(mine, now);
+        const name = c.name || t(c.id === MAIN ? 'courseDefault' : 'courseUnnamed');
+        return el('button', {
+            type: 'button', class: 'course-card', style: '--cc:' + courseColor(c.id), 'aria-label': t('myCourseOpen') + ': ' + name,
+            onclick: () =>
+            {
+                chooseCourse(c.id);
+                $('course-name').focus({ preventScroll: true });
+                window.scrollTo({ top: 0 });
+            }
+        }, [
+            el('span', { class: 'cc-band' }, [el('span', { class: 'cc-name', dir: 'auto', text: name })]),
+            el('span', { class: 'cc-body' }, [
+                live ? line('🔴', t('myCourseLive') + (live.title ? ': ' + live.title : ''), 'cc-live') : null,
+                line('📚', t('myCourseLessons').replace('{n}', rows.length)),
+                line('✅', tally.counted > 0 ? t('myCourseAtt').replace('{came}', tally.came).replace('{all}', tally.counted) : t('myCourseNoAtt')),
+                el('span', { class: 'cc-go', text: t('myCourseGo') + ' ›' })
+            ])
+        ]);
+    }));
 }
 
 // ---------------------------------------------------------------------

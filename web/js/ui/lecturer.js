@@ -2954,6 +2954,7 @@ $('course-save').onclick = async () =>
         $('course-name').value = name;
         $('course-status').textContent = t(name === '' ? 'courseCleared' : 'courseSaved');
         $('course-status').className = 'hint ok-text';
+        $('course-home').classList.remove('secondary');           // saved: the next step is the course's home
     }
     catch (e)
     {
@@ -2961,6 +2962,13 @@ $('course-save').onclick = async () =>
         $('course-status').className = 'warn-text';
     }
     $('course-save').disabled = false;
+};
+
+$('course-home').onclick = () =>
+{
+    $('course-home').classList.add('secondary');
+    showTab('home');
+    window.scrollTo({ top: 0 });
 };
 
 $('roster-file').onchange = async (ev) =>

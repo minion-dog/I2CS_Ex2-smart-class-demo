@@ -140,9 +140,12 @@
                 <button id="notify-later" class="secondary small" type="button" data-i18n="notifyLater"></button>
             </p>
             <div class="course-head">
-                <h2 class="course-name" id="course-name"></h2>
+                <h2 class="course-name" id="course-name" tabindex="-1"></h2>
                 <p class="hint" id="course-sub" data-i18n="courseSub"></p>
             </div>
+            <!-- "all my courses" is a home page: a card per course (Maor, 30 Nov 2026: "the phone has no home page
+                 for all his courses, he is stuck in one class"); a card opens that course's page -->
+            <div id="my-course-cards" hidden></div>
             <!-- the class photo is waiting for this student: one line and one button to it -->
             <p class="banner course-photo" id="course-photo-note" role="status" hidden>
                 <span class="grow" data-i18n="coursePhotoNote"></span>

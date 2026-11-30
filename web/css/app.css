@@ -856,17 +856,17 @@ label.btn.disabled { pointer-events: none; opacity: .65; }
 /* my courses (decision 86): a card per course, in its colour, with what matters in it */
 .courses-home h2 { margin: 4px 0 12px; }
 .courses-home h2:focus { outline: none; }
-#course-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; margin-block-end: 18px; }
-#course-cards .course-card { display: flex; flex-direction: column; align-items: stretch; padding: 0; min-height: 0; overflow: hidden; text-align: start;
+#course-cards, #my-course-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; margin-block-end: 18px; }
+#course-cards .course-card, #my-course-cards .course-card { display: flex; flex-direction: column; align-items: stretch; padding: 0; min-height: 0; overflow: hidden; text-align: start;
     background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 2px 10px -6px rgba(0,0,0,.25); }
-#course-cards .course-card:hover:not(:disabled) { background: var(--card); box-shadow: 0 6px 18px -8px rgba(0,0,0,.35); }
-#course-cards .course-card:focus-visible { outline: 3px solid var(--cc); outline-offset: 2px; }
-#course-cards .course-card .cc-band { display: flex; align-items: center; gap: 8px; padding: 14px 16px; background: var(--cc); color: #fff; }
-#course-cards .course-card .cc-name { flex: 1; font-weight: 700; font-size: 1.05rem; }
-#course-cards .course-card .cc-here { font-size: .78rem; background: transparent; box-shadow: inset 0 0 0 1px rgba(255,255,255,.75); padding: 2px 8px; border-radius: 999px; }
-#course-cards .course-card .cc-body { display: grid; gap: 6px; padding: 12px 16px 14px; font-size: .92rem; }
-#course-cards .course-card .cc-line { display: flex; gap: 8px; align-items: baseline; }
-#course-cards .course-card .cc-live { font-weight: 700; }
+#course-cards .course-card:hover:not(:disabled), #my-course-cards .course-card:hover:not(:disabled) { background: var(--card); box-shadow: 0 6px 18px -8px rgba(0,0,0,.35); }
+#course-cards .course-card:focus-visible, #my-course-cards .course-card:focus-visible { outline: 3px solid var(--cc); outline-offset: 2px; }
+#course-cards .course-card .cc-band, #my-course-cards .course-card .cc-band { display: flex; align-items: center; gap: 8px; padding: 14px 16px; background: var(--cc); color: #fff; }
+#course-cards .course-card .cc-name, #my-course-cards .course-card .cc-name { flex: 1; font-weight: 700; font-size: 1.05rem; }
+#course-cards .course-card .cc-here, #my-course-cards .course-card .cc-here { font-size: .78rem; background: transparent; box-shadow: inset 0 0 0 1px rgba(255,255,255,.75); padding: 2px 8px; border-radius: 999px; }
+#course-cards .course-card .cc-body, #my-course-cards .course-card .cc-body { display: grid; gap: 6px; padding: 12px 16px 14px; font-size: .92rem; }
+#course-cards .course-card .cc-line, #my-course-cards .course-card .cc-line { display: flex; gap: 8px; align-items: baseline; }
+#course-cards .course-card .cc-live, #my-course-cards .course-card .cc-live { font-weight: 700; }
 .back-courses { margin: 0 0 10px; }
 
 /* ---- the newest note on a lesson's card (Maor, 30 Nov 2026), never on the projector ---- */
@@ -895,5 +895,7 @@ body.projector .feed-latest { display: none; }
 .info-link:hover, .info-link:focus-visible { border-color: var(--accent); }
 .syllabus-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; }
 /* a course card's notes: requests first, then what is new (Maor, 30 Nov 2026) */
-#course-cards .course-card .cc-notes { display: flex; flex-wrap: wrap; gap: 6px; }
-#course-cards .course-card.needs { box-shadow: 0 0 0 2px var(--warn); }
+#course-cards .course-card .cc-notes, #my-course-cards .course-card .cc-notes { display: flex; flex-wrap: wrap; gap: 6px; }
+#course-cards .course-card.needs, #my-course-cards .course-card.needs { box-shadow: 0 0 0 2px var(--warn); }
+#my-course-cards .course-card .cc-go, #course-cards .course-card .cc-go { font-size: .85rem; font-weight: 600; color: var(--accent); }
+.to-home { margin: 6px 0 0; }
