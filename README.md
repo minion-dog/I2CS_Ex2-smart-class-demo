@@ -75,16 +75,17 @@ What success means, the steps on the way and the risks: [Scope of Work](docs/02_
 ## Try it in two minutes
 
 Since 29 Nov 2026 the live site is **the real system**: everyone signs in with the Google account of
-his phone, and one class is shared by every phone. To look around **without an account**, press
-"Try it without an account (demo)" on the sign-in page: the demo keeps its data in your browser only.
+his phone, and one class is shared by every phone; its sign-in page has only that button. To look around
+**without an account**, open **[the site without an account](https://minion-dog.github.io/I2CS_Ex2-smart-class-demo/index.html?demo=1)**: the same pages,
+with sample students, a sample photo and a sample lesson, and its data kept in your browser only.
 
 | You want to see | Do |
 |---|---|
 | The real system | "Sign in with Google". An account is a lecturer when its e-mail is on the lecturers list (a lecturer adds it on the site: Class list → Lecturers); a student when it is on the class list. [Setup guide](docs/SETUP_HE.md), part 3 |
-| The lecturer's side, alone (demo) | "Enter as the lecturer" → "Start lesson" → "Demo: sample students" → "Demo: a sample photo" → "Save and show to students" → "Did you understand?" |
+| The lecturer's side, alone (without an account) | "Enter as the lecturer" → "Start lesson" → "Sample students" → "A sample photo" → "Save and show to students" → "Did you understand?" |
 | The student's side, alone | Choose a name → "Sign in" → "New practice lesson (no scanning)" → tap yourself in the photo |
-| Both together | Two windows of the same browser. In the student's window: "Demo: register for the open lesson with no scan" |
-| Something else, from the beginning | "Demo: remove the sample students" in the lesson, or "Start the demo over" at the top of every page |
+| Both together | Two windows of the same browser. In the student's window: "Register for the open lesson with no scan" |
+| Something else, from the beginning | "Remove the sample students" in the lesson, or "Start over" at the top of every page |
 | Real phones that scan a real screen | The local server: double-click `Start LAN Server.bat` (needs Python 3). Steps: [setup guide](docs/SETUP_HE.md), part 2 |
 | Your own copy of the real course (your Firebase project, AI) | [Setup guide](docs/SETUP_HE.md), part 3 |
 
@@ -174,7 +175,7 @@ More: [components](docs/05_COMPONENTS.md), [decisions](docs/11_DECISIONS.md).
 |---|---|---|
 | Logic, with a simulated phone camera and photo attacks | `npm test` | 162 of 162 |
 | Rules of the local server, with 40 automatic students at once | `cd server && python -m unittest` | 23 of 23 |
-| **The real store and Firebase's rules:** a whole lesson with ten Google accounts, and every cheat straight against the database (since 30 Nov also requests with a note and a second course), on Google's own Firestore emulator (GitHub runs it on every push) | `npm run test:rules` (here without the emulator: `npm run test:real`, 149 checks) | 264 checks on GitHub |
+| **The real store and Firebase's rules:** a whole lesson with ten Google accounts, and every cheat straight against the database (since 30 Nov also requests with a note, a second course, and who joined a lesson), on Google's own Firestore emulator (GitHub runs it on every push) | `npm run test:rules` (here without the emulator: `npm run test:real`, 149 checks) | 273 checks on GitHub |
 | Automatic lessons in a real browser (a lecturer and students; the join code and who joined, "Take attendance", the camera is a moving picture of the board; a lesson's video transcribed in pieces; the real sign-in page) | `npm run test:browser` | 95 of 95 checks |
 | One day with two lessons on separate devices and the real local server | `npm run test:devices` | 19 of 19 checks |
 | **The live site's real mode on four devices** (Google's sign-in and database replaced by stand-ins): sign-in, a request to join, a scan, one phone one student, the lesson's end | `npm run test:real-browser` | 19 of 19 checks |
@@ -217,7 +218,7 @@ Branches: `main` is the work. `android-app` holds an Android app we started and 
 ## Limits, said openly
 
 - **The real system is new (29 Nov).** It runs on Firebase with Google sign-in. Firebase's rules run on
-  Google's emulator on every push (264 checks); a full class of real phones on it was not tried yet.
+  Google's emulator on every push (273 checks); a full class of real phones on it was not tried yet.
   After every change of `firestore.rules` they must be published by hand in the Firebase console (the
   rules of 30 Nov, for courses and requests, were published at 15:05 that day, checked against the
   file on GitHub). Since 30 Nov (afternoon) the AI runs through our

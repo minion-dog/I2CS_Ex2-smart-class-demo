@@ -20,7 +20,7 @@ One website for a physical lesson, with the five features of the assignment:
 |---|---|
 | Logic tests | 162 of 162 |
 | Rules tests, including 40 automatic students at once | 23 of 23 |
-| The real store and Firebase's rules on Google's own emulator (a whole lesson with ten accounts, every cheat, requests and a second course) | 264 checks on GitHub |
+| The real store and Firebase's rules on Google's own emulator (a whole lesson with ten accounts, every cheat, requests, a second course, who joined) | 273 checks on GitHub |
 | The live site's real mode on four devices, Google replaced by stand-ins | 19 of 19 checks |
 | Automatic lessons in a real browser (a lecturer and students, the camera replaced by a picture of the board) | 95 of 95 checks |
 | One day with two lessons on separate devices and the real local server | 19 of 19 checks |
