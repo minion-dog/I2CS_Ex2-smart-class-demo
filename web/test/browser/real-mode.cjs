@@ -359,8 +359,43 @@ async function scan(page)
     await page.click('#scan-start');
     await page.waitForFunction(() => !document.querySelector('#me-state').hidden
         || document.querySelector('#scan-result').classList.contains('error'), null, { timeout: 25000 });
-    // registered: the student moves on to his course page (29 Nov 2026), so the page's own state is read
-    return await page.evaluate(() => !document.querySelector('#me-state').hidden) ? 'registered' : await page.textContent('#scan-result');
+    // registered: "You are registered" pops up and its button goes home (decision 63), so the page's own state is read
+    if (await page.evaluate(() => !document.querySelector('#me-state').hidden))
+    {
+        await popupHome(page);
+        return 'registered';
+    }
+    return await page.textContent('#scan-result');
+}
+
+/**
+ * Opens the lesson's attendance with no photo (decision 63): "Take attendance" opens the class
+ * photo as step 1, and "No photo: show the attendance code" goes on to the code.
+ * @param {object} page - the lecturer's page
+ * @returns {Promise<void>}
+ */
+async function openAttendance(page)
+{
+    await page.click('#att-open');
+    await page.waitForSelector('#photo-dialog[open]');
+    await page.click('#att-skip');
+    await page.waitForFunction(() => !document.querySelector('#qr').hidden && !document.querySelector('#photo-dialog').open);
+}
+
+/**
+ * Takes "You are registered" home when it pops up (decision 63), as a person would.
+ * @param {object} page - a student's page
+ * @returns {Promise<boolean>} true when it popped up
+ */
+async function popupHome(page)
+{
+    const popped = await page.waitForSelector('#reg-done[open]', { timeout: 6000 }).then(() => true, () => false);
+    if (popped)
+    {
+        await page.click('#reg-done-go');
+        await page.waitForFunction(() => !document.querySelector('#reg-done').open);
+    }
+    return popped;
 }
 
 /** The whole story. */
@@ -392,8 +427,8 @@ async function main()
         await L.waitForFunction(() => document.querySelector('.who').textContent !== '', null, { timeout: WAIT_MS });
         check('"Sign in with Google" opens the lecturer\'s page for the account made lecturer by hand',
             await L.isVisible('#start-session') && (await L.textContent('.who')).includes('maor.kron@gmail.com'));
-        check('the real site shows no demo controls and has the site\'s address for phones',
-            await L.isHidden('#demo-banner') && await L.isHidden('#demo-class') && await L.isVisible('#lan-join'));
+        check('the real site shows no demo controls',
+            await L.isHidden('#demo-banner') && await L.isHidden('#demo-class'));
         await L.evaluate(() => document.querySelector('#tabs [data-tab="roster"]').click());
         await L.waitForSelector('#staff-card:not([hidden])', { timeout: WAIT_MS });
         await L.fill('#staff-email', ' Noam.Ohayon@Gmail.com ');
@@ -443,6 +478,8 @@ async function main()
         await L.fill('#session-title', 'Real lesson');
         await L.click('#start-session');
         await L.waitForSelector('#live:not([hidden])', { timeout: WAIT_MS });
+        check('a lesson starts with its join code: a plain QR with the site\'s address', await L.isVisible('#join-code') && await L.isHidden('#qr'));
+        await openAttendance(L);
         phones.push(D);
         await giveCamera(D);
         await L.waitForFunction(() => document.querySelector('#qr-timer').textContent !== '', null, { timeout: WAIT_MS });
@@ -496,6 +533,7 @@ async function main()
             return await D.evaluate(() => !document.querySelector('#me-state').hidden) ? 'registered' : await D.textContent('#scan-result');
         })();
         check('after the lecturer removed her, the phone is free: he scans and is registered', third === 'registered');
+        await popupHome(D);                         // "You are registered": its button goes home
         await L.waitForFunction(() => document.querySelector('#attendance-list').textContent.includes('Yossi'), null, { timeout: WAIT_MS });
 
         // ------------------------------------------------------------ the end

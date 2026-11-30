@@ -598,3 +598,17 @@ a.btn.rec-open { display: inline-flex; align-items: center; gap: 6px; text-decor
 .rec-link input { width: 100%; }
 /* the AI's review: what was taken out of the work before the AI read it */
 .review-removed { margin-top: -4px; }
+/* the lesson's code card (decision 63): one line under its title says what this code does */
+.qr-step { margin: -4px 0 10px; color: var(--muted); font-size: .95rem; line-height: 1.5; }
+/* the class photo as step 1 of "Take attendance" */
+.att-step { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 12px; padding: 12px 14px;
+    border-radius: var(--radius); background: var(--brand-soft); border: 1px solid var(--line); }
+.att-step p { margin: 0; flex: 1 1 260px; line-height: 1.5; }
+/* the student: "You are registered", a pop-up that cannot be missed (decision 63) */
+dialog.pop.reg-done, dialog.pop.reg-done[open] { width: min(440px, calc(100vw - 32px)); height: fit-content; max-height: calc(100dvh - 32px); border-radius: var(--radius-card); margin: auto; }
+.reg-done .pop-body { text-align: center; padding: 28px 22px 24px; }
+.reg-check { width: 84px; height: 84px; margin: 0 auto 12px; border-radius: 50%; background: var(--ok); display: grid; place-items: center; }
+.reg-check svg { width: 50px; height: 50px; fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.reg-done h2 { margin: 4px 0 8px; font-size: 1.5rem; }
+.reg-done p { margin: 0; color: var(--muted); line-height: 1.5; }
+.reg-done .big { margin-top: 18px; width: 100%; }

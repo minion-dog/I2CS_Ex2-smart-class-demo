@@ -266,6 +266,8 @@ def apply_action(state: dict[str, Any], user: dict[str, Any], a: dict[str, Any])
         for k in ("endedAt", "summary", "headcount", "title", "commentsLive"):
             if k in a["fields"]:
                 s[k] = a["fields"][k]
+        if "attendanceOpen" in a["fields"]:
+            s["attendanceOpen"] = a["fields"]["attendanceOpen"] is True     # decision 63: the attendance code is on
         if "recordingUrl" in a["fields"]:
             s["recordingUrl"] = clean_link(a["fields"]["recordingUrl"])
         return None

@@ -251,6 +251,19 @@ async function main()
         }
         await L.waitForSelector('#photo-dialog[open]');
     };
+    // decision 63: "Take attendance" opens the class photo as step 1; here it goes on without a photo
+    const openAttendance = async (picture) =>
+    {
+        await press(L, 'att-open');
+        await L.waitForSelector('#photo-dialog[open]');
+        if (picture)
+        {
+            await L.waitForTimeout(300);
+            await shot(L, '04b-attendance-step');
+        }
+        await press(L, 'att-skip');
+        await L.waitForFunction(() => !document.querySelector('#qr').hidden && !document.querySelector('#photo-dialog').open);
+    };
     const closePhoto = async () =>
     {
         await L.evaluate(() => document.querySelector('#photo-dialog').open && document.querySelector('#photo-close').click());
@@ -300,6 +313,7 @@ async function main()
     await L.fill('#session-title', 'שיעור 1 · מיון');
     await L.click('#start-session');
     await L.waitForSelector('#live:not([hidden])');
+    await openAttendance(false);
     await press(L, 'demo-class');
     await L.waitForFunction(() => document.querySelector('#n-present').textContent === '43/44');
     await openPhoto();
@@ -331,6 +345,9 @@ async function main()
     await L.setViewportSize(DESKTOP);
     await L.click('#start-session');
     await L.waitForSelector('#live:not([hidden])');
+    await L.waitForTimeout(400);
+    await shot(L, '04a-join-code');                     // decision 63: the lesson starts with its join code
+    await openAttendance(true);                         // "Take attendance": the photo is step 1 (here skipped)
     await press(L, 'demo-class');
     await L.waitForFunction(() => document.querySelector('#n-present').textContent === '43/44');
     // two real phones: their students are not registered by the sample class
@@ -385,10 +402,16 @@ async function main()
     });
     await S.waitForTimeout(1500);                       // a scan that was just read gets its answer ("not valid") before we go on
     await press(S, 'demo-join');                        // the demo's "registered" (the real site: the scan)
+    await S.waitForSelector('#reg-done[open]');
+    await S.waitForTimeout(400);
+    await shot(S, '07a-registered-popup');              // decision 63: "You are registered", a pop-up that cannot be missed
+    await S.click('#reg-done-go');
     await S.waitForFunction(() => document.querySelector('#tabs [aria-selected="true"]').dataset.tab === 'course');
     await S.waitForTimeout(500);
-    await shot(S, '07-student-registered');             // registered: he lands on his course page
+    await shot(S, '07-student-registered');             // its button: his home page
     await press(S2, 'demo-join');
+    await S2.waitForSelector('#reg-done[open]');
+    await S2.click('#reg-done-go');
     await L.waitForFunction(() => document.querySelector('#n-present').textContent === '43/44');
 
     // adding by hand: the list of the students who are not registered

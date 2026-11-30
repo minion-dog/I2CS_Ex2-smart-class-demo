@@ -156,6 +156,36 @@ async function reach(page, where)
 }
 
 /**
+ * Opens the lesson's attendance with no photo (decision 63): "Take attendance" opens the class
+ * photo as step 1, and "No photo: show the attendance code" goes on to the code.
+ * @param {object} page - the lecturer's page
+ * @returns {Promise<void>}
+ */
+async function openAttendance(page)
+{
+    await page.click('#att-open');
+    await page.waitForSelector('#photo-dialog[open]');
+    await page.click('#att-skip');
+    await page.waitForFunction(() => !document.querySelector('#qr').hidden && !document.querySelector('#photo-dialog').open);
+}
+
+/**
+ * Takes "You are registered" home when it pops up (decision 63), as a person would.
+ * @param {object} page - a student's page
+ * @returns {Promise<boolean>} true when it popped up
+ */
+async function popupHome(page)
+{
+    const popped = await page.waitForSelector('#reg-done[open]', { timeout: 2500 }).then(() => true, () => false);
+    if (popped)
+    {
+        await page.click('#reg-done-go');
+        await page.waitForFunction(() => !document.querySelector('#reg-done').open);
+    }
+    return popped;
+}
+
+/**
  * Walks through the pages on one screen width.
  * @param {import('playwright').Browser} browser - the browser
  * @param {string} base - the site's address
@@ -182,6 +212,7 @@ async function walk(browser, base, width, errors)
     await reach(L, 'the lecturer, before a lesson');
     await L.tap('#start-session');
     await L.waitForSelector('#live:not([hidden])');
+    await openAttendance(L);
     await L.tap('#demo-class');
     await L.waitForFunction(() => document.querySelector('#n-present').textContent === '43/44');
     await L.waitForTimeout(TOAST_MS);

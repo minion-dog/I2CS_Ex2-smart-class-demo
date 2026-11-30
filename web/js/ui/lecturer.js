@@ -14,7 +14,8 @@ import { el, fill, toast, when, setupTabs, download, ask } from './dom.js';
 import { t, lang } from './i18n.js';
 import { NoisyQrDisplay } from './qr-display.js';
 import { greyLook, offerStrongCode } from '../core/noisyqr.js';
-import { showJoinCode, drawQr } from './join.js';
+import { drawQr } from './join.js';
+import { modeSuffix } from '../data/store.js';
 import { bindComments } from './comments.js';
 import { LectureRecorder, transcribeUpload } from './recorder.js';
 import { encodePayload, newToken, CODE } from '../core/payload.js';
@@ -33,7 +34,7 @@ import { exportEverything, exportComments, once } from './export.js';
 import { FACES, claimsOf, photoStats, compareWithScans, storedSize, keptCount, registered, keepPhotoUntil, photosToForget } from '../core/faces.js';
 import { HW, dueMs, dueFromInputs, dueInputs, lateBy, span, timeLeft, titleFromFile, bytesToBase64, notSubmitted } from '../core/assignments.js';
 import { openPdf, openSubmissionPdf } from './pdf-open.js';
-import { cleanCourseName, cleanRecordingUrl } from '../core/course.js';
+import { cleanCourseName, cleanRecordingUrl, takingAttendance } from '../core/course.js';
 
 // ---------------------------------------------------------------------
 //  CONSTANTS & FIELDS
@@ -91,43 +92,6 @@ const GENTLE_KEY = 'smartclass-gentle';     // '1' = this lecturer chose the gen
 // The real site keeps a list of lecturers that a lecturer changes on this page. (The card
 // is missing in a page that the browser kept from before it existed.)
 const STAFF_ON = store.kind === 'firebase' && $('staff-card') !== null;
-if (store.kind === 'lan')
-{
-    showJoin();
-}
-if (store.kind === 'firebase')
-{
-    showSiteAddress();
-}
-
-/**
- * Real site: a plain QR with the site's address. A student who never opened the site scans
- * it with the phone's normal camera, the site opens, and he signs in with Google. (It is
- * not the attendance code: the site's own scanner says so when somebody tries it there.)
- */
-function showSiteAddress()
-{
-    const address = new URL('.', location.href).href;
-    drawQr($('join-qr'), address);
-    $('join-url').textContent = address;
-    const hint = $('lan-join').querySelector('[data-i18n="lanJoinHint"]');
-    if (hint)
-    {
-        hint.textContent = t('realJoinHint');
-    }
-    $('lan-join').hidden = false;
-}
-
-/** Local server only: a plain QR with the phones' address, so students open the site with one scan. */
-async function showJoin()
-{
-    if (await showJoinCode($('join-qr'), $('join-url')))
-    {
-        $('lan-join').hidden = false;
-        $('lan-join').open = true;
-    }
-}
-
 // ---------------------------------------------------------------------
 //  ENTRY
 // ---------------------------------------------------------------------
@@ -402,6 +366,119 @@ $('qr-back').addEventListener('click', (e) =>
         toggleBigCode();
     }
 });
+// ------------------------------------------------- the lesson's code: join, then attendance (decision 63)
+// From the start the board shows a plain QR with the site's address: any phone camera opens the
+// site, and the student is in the lesson (questions, quizzes) without being registered. Attendance
+// is a step the lecturer takes when he chooses, usually at the end of the lesson ("Take
+// attendance"): the class photo first (it can be skipped), then the flickering code, which the
+// site's scanner reads, until "Close attendance". So whoever leaves early is not in the photo and
+// never sees the code.
+let attendanceStep = false;     // the photo pop-up was opened by "Take attendance": saving it shows the code
+let joinDrawn = '';             // the address drawn in the join code
+
+/**
+ * The address the join code holds: the site's sign-in page in this mode (the local server
+ * gives the address that phones on its Wi-Fi reach).
+ * @returns {Promise<string>} the address
+ */
+async function joinAddress()
+{
+    if (store.kind === 'lan')
+    {
+        try
+        {
+            return (await (await fetch('/api/info')).json()).urls.phones;
+        }
+        catch (e)
+        {
+            // the server did not say: the address of this page is the best guess
+        }
+    }
+    return new URL('index.html' + modeSuffix(), location.href).href;
+}
+
+/** Draws the lesson's code card: the join code, or the attendance code while attendance is open. */
+async function drawCodeCard()
+{
+    const open = current !== null && current.endedAt === null;
+    const taking = open && takingAttendance(current);
+    $('qr-title').textContent = t(taking ? 'entryCode' : 'joinCodeTitle');
+    $('qr-step').textContent = t(taking ? 'attCodeLine' : 'joinCodeLine');
+    $('join-code').hidden = taking;
+    $('qr').hidden = !taking;
+    $('qr-timer').hidden = !taking;
+    $('att-open').hidden = taking;
+    $('att-when').hidden = taking;
+    $('att-close').hidden = !taking;
+    $('qr-gentle-box').hidden = !taking;
+    if (taking && rotateTimer === null)
+    {
+        startQr();
+    }
+    if (!taking && rotateTimer !== null)
+    {
+        stopQr();
+    }
+    if (open && !taking)
+    {
+        const address = await joinAddress();
+        if (address !== joinDrawn)
+        {
+            drawQr($('join-code'), address);
+            joinDrawn = address;
+        }
+    }
+}
+
+/**
+ * Opens or closes the lesson's attendance (the flickering code), on every device of the lecturer.
+ * @param {boolean} on - true to open it
+ */
+async function setAttendance(on)
+{
+    if (current === null || current.endedAt !== null)
+    {
+        return;
+    }
+    const sid = current.id;
+    try
+    {
+        await store.updateSession(sid, { attendanceOpen: on });
+    }
+    catch (e)
+    {
+        toast(t('error') + ': ' + e.message, 'error');
+        return;
+    }
+    if (current !== null && current.id === sid)
+    {
+        current = Object.assign({}, current, { attendanceOpen: on });
+        drawCodeCard();
+        toast(t(on ? 'attOpenedToast' : 'attClosedToast'));
+    }
+}
+
+/** The line on top of the class photo when it is step 1 of "Take attendance". */
+function drawAttStep()
+{
+    $('att-step').hidden = !attendanceStep;
+    $('att-skip').textContent = t(photo !== null ? 'attShowCode' : 'attSkip');
+}
+
+$('att-open').onclick = () =>
+{
+    attendanceStep = true;
+    drawAttStep();
+    openPhoto();
+};
+$('att-skip').onclick = async () =>
+{
+    attendanceStep = false;
+    closePhoto();
+    await setAttendance(true);
+};
+$('att-close').onclick = () => setAttendance(false);
+
 document.addEventListener('fullscreenchange', () =>
 {
     if (!document.fullscreenElement)
@@ -534,10 +611,7 @@ function openLive(s)
     $('still-open').hidden = !ask;
     $('still-text').textContent = ask ? t('stillText').replace('{title}', s.title).replace('{time}', when(s.startedAt).split(', ').pop()) : '';
     showManual(false);
-    if (isOpen)
-    {
-        startQr();
-    }
+    drawCodeCard();
     stopWatchers.push(store.watchAttendance(s.id, renderAttendance));
     stopWatchers.push(bindComments(store, user, s.id, {
         feed: $('comment-feed'), input: $('comment-text'), send: $('comment-send'), top: $('comments-top')
@@ -612,10 +686,12 @@ function startQr()
         qr.setText(encodePayload(current.id, token));
         rotate.at = Date.now();
     };
-    rotate();
-    qr.start();
-    codeShownAt = Date.now();
+    // the timer first: publishing a code tells the page's own watchers at once (the demo's store),
+    // and they must see that the code is already running
     rotateTimer = setInterval(rotate, CODE.ROTATE_MS);
+    codeShownAt = Date.now();
+    qr.start();
+    rotate();
     countdownTimer = setInterval(() =>
     {
         const left = Math.max(0, Math.ceil((CODE.ROTATE_MS - (Date.now() - rotate.at)) / 1000));
@@ -628,6 +704,7 @@ function startQr()
 function stopQr()
 {
     clearInterval(rotateTimer);
+    rotateTimer = null;
     clearInterval(countdownTimer);
     codeShownAt = null;
     checkStrongOffer();
@@ -1211,6 +1288,8 @@ $('photo-dialog').addEventListener('close', () =>
 {
     closeCamera();
     drawPhotoButton();
+    attendanceStep = false;             // closed without going on: the lesson stays in its join step
+    drawAttStep();
 });
 
 /** The line under "The class photo" and its count: what the photo needs from the lecturer now. */
@@ -1413,8 +1492,13 @@ $('face-save').onclick = async () =>
         drawPhotoButton();                  // "not saved" goes away at once; the count follows when the photo arrives
         $('face-edit').hidden = true;
         $('face-status').textContent = '';
+        const goOn = attendanceStep;        // "Take attendance": the photo was step 1, the code is step 2
         closePhoto();                       // done: back to the lesson; the button now shows who marked
         toast(t('photoSaved'));
+        if (goOn)
+        {
+            await setAttendance(true);
+        }
         if (DEMO)
         {
             const sid = current.id;
@@ -2343,6 +2427,7 @@ store.watchSessions((all) =>
             const justEnded = current.endedAt === null && fresh.endedAt !== null;
             current = fresh;
             showSummary(fresh.summary);
+            drawCodeCard();
             if (justEnded)
             {
                 showEnded();            // ended from another device, or by itself

@@ -43,16 +43,6 @@
             <p class="hint" data-i18n="joinHintLecturer"></p>
             <ul class="list" id="join-list"></ul>
         </section>
-        <details id="lan-join" class="card" hidden>
-            <summary data-i18n="lanJoinTitle"></summary>
-            <div class="join">
-                <canvas id="join-qr" width="232" height="232"></canvas>
-                <div>
-                    <p class="join-url" dir="ltr" id="join-url"></p>
-                    <p class="hint" data-i18n="lanJoinHint"></p>
-                </div>
-            </div>
-        </details>
 
         <!-- ============================ LIVE LECTURE ============================ -->
         <section id="tab-live">
@@ -131,11 +121,17 @@
                         <p class="att-empty" id="att-empty" data-i18n="nobodyYet"></p>
                     </div>
                     <div class="live-side">
-                        <div class="card qr-card t-blue">
-                            <div class="row"><h2 class="grow" data-i18n="entryCode"></h2></div>
+                        <!-- The lesson's code, in two steps (decision 63, 30 Nov 2026):
+                             1. from the start: a plain QR that opens the site in this lesson (questions, quizzes);
+                             2. "Take attendance", when the lecturer chooses (usually at the end): the class
+                                photo, then the flickering attendance code, until "Close attendance". -->
+                        <div class="card qr-card t-blue" id="qr-card">
+                            <div class="row"><h2 class="grow" id="qr-title" data-i18n="joinCodeTitle"></h2></div>
+                            <p class="qr-step" id="qr-step" data-i18n="joinCodeLine"></p>
                             <div class="qr-wrap" id="qr-wrap">
-                                <canvas id="qr" aria-label="QR"></canvas>
-                                <div class="timer" id="qr-timer"></div>
+                                <canvas id="join-code" width="480" height="480" aria-label="QR"></canvas>
+                                <canvas id="qr" aria-label="QR" hidden></canvas>
+                                <div class="timer" id="qr-timer" hidden></div>
                                 <!-- the gentle code is not read: one tap brings the strong one back (decision 57) -->
                                 <button type="button" class="qr-strong" id="qr-strong" data-i18n="qrStrong" hidden></button>
                                 <!-- on the whole screen: a clear way back (a click anywhere works too) -->
@@ -143,10 +139,13 @@
                             </div>
                             <!-- the code's own button, right under it (30 Nov 2026: up in the band it was not found) -->
                             <div class="qr-actions">
-                                <button type="button" id="fullscreen"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg><span data-i18n="qrProject"></span></button>
+                                <button type="button" id="fullscreen" class="secondary"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg><span data-i18n="qrProject"></span></button>
+                                <button type="button" id="att-open"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span data-i18n="attOpen"></span></button>
+                                <button type="button" id="att-close" class="secondary" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1"/></svg><span data-i18n="attClose"></span></button>
                             </div>
+                            <p class="hint center" id="att-when" data-i18n="attWhen"></p>
                             <!-- white against grey instead of black: easier on the eyes; off until the lecturer chooses it -->
-                            <label class="check qr-gentle"><input type="checkbox" id="qr-gentle"> <span data-i18n="qrGentle"></span></label>
+                            <label class="check qr-gentle" id="qr-gentle-box" hidden><input type="checkbox" id="qr-gentle"> <span data-i18n="qrGentle"></span></label>
                         </div>
                         <div class="card now-card t-violet">
                             <h2 data-i18n="nowInLecture"></h2>
@@ -370,6 +369,11 @@
                 <button id="photo-close" class="secondary small" type="button" data-i18n="close"></button>
             </div>
             <div class="pop-body" id="photo-card">
+                <!-- "Take attendance" (decision 63): the photo first, then the attendance code -->
+                <div class="att-step" id="att-step" role="status" hidden>
+                    <p><b data-i18n="attStepTitle"></b> <span data-i18n="attStepHint"></span></p>
+                    <button id="att-skip" type="button" class="secondary"></button>
+                </div>
                 <p class="hint" data-i18n="photoHint"></p>
                 <!-- Two buttons, and each does what it says on every device (29 Nov 2026):
                      "take a photo now" opens the phone's camera, or the computer's camera inside

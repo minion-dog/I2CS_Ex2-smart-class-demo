@@ -158,9 +158,17 @@ async function enter(ctx, base, email, errors)
  * @param {number} [timeout] - ms
  * @returns {Promise<void>}
  */
-function registered(page, timeout)
+async function registered(page, timeout)
 {
-    return page.waitForFunction(() => !document.querySelector('#me-state').hidden, null, { timeout: timeout || 10000 }).then(() => {});
+    await page.waitForFunction(() => !document.querySelector('#me-state').hidden, null, { timeout: timeout || 10000 });
+    // "You are registered" pops up when the lesson needs nothing more from him (decision 63): the
+    // student takes its one button home, as a person would
+    const popped = await page.waitForSelector('#reg-done[open]', { timeout: 1500 }).then(() => true, () => false);
+    if (popped)
+    {
+        await page.click('#reg-done-go');
+        await page.waitForFunction(() => !document.querySelector('#reg-done').open);
+    }
 }
 
 /**
@@ -185,6 +193,20 @@ async function openPhoto(page)
         await page.click('#act-photo');
     }
     await page.waitForSelector('#photo-dialog[open]');
+}
+
+/**
+ * Opens the lesson's attendance with no photo (decision 63): "Take attendance" opens the class
+ * photo as step 1, and "No photo: show the attendance code" goes on to the code.
+ * @param {object} page - the lecturer's page
+ * @returns {Promise<void>}
+ */
+async function openAttendance(page)
+{
+    await page.click('#att-open');
+    await page.waitForSelector('#photo-dialog[open]');
+    await page.click('#att-skip');
+    await page.waitForFunction(() => !document.querySelector('#qr').hidden && !document.querySelector('#photo-dialog').open);
 }
 
 /**
@@ -323,7 +345,18 @@ async function main()
     scene = 'attendance';
     await L.click('#start-session');
     await L.waitForSelector('#live:not([hidden])');
-    check('the code is on the screen when the lesson starts', await L.isVisible('#qr'));
+    check('the lesson starts with its join code (a plain QR that opens the site), "Big code" and "Take attendance" right under it, no attendance code yet',
+        await L.isVisible('#join-code') && await L.isHidden('#qr') && await L.isVisible('#fullscreen') && await L.isVisible('#att-open') && await L.isHidden('#att-close'));
+    const waiter = await enter(ctx, site.url, emails[2], errors);
+    check('a student who opens the site before attendance is in the lesson (questions), with no scan button yet',
+        await shownTab(waiter) === 'scan' && await waiter.isVisible('#live-card') && await waiter.isHidden('#scan-start'));
+    await waiter.close();
+    await L.click('#att-open');
+    await L.waitForSelector('#photo-dialog[open]');
+    check('"Take attendance" opens the class photo as step 1, with a way to go on without a photo', await L.isVisible('#att-step') && await L.isVisible('#att-skip'));
+    await L.click('#att-skip');
+    await L.waitForFunction(() => !document.querySelector('#qr').hidden);
+    check('then the attendance code is on the screen, with "Close attendance"', await L.isVisible('#qr') && await L.isVisible('#att-close') && await L.isHidden('#join-code'));
     await L.click('#fullscreen');
     await L.waitForTimeout(500);
     const big = await L.evaluate(() =>
@@ -337,9 +370,17 @@ async function main()
     await L.click('#qr-wrap');
     await L.waitForTimeout(300);
     check('a click on the big code brings the page back', (await L.evaluate(() => document.querySelector('#qr').getBoundingClientRect().width)) < 300);
+    await L.click('#fullscreen');
+    await L.waitForSelector('#qr-back', { state: 'visible' });
+    await L.click('#qr-back');
+    await L.waitForTimeout(300);
+    check('"Back" on the big code brings the page back too', await L.evaluate(() => !document.querySelector('#qr-wrap').classList.contains('full')));
     const filmer = await enter(ctx, site.url, emails[2], errors);
     await pointCameraAtBoard(filmer, true);
     await filmer.click('#scan-start');
+    await filmer.waitForSelector('#reg-done[open]', { timeout: 25000 });
+    check('a student who films the live code sees "You are registered" in a pop-up, with the lesson\'s name and one button home',
+        (await filmer.textContent('#reg-done-line')).length > 5 && await filmer.isVisible('#reg-done-go'));
     await registered(filmer, 25000);
     await L.waitForFunction(() => document.querySelector('#n-present').textContent.startsWith('1/'));
     check('a student who films the live code is registered as in class', await L.locator('#attendance-list .badge.present').count() === 1);
@@ -427,9 +468,13 @@ async function main()
     await L.waitForFunction(() => document.querySelector('#f-confirmed').textContent === '1');
     check('the student marked himself and the lecturer sees it', true);
     await S.waitForFunction(() => document.querySelector('#face-step').hidden);
+    await S.waitForSelector('#reg-done[open]');
+    const popped = await S.textContent('#reg-done-line');
+    await S.click('#reg-done-go');
     const after = await shownTab(S);
     await S.click('#tabs [data-tab="scan"]');
-    check('after marking, the photo closes, he is back on his course page, and "The lesson now" says he is done',
+    check('after marking, the photo closes, "You are registered" pops up and its button takes him to his home page, and "The lesson now" says he is done',
+        popped.length > 5 &&
         after === 'course' && await S.isVisible('#next-step.ok') && await S.isHidden('#scan-start') && await S.isVisible('#face-open'));
     const S2 = await enter(ctx, site.url, emails[1], errors);
     await S2.waitForSelector('#face-step:not([hidden])');
@@ -503,6 +548,7 @@ async function main()
     await L.fill('#session-title', 'Lesson 2');
     await L.click('#start-session');
     await L.waitForSelector('#live:not([hidden])');
+    await openAttendance(L);
     // a second lesson on the same day: a student of the first lesson registers again
     await S.waitForSelector('#scan-start:not([hidden])');
     check('a second lesson on the same day: the student is offered to register again', await S.isHidden('#me-state'));
@@ -730,12 +776,13 @@ async function main()
     await L.click('#start-session');
     await L.waitForSelector('#live:not([hidden])');
     check('a lesson the lecturer just started is not asked about', await L.isHidden('#still-open'));
+    await openAttendance(L);
     await moveStart(30);
     await L.reload();
     await L.waitForSelector('#still-open:not([hidden])');
     check('opening the site on a lesson that is open for a while asks "the same lesson?"', (await L.textContent('#still-text')).includes('Lesson 3'));
     await L.click('#still-yes');
-    check('"Yes, go on" keeps the lesson and its code', await L.isHidden('#still-open') && await L.isVisible('#qr'));
+    check('"Yes, go on" keeps the lesson and its code (attendance was open, and stays open)', await L.isHidden('#still-open') && await L.isVisible('#qr'));
     await S2.click('#tabs button[data-tab="scan"]');
     await S2.waitForSelector('#demo-join:not([hidden])');
     await S2.click('#demo-join');
@@ -756,6 +803,7 @@ async function main()
     await L.fill('#session-title', 'Lesson 4');
     await L.click('#start-session');
     await L.waitForSelector('#live:not([hidden])');
+    await openAttendance(L);
     await L.click('#demo-class');
     await L.waitForFunction(() => document.querySelector('#n-present').textContent === '43/44');
     check('one press registers the sample class: 43 of 44', await L.locator('#attendance-list tr').count() === 43);
@@ -898,7 +946,7 @@ async function main()
 main().catch((e) =>
 {
     results.push({ scene: scene, what: 'the run stopped: ' + e.message.split('\n')[0], ok: false });
-    console.log('  FAILED: ' + scene + ': ' + e.message.split('\n')[0]);
+    console.log('  FAILED: ' + scene + ': ' + e.message.split('\n')[0] + (process.env.SC_STACK ? '\n' + e.stack : ''));
 }).finally(() =>
 {
     const failed = results.filter((r) => !r.ok).length;
