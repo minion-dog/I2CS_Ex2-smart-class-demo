@@ -1,7 +1,7 @@
 // Tests of the Cloudflare AI Worker (worker/src/index.js) with a fake Google.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { handle, corsHeaders, tokenClaims, cleanBody, checkBody, underLimit, LIMITS, CHECK_HEADER as WORKER_HEADER } from '../../worker/src/index.js';
+import { handle, corsHeaders, tokenClaims, cleanBody, checkBody, underLimit, LIMITS, CHECK_HEADER as WORKER_HEADER, modelsOf, FALLBACK_MODELS, MODEL_HEADER, TRIED_HEADER } from '../../worker/src/index.js';
 import { proxySender, CHECK_HEADER } from '../js/ai/ai.js';
 import { HW } from '../js/core/assignments.js';
 
@@ -258,4 +258,134 @@ test('TC-WRK-8: a lecturer who was added on the site by e-mail is a lecturer for
     const log3 = [];
     assert.equal((await handle(post(odd, SITE), ENV, fakeGoogle(log3))).status, 403);
     assert.deepEqual(log3.filter((l) => l.url.includes('firestore')).map((l) => l.url.split('/documents/')[1]), ['staff/STUD8']);
+});
+
+/**
+ * Fake Google and Groq for the fallback (decision 90): Firestore as in fakeGoogle; each model answers
+ * by the plan: a status, 'hang' (no answer until the Worker stops waiting), or 200 with its name.
+ * @param {object[]} log - every call lands here
+ * @param {Object<string, number|string>} plan - model name -> status or 'hang'
+ * @returns {function} fetch
+ */
+function fakeModels(log, plan)
+{
+    const google = fakeGoogle([]);
+    return async (url, init) =>
+    {
+        log.push({ url: url, init: init });
+        if (url.includes('firestore'))
+        {
+            return google(url, init);
+        }
+        const model = url.includes('groq.com')
+            ? 'groq ' + (url.endsWith('/audio/transcriptions') ? init.body.get('model') : JSON.parse(init.body).model)
+            : url.split('/models/')[1].split(':')[0];
+        const what = plan[model] === undefined ? 404 : plan[model];
+        if (what === 'hang')
+        {
+            return new Promise((_, fail) => init.signal.addEventListener('abort', () => fail(new Error('aborted'))));
+        }
+        if (what !== 200)
+        {
+            return new Response(JSON.stringify({ error: { message: model + ' says ' + what } }), { status: what });
+        }
+        if (url.includes('groq.com'))
+        {
+            return new Response(JSON.stringify(url.endsWith('/audio/transcriptions') ? { text: 'heard' } : { choices: [{ message: { content: 'from ' + model } }] }), { status: 200 });
+        }
+        return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'from ' + model } ] } }] }), { status: 200 });
+    };
+}
+
+const QUICK = { FIRST_MS: 60, NEXT_MS: 40, ALL_MS: 400, MIN_TRY_MS: 5, GROQ_MS: 60 };
+const asked = (log) => log.filter((l) => !l.url.includes('firestore')).map((l) => l.url.includes('groq.com') ? 'groq' : l.url.split('/models/')[1].split(':')[0]);
+
+test('TC-WRK-9: when the main model is busy, gone or silent the Worker asks the next one, and Groq last (decision 90)', async () =>
+{
+    const env = { ...ENV, FALLBACK_MODELS: 'f1, f2,m1,bad/name' };
+    assert.deepEqual(modelsOf(env), ['m1', 'f1', 'f2'], 'the main model first, each once, no strange names');
+    assert.deepEqual(modelsOf({ MODEL: 'x' }).slice(1), [...FALLBACK_MODELS]);
+
+    // busy -> the next model answers; the same request and the key go to both
+    let log = [];
+    let res = await handle(post(LECTURER, SITE), env, fakeModels(log, { m1: 503, f1: 200 }), QUICK);
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).candidates[0].content.parts[0].text, 'from f1');
+    assert.equal(res.headers.get(MODEL_HEADER), 'f1');
+    assert.equal(res.headers.get(TRIED_HEADER), 'm1 503; f1 200');
+    assert.match(res.headers.get('Access-Control-Expose-Headers'), /X-SmartClass-Model/);
+    const g = log.filter((l) => l.url.includes('generativelanguage'));
+    assert.equal(g[0].init.body, g[1].init.body);
+    assert.ok(g.every((l) => l.init.headers['x-goog-api-key'] === 'SECRET'));
+
+    // gone (404), over the limit (429), silent -> on to the next
+    log = [];
+    res = await handle(post(LECTURER, SITE), env, fakeModels(log, { m1: 'hang', f1: 429, f2: 200 }), QUICK);
+    assert.equal(res.headers.get(TRIED_HEADER), 'm1 no answer; f1 429; f2 200');
+
+    // a wrong request (400) is not sent again: every model would refuse it
+    log = [];
+    res = await handle(post(LECTURER, SITE), env, fakeModels(log, { m1: 400, f1: 200 }), QUICK);
+    assert.equal(res.status, 400);
+    assert.deepEqual(asked(log), ['m1']);
+
+    // all busy: the main model's own words come back (not a "no such model" of a fallback)
+    log = [];
+    res = await handle(post(LECTURER, SITE), env, fakeModels(log, { m1: 503, f2: 503 }), QUICK);
+    assert.equal(res.status, 503);
+    assert.equal((await res.json()).error.message, 'm1 says 503');
+    assert.equal(res.headers.get(MODEL_HEADER), '');
+
+    // nobody answers: a clear message, within the time
+    const t0 = Date.now();
+    res = await handle(post(LECTURER, SITE), env, fakeModels([], { m1: 'hang', f1: 'hang', f2: 'hang' }), QUICK);
+    assert.equal(res.status, 504);
+    assert.match((await res.json()).error.message, /did not answer in time/);
+    assert.ok(Date.now() - t0 < QUICK.ALL_MS + 200);
+
+    // Groq last, with its time kept free; its answer comes in Gemini's shape
+    log = [];
+    res = await handle(post(LECTURER, SITE), { ...env, GROQ_KEY: 'GSECRET' }, fakeModels(log, { m1: 'hang', f1: 'hang', f2: 'hang', 'groq openai/gpt-oss-120b': 503, 'groq llama-3.3-70b-versatile': 200 }), QUICK);
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).candidates[0].content.parts[0].text, 'from groq llama-3.3-70b-versatile');
+    const groq = log.filter((l) => l.url.includes('groq.com'));
+    assert.equal(groq[0].init.headers.Authorization, 'Bearer GSECRET');
+    assert.deepEqual(JSON.parse(groq[0].init.body).messages, [{ role: 'user', content: 'hi' }]);
+    assert.ok(!log.some((l) => l.url.includes('groq.com') && l.init.headers['x-goog-api-key']), 'the Gemini key never goes to Groq');
+});
+
+test('TC-WRK-10: Groq gets a recording as a file for Whisper and a check as JSON, and never a picture', async () =>
+{
+    const env = { ...ENV, FALLBACK_MODELS: '', GROQ_KEY: 'GSECRET' };
+    const audio = new Request('https://worker.test/', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'Origin': SITE, 'Authorization': 'Bearer ' + LECTURER },
+        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Transcribe ... in Hebrew.' }, { inline_data: { mime_type: 'audio/wav', data: Buffer.from('RIFFdata').toString('base64') } }] }] })
+    });
+    let log = [];
+    let res = await handle(audio, env, fakeModels(log, { m1: 503, 'groq whisper-large-v3': 200 }), QUICK);
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).candidates[0].content.parts[0].text, 'heard');
+    const form = log.find((l) => l.url.endsWith('/audio/transcriptions')).init.body;
+    assert.equal(form.get('language'), 'he');
+    assert.equal(Buffer.from(await form.get('file').arrayBuffer()).toString(), 'RIFFdata');
+    assert.equal(form.get('file').name, 'piece.wav');
+
+    // a student's check: JSON is asked of Groq too, and the answer length is limited
+    log = [];
+    res = await handle(check(STUDENT, 'A1'), env, fakeModels(log, { m1: 503, 'groq openai/gpt-oss-120b': 200 }), QUICK);
+    assert.equal(res.status, 200);
+    const ask = JSON.parse(log.find((l) => l.url.includes('groq.com')).init.body);
+    assert.deepEqual(ask.response_format, { type: 'json_object' });
+    assert.equal(ask.max_completion_tokens, LIMITS.CHECK_OUTPUT_TOKENS);
+    assert.equal(ask.messages[0].role, 'system');
+
+    // a picture: Gemini only
+    const photo = new Request('https://worker.test/', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'Origin': SITE, 'Authorization': 'Bearer ' + LECTURER },
+        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ inline_data: { mime_type: 'image/jpeg', data: 'AAAA' } }, { text: 'faces' }] }] })
+    });
+    log = [];
+    res = await handle(photo, env, fakeModels(log, { m1: 503 }), QUICK);
+    assert.equal(res.status, 503);
+    assert.ok(!log.some((l) => l.url.includes('groq.com')));
 });
