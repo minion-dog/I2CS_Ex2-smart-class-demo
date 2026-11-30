@@ -52,7 +52,7 @@ The design stands on a few promises. Each has tests that fail if the promise bre
 | **Phone screen** | On screens 360 and 390 px wide, through the sign-in page, the lecturer's lesson with a full class, the photo, a question, every tab, and the student's pages: every control that is shown is whole on the screen with no sideways scroll, a tap in its middle reaches it, and a button is at least 30 px high. | `npm run test:reach` | 33 checks, about 1 minute |
 | **Update** | One browser profile uses version A of the site; the server (https, "keep 10 minutes", like GitHub) switches to version B; the visitor refreshes. Three visitors: no service worker, yesterday's, today's. The page must work again by itself. | `npm run test:update` | 4 checks, about 20 s |
 | **Accessibility** | axe-core (the open checker that browsers' own tools use) tests 20 screens, in the light and in the dark look, against the WCAG 2.0, 2.1 and 2.2 rules of levels A and AA that a program can check: the contrast of every text, the names of buttons and fields, roles, the page's language. The mouse stays where the last click left it, as a person's does. | `node tools/a11y_check.cjs` (needs axe-core once) | 34 screens, 0 violations |
-| **Planted bugs** | Thirty bugs are planted one at a time in a copy of the project; a test must catch each. | `python tools/planted_bugs.py` | 30 of 30 caught |
+| **Planted bugs** | Thirty-six bugs are planted one at a time in a copy of the project; a test must catch each. | `python tools/planted_bugs.py` | 36 of 36 caught |
 | **Real phones** | The lecturer's computer and board, several phones, front and back rows. | By hand, checklist in section 6 | |
 | **Real AI** | The real service with our private key, through our own pages. | By hand | |
 
@@ -160,6 +160,12 @@ phone films is the one the PC really published to the server.
 | The lecturer sees the lessons of every course | TC-SCP-1 |
 | A student who got more time is still late by the class's deadline | TC-REQ-3 |
 | An answered request stays lit on the lecturer's home | TC-REQ-4 |
+| The lecturer's "was not there" in the sheet marks the student present | TC-SH-7 |
+| A recording is cut in the middle of a word (no quiet moment is looked for) | TC-AU-1 |
+| A piece of a recording is too big for one request to the AI | TC-AU-1, 2, 3 |
+| A student who registered without opening the lesson first is not counted as joined | TC-CRS-10 |
+| A private note reaches the lesson's timeline and the lecturer's AI report | TC-TL-1, 2, 3 |
+| A practice lesson counts as a lesson on the course's card | TC-OV-1 |
 
 ## 6. Tests by class
 
@@ -201,7 +207,7 @@ What the tests of the main classes show:
 | Update of the site in a browser that holds the old version | 4 of 4 checks |
 | One day on two devices with the real local server | 19 of 19 checks |
 | The real mode on four devices (Google replaced by stand-ins) | 19 of 19 checks |
-| Planted bugs | 30 of 30 caught |
+| Planted bugs | 36 of 36 caught |
 | Accessibility (axe-core 4.10.2, WCAG 2.0 to 2.2, A and AA) | 40 screens, 0 violations |
 | Hebrew and English texts | the same 640 keys in both |
 
@@ -439,7 +445,7 @@ What we took from it:
 **Not covered, said openly:**
 
 - **The new texts for the AI (28 Nov).** The requests for the summary, the lecturer's report and the student's check changed on 28 Nov. Their shape is tested (TC-AI-1, 5, 8) and the pages are tested with faked answers. They were not yet run again with the real AI. This is step 1 of the checklist below.
-- **The rules of 30 Nov (courses, requests) on the real project.** They are tested on Google's emulator on every push and were published by hand in the Firebase console on 30 Nov at 15:05 (the console's text checked against the file on GitHub by its SHA-256); on the real project they were not yet run by a script, only by using the site.
+- **The rules of 30 Nov (courses, requests; in the evening who joined a lesson and editing a comment) on the real project.** They are tested on Google's emulator on every push and were published by hand in the Firebase console on 30 Nov at 15:05, 17:36 and 18:04 (each time the console's text checked against the file on GitHub by its SHA-256); on the real project they were not yet run by a script, only by using the site.
 - **Google's sign-in window itself, and real phones on Firebase.** The real store and the rules run on Google's emulator on every push; Google's window, the real project's published rules (they must be published by hand after every change of `firestore.rules`) and real phones are tested by us by hand, from 29 Nov.
 - **Time-outs under load.** The two-device day's sign-in on the local server waited 30 s three times: on 29 Nov, on 30 Nov at night while colour-camera measurements ran on the same machine, and on 30 Nov in the morning while an accessibility check and two browser suites ran beside the full report; run again alone, 19 of 19 each time (both rows are in [the test reports](test-reports/README.md)). The local server's code had not changed; we keep watching it in the reports. On 30 Nov the course page's check of the photo button failed once on GitHub, on one of the two runs of the same version: it read the button before the saved photo had arrived. The page now updates the button at once, and the test waits for the count (up to 10 s).
 

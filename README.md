@@ -183,7 +183,7 @@ More: [components](docs/05_COMPONENTS.md), [decisions](docs/11_DECISIONS.md).
 | **The class photo pop-up, the student's home page, the AI's review** (no ID, e-mail or phone reaches the AI), **requests with a note, more time, several courses, a notification, the home tab, the summary tab, the sheet** | `npm run test:course` | 71 of 71 checks |
 | Phone-size screens: every control that is shown can be reached | `npm run test:reach` | 33 of 33 checks |
 | An update: a browser that holds the old version gets the new one | `npm run test:update` | 4 of 4 checks |
-| Planted bugs: a test must catch each | `python tools/planted_bugs.py` | 30 of 30 caught |
+| Planted bugs: a test must catch each | `python tools/planted_bugs.py` | 36 of 36 caught |
 | Accessibility: 20 screens in the light and the dark look, WCAG 2.2 A and AA rules (axe-core) | `node tools/a11y_check.cjs` | 40 screens, 0 violations |
 
 **One command runs them and keeps a short report:** `npm run report` (add `-- --all` for the planted bugs).
@@ -221,8 +221,8 @@ Branches: `main` is the work. `android-app` holds an Android app we started and 
 - **The real system is new (29 Nov).** It runs on Firebase with Google sign-in. Firebase's rules run on
   Google's emulator on every push (282 checks); a full class of real phones on it was not tried yet.
   After every change of `firestore.rules` they must be published by hand in the Firebase console (the
-  rules of 30 Nov, for courses and requests, were published at 15:05 that day, checked against the
-  file on GitHub). Since 30 Nov (afternoon) the AI runs through our
+  rules of 30 Nov evening, for who joined a lesson and editing a comment, were published at 18:04 that
+  day, checked against the file on GitHub). Since 30 Nov (afternoon) the AI runs through our
   Cloudflare Worker, which holds the Gemini key as a secret ([setup guide](docs/SETUP_HE.md), part 3): it
   refuses a request with no sign-in (401) and answered a signed-in lecturer from the live site (200, about
   8 seconds). The long AI requests (a whole lesson's summary, a student's check) were not yet run there.
