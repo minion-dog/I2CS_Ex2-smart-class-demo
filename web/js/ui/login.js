@@ -18,7 +18,7 @@ import { authErrorKey, inAppBrowser } from '../core/signin.js';
 import { joinStep } from '../core/staff.js';
 import { SAMPLE_CLASS } from '../data/sample-class.js';
 import { applyLanguage, toggleLanguage, t } from './i18n.js';
-import { el, fill } from './dom.js';
+import { el, fill, ask } from './dom.js';
 import { showJoinCode, onThisPc } from './join.js';
 
 const store = getStore();
@@ -321,6 +321,11 @@ function startDemoLogin()
     });
     document.getElementById('demo-reset').addEventListener('click', async () =>
     {
+        // everything this browser saved goes: asked first, as on the lecturer's page (red-team review)
+        if (!await ask(t('demoResetAsk'), t('demoResetYes'), t('cancel'), true))
+        {
+            return;
+        }
         await store.resetDemo();
         refreshDemoStudents();
     });

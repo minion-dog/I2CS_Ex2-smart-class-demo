@@ -79,10 +79,30 @@ html, body {
 }
 /* faint notebook dots on the paper */
 body {
+    background-color: transparent;      /* the page's colour is on <html>: the wallpaper below shows through */
     background-image: var(--paper-pattern);
     background-size: var(--paper-size);
     background-attachment: fixed;
 }
+/* The doodle wallpaper (Noam's idea, 30 Nov 2026, like a chat app's background): our own small
+   drawings about code and class in a tile, very faint, behind the cards. One drawing (a mask), its
+   colour from the theme; it stays in place while the page scrolls. */
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-color: var(--doodle, transparent);
+    -webkit-mask-image: url(doodles.svg);
+    mask-image: url(doodles.svg);
+    -webkit-mask-size: var(--doodle-size, 860px);
+    mask-size: var(--doodle-size, 860px);
+    -webkit-mask-repeat: repeat;
+    mask-repeat: repeat;
+}
+@media (max-width: 700px) { :root { --doodle-size: 640px; } }
+@media print { body::before { display: none; } }
 h1, h2, h3 { letter-spacing: -.01em; font-family: var(--font-display); font-weight: var(--display-weight); }
 html, body { overflow-x: clip; }
 
@@ -304,7 +324,23 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 table.sheet { border-collapse: collapse; width: 100%; font-size: .9rem; background: var(--card); }
 table.sheet th, table.sheet td { border: 1px solid var(--line); padding: 6px 8px; text-align: center; white-space: nowrap; }
 table.sheet th { background: var(--sunk); position: sticky; top: 0; font-weight: 600; }
-table.sheet td { font-family: var(--mono); }
+table.sheet td { font-variant-numeric: tabular-nums; }
+table.sheet td.mono { font-family: var(--mono); }      /* ID and e-mail; Hebrew names keep the page's font (spaced letters in mono) */
+table.sheet td.cell { padding: 0; }
+/* a lesson's cell is a button: "was he there?" (30 Nov 2026) */
+table.sheet .sheet-cell { display: block; width: 100%; min-width: 44px; min-height: 36px; margin: 0; padding: 6px 8px; border: 0; border-radius: 0;
+    background: transparent; color: inherit; font: inherit; font-weight: 700; cursor: pointer; box-shadow: none; }
+table.sheet .sheet-cell:active:not(:disabled) { transform: none; box-shadow: inset 0 0 0 2px var(--text); }
+table.sheet .sheet-cell[data-state="absent"] { color: var(--muted); font-weight: 400; }
+table.sheet .sheet-cell:hover { background: var(--sunk); box-shadow: inset 0 0 0 2px var(--line); }
+table.sheet .sheet-cell:focus-visible { outline: 3px solid var(--brand); outline-offset: -3px; }
+table.sheet .sheet-cell.changed { background: var(--brand-soft); }
+.sheet-edit-hint { margin-block-start: -4px; }
+/* many lessons scroll sideways: the first name stays in view (30 Nov 2026) */
+table.sheet tr > :first-child { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--card); box-shadow: inset -1px 0 0 var(--line); }
+table.sheet tr > :first-child:dir(rtl) { box-shadow: inset 1px 0 0 var(--line); }
+table.sheet thead tr > :first-child { z-index: 2; background: var(--sunk); }
+table.sheet tfoot tr > :first-child { background: var(--sunk); }
 table.sheet td.V { color: var(--present); font-weight: 700; }
 table.sheet td.M { color: var(--manual); font-weight: 700; }
 table.sheet tfoot td { background: var(--sunk); font-weight: 600; }
@@ -313,8 +349,7 @@ table.sheet tfoot td.mismatch { color: var(--error); }
 
 /* ------------------------------------------------- class photo with faces */
 .faceview { position: relative; }
-/* the class photo is a pop-up since 29 Nov 2026 (dialog.pop); the recorded lesson takes the whole width under the two cards */
-.live-more #rec-card { grid-column: 1 / -1; }
+/* the class photo is a pop-up since 29 Nov 2026 (dialog.pop) */
 .fv-viewport { overflow: hidden; border-radius: 10px; background: #111; touch-action: none; max-height: 70vh; user-select: none; }
 .fv-stage { position: relative; width: 100%; }
 .fv-stage img { display: block; width: 100%; -webkit-user-drag: none; pointer-events: none; }
@@ -354,6 +389,8 @@ table.sheet tfoot td.mismatch { color: var(--error); }
     opacity: 0; transform: translateY(20px); transition: all .25s; pointer-events: none; z-index: 60;
 }
 #toast.show { opacity: 1; transform: none; }
+/* on a phone the tabs are at the bottom: the message sits above them, not over them */
+@media (max-width: 700px) { body:has(> nav.tabs) #toast { inset-block-end: calc(76px + env(safe-area-inset-bottom)); } }
 #toast.warn { background: var(--warn); color: #fff; }
 #toast.error { background: var(--error); }
 
@@ -497,6 +534,34 @@ dialog.ask { border: 0; border-radius: var(--radius-card); padding: 20px; width:
 dialog.ask::backdrop { background: rgba(0, 0, 0, .45); }
 dialog.ask .ask-text { margin: 0 0 18px; white-space: pre-line; font-size: 1.05rem; line-height: 1.5; overflow-wrap: anywhere; }
 dialog.ask .ask-buttons { justify-content: flex-start; }
+
+/* the results of the lesson's questions, under each quiz of "Asked in this lesson" (Noam, 30 Nov 2026) */
+#quiz-list li.qz-item { display: block; }
+.qz-item-head { align-items: center; gap: 8px; }
+.qz-results { margin-block: 8px 4px; padding: 10px 12px; border-radius: var(--radius); background: var(--sunk); }
+.qz-res { padding-block: 6px; }
+.qz-res + .qz-res { border-top: 1px solid var(--line); }
+.qz-res.weak { border-inline-start: 4px solid var(--warn); padding-inline-start: 8px; }
+.qz-res-q { margin: 0 0 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.qz-res-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(60px, 2fr) auto; align-items: center; gap: 8px; font-size: .92rem; padding-block: 2px; }
+.qz-res-row.right .qz-res-opt { font-weight: 700; color: var(--ok); }
+.qz-res-bar { height: 10px; border-radius: 999px; background: var(--card); overflow: hidden; }
+.qz-res-bar > span { display: block; height: 100%; background: var(--brand); border-radius: 999px; }
+.qz-res-row.right .qz-res-bar > span { background: var(--ok); }
+.qz-res-n { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+.qz-advice { margin: 8px 0 0; padding: 8px 10px; border-radius: var(--radius); background: var(--card); line-height: 1.5; }
+
+/* a box with a few answers (choose() in dom.js): the sheet's "was there / was not there" */
+dialog.choose { border: 0; border-radius: var(--radius-card); padding: 20px; width: min(440px, calc(100vw - 32px)); max-width: none;
+    background: var(--card); color: var(--text); box-shadow: 0 18px 48px rgba(0, 0, 0, .25); }
+dialog.choose::backdrop { background: rgba(0, 0, 0, .45); }
+dialog.choose .choose-title { margin: 0 0 6px; font-weight: 700; font-size: 1.05rem; overflow-wrap: anywhere; }
+dialog.choose .choose-text { margin: 0 0 16px; color: var(--muted); line-height: 1.5; overflow-wrap: anywhere; }
+dialog.choose .choose-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+dialog.choose .choose-option { min-height: 52px; font-size: 1.05rem; font-weight: 700; }
+dialog.choose .choose-option.now { background: var(--sunk); color: var(--text); border: 2px solid var(--line); cursor: default; }
+dialog.choose .choose-option.now small { font-weight: 500; color: var(--muted); }
+dialog.choose .choose-foot { justify-content: flex-start; margin-block-start: 14px; }
 /* the class photo: a pop-up of the lecturer's page (29 Nov 2026), the whole screen on a phone */
 dialog.pop { border: 0; padding: 0; width: min(980px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px);
     border-radius: var(--radius-card); background: var(--card); color: var(--text); box-shadow: 0 24px 60px rgba(0, 0, 0, .35); overflow: hidden; }
@@ -504,6 +569,7 @@ dialog.pop[open] { display: flex; flex-direction: column; }
 dialog.pop::backdrop { background: rgba(0, 0, 0, .45); }
 dialog.pop .pop-head { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); flex: none; }
 dialog.pop .pop-head h2 { margin: 0; font-size: 1.15rem; }
+dialog.pop .pop-head .grow { flex: 1 1 auto; min-width: 0; }        /* "Close" in the far corner, not glued to the title */
 dialog.pop .pop-body { padding: 14px 16px 18px; overflow-y: auto; flex: 1 1 auto; overscroll-behavior: contain; }
 dialog.pop .pop-body > .hint:first-child { margin-top: 0; }
 @media (max-width: 640px) {
@@ -521,7 +587,6 @@ table.att td:last-child { text-align: end; }
 .att-head { flex-wrap: wrap; }
 #no-session h2 { margin-bottom: 10px; }
 #photo-take { margin: 0; }
-#rec-card { grid-column: 1 / -1; }            /* the recorded lesson: transcript, numbers, summary and report in one wide card */
 /* a class of 40 must not push the rest of the page away: the list scrolls inside its card */
 .att-card .table-wrap { max-height: 372px; overflow-y: auto; }
 table.att thead th { position: sticky; inset-block-start: 0; z-index: 1; }
@@ -692,3 +757,69 @@ button.note-chip { min-height: 32px; cursor: pointer; }
 /* ---- "a notification when a lesson starts?" (decision 67) ---- */
 .notify-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
 .notify-note button { margin: 0; min-height: 44px; }
+
+/* ---- the class photo button, in the head of "who registered" (30 Nov 2026: no shortcuts card) ---- */
+.att-head .photo-open { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; padding: 4px 12px; text-align: start; }
+.photo-open .ico { width: 18px; height: 18px; flex: none; }
+.photo-open .act-text b { font-weight: 600; font-size: .9rem; }
+.photo-open .act-text small { font-size: .75rem; }
+/* an ended lesson has no code card: the list takes the whole width */
+#live.ended .live-main { grid-template-columns: minmax(0, 1fr); }
+#live.ended .live-side { display: none; }
+/* the band's lesson buttons ("End the lesson") belong to the lesson tab only (red-team review) */
+body[data-tab]:not([data-tab="live"]) #hero-actions { display: none; }
+
+/* ---- the lesson summary tab (Noam's review, 30 Nov 2026) ---- */
+.sum-head { display: grid; gap: 6px; }
+.sum-head label { font-weight: 600; margin: 0; }
+.sum-head .sum-pick { max-width: 560px; width: 100%; margin: 0; }
+.sum-head .hint { margin: 0; }
+.rec-step { margin-block-start: 18px; padding-block-start: 14px; border-block-start: 1px dashed var(--line); }
+.rec-step h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; }
+.rec-step h4 { margin: 14px 0 6px; font-size: 1rem; }
+.step-num { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--card); color: var(--brand); font-weight: 700; font-size: .95rem; flex: none; }
+#sum-need { margin: 4px 0 8px; }
+#sum-need.warn-text { font-size: .95rem; }
+/* the second number tile had the card's own colour */
+.card:has(#rec-status) .stat:nth-child(2) { background: var(--t-green); }
+/* "all my courses": the course of each lesson and assignment, in the course band's colour */
+.chip.course-tag { background: color-mix(in srgb, var(--course) 14%, var(--card)); color: var(--text); font-weight: 600; }
+.hw-card .course-tag { align-self: center; }
+/* the sheet's search (30 Nov 2026) and its total, next to the name */
+.sheet-find { align-items: center; gap: 10px; margin: 0 0 10px; }
+.sheet-find input { max-width: 420px; margin: 0; }
+table.sheet td.total { font-weight: 700; }
+
+/* ---- the lecturer's home page (30 Nov 2026) ---- */
+.tab-count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--warn); color: #fff; font-size: .72rem; font-weight: 700;
+    display: inline-grid; place-items: center; line-height: 1; }
+.tab-count[hidden] { display: none; }
+.home-live { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; }
+.home-live button { margin: 0; min-height: 40px; }
+.live-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--error); vertical-align: middle; }
+@media (prefers-reduced-motion: no-preference) { .live-dot { animation: note-glow 2.4s ease-in-out infinite; } }
+.inbox-card { border-color: var(--warn); border-inline-start-width: 4px; }
+.inbox-item { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.inbox-item .ask-note { display: block; }
+.inbox-item button { margin: 0; min-height: 40px; }
+.no-lesson h2 { margin-block-end: 6px; }
+/* six tabs on a phone: a two-word name may take two short lines */
+/* six tabs on a phone (the lecturer's home has its own tab): narrow buttons, a two-word name in two short lines,
+   the count of waiting requests on the icon's corner */
+.tabs button { position: relative; }
+.tabs .tab-count { margin-inline-start: auto; }
+@media (max-width: 700px) {
+    .tabs { gap: 0; padding-inline: 2px; }
+    .tabs button { min-width: 0; padding: 6px 1px; font-size: .7rem; white-space: normal; }
+    .tabs button span[data-i18n] { line-height: 1.1; text-align: center; overflow-wrap: anywhere; }
+    .tabs .tab-count { position: absolute; inset-block-start: 2px; inset-inline-end: 8px; margin: 0; }
+}
+
+/* ---- projector mode (30 Nov 2026): during a live lesson, what is personal stays off the board ---- */
+.projector-only { display: none; }
+body.projector .projector-only { display: block; }
+body.projector #ask-list, body.projector #asks-card .asks-hint { display: none; }
+body.projector #comment-feed .comment.private > * { display: none; }
+body.projector #comment-feed .comment.private::before { content: attr(data-hidden); color: var(--muted); font-size: .9rem; }
+body.projector .topbar .who { visibility: hidden; }
+#projector-btn[aria-pressed="false"] { opacity: .85; }

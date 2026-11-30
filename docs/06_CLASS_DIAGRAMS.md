@@ -272,10 +272,10 @@ Plain functions, no screen and no network. Each is tested with no browser.
 | `ui/join.js` | `drawQr` (the plain join code, in the middle of its square) | TC-QR-20 |
 | `core/guide.js` | `boxOnScreen`, `hintFor`, `smooth` | TC-GD-1 … 3 |
 | `core/faces.js` | `mergeBoxes`, `hitTest`, `nextStep`, `photoStats`, `compareWithScans`, `keptCount`, `keepPhotoUntil`, `photosToForget`, `markedInPhoto` | TC-FACE-1 … 13 |
-| `core/sheet.js` | `buildAttendanceSheet`, `commentsSheet`, `canCommentNow`, `lowAttendance` | TC-SH-1 … 6 |
+| `core/sheet.js` | `buildAttendanceSheet`, `commentsSheet`, `canCommentNow`, `lowAttendance`, `attendanceChange` | TC-SH-1 … 7 |
 | `core/xlsx.js` | `writeXlsx`, `readXlsx`, `makeZip` | TC-XL-1, 2; TC-ZIP-3 |
-| `core/classlist.js` | `parseCsv`, `rosterFromRows` | TC-CL-1 … 3 |
-| `core/quiz.js` | `validateQuiz`, `presetPoll`, `answerCounts`, `scoreboard` | TC-QZ-1 … 7 |
+| `core/classlist.js` | `parseCsv`, `rosterFromRows`, `importPlan`, `mergeImport` | TC-CL-1 … 4 |
+| `core/quiz.js` | `validateQuiz`, `presetPoll`, `answerCounts`, `scoreboard`, `questionResults`, `weakestQuestion` | TC-QZ-1 … 8 |
 | `core/transcript.js` | `parseTranscript`, `talkStats`, `tipsFromStats`, `cuesToText`, `parseCoach` | TC-TRN-1 … 9 |
 | `core/assignments.js` | `dueMs`, `lateBy`, `timeLeft`, `checksUsed`, `parseCheck`, `notSubmitted` | TC-HW-1 … 7 |
 | `core/archive.js` | `buildArchive`, `csv`, `safeName` | TC-ZIP-1, 2, 4 |

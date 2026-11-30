@@ -56,7 +56,8 @@ export function lessonQuestions(comments)
 export function summaryPrompt(title, transcript, uiLang, questions = [])
 {
     const langName = uiLang === 'en' ? 'English' : 'Hebrew';
-    const text = transcript.slice(0, LIMITS.TRANSCRIPT_CHARS);
+    // ID numbers, e-mails and phone numbers said in the lesson stay out of the AI too (decision 50, widened 30 Nov 2026)
+    const text = stripPersonal(String(transcript || ''), null).text.slice(0, LIMITS.TRANSCRIPT_CHARS);
     const asked = (questions || []).slice(0, LIMITS.QUESTIONS);
     const askedPart = asked.length === 0 ? '' : '\n\nThe students\' questions and comments in this lesson (anonymous):\n' +
         asked.map((q) => '- ' + q).join('\n');
@@ -94,7 +95,7 @@ export function summaryPrompt(title, transcript, uiLang, questions = [])
 export function coachPrompt(title, transcript, stats, uiLang)
 {
     const langName = uiLang === 'en' ? 'English' : 'Hebrew';
-    const text = String(transcript || '').slice(0, LIMITS.TRANSCRIPT_CHARS);
+    const text = stripPersonal(String(transcript || ''), null).text.slice(0, LIMITS.TRANSCRIPT_CHARS);     // decision 50
     const facts = stats && stats.wpm !== null && stats.wpm !== undefined
         ? 'Measured by the system (do not recount): ' + stats.minutes + ' minutes, ' + stats.wpm + ' words per minute, ' +
           stats.fillersPerMin + ' filler words per minute, ' + stats.repeatsPerMin + ' repeated words per minute.'
@@ -146,7 +147,36 @@ export function quizPrompt(title, material, count, uiLang)
                 + 'Answer only JSON: [{"q": "...", "options": ["...", "...", "...", "..."], "correct": <0-3>}]. '
                 + 'Put the correct answer at different positions.'
         },
-        { role: 'user', content: 'Write ' + count + ' questions.\nLecture / topic: ' + title + '\n\nMaterial:\n' + material.slice(0, LIMITS.TRANSCRIPT_CHARS) }
+        { role: 'user', content: 'Write ' + count + ' questions.\nLecture / topic: ' + title + '\n\nMaterial:\n' + stripPersonal(String(material || ''), null).text.slice(0, LIMITS.TRANSCRIPT_CHARS) }
+    ];
+}
+
+/**
+ * One sentence for the lecturer after the lesson: what to explain again first, from the results
+ * of the lesson's questions (Maor, 30 Nov 2026: "a short sentence of what the AI suggests").
+ * Only the questions, their answers and the counts go to the AI: never a student's name.
+ * @param {string} title - the quiz's name
+ * @param {{q:string, options:string[], counts:number[], correct:number}[]} rows - per question; correct = -1 for a poll
+ * @param {string} uiLang - 'he' | 'en'
+ * @returns {{role:string, content:string}[]} messages
+ */
+export function quizAdvicePrompt(title, rows, uiLang)
+{
+    const langName = uiLang === 'en' ? 'English' : 'Hebrew';
+    const lines = rows.map((r, i) =>
+    {
+        const total = r.counts.reduce((a, b) => a + b, 0);
+        const opts = r.options.map((o, k) => '  ' + (k === r.correct ? '[correct] ' : '') + o + ': ' + (r.counts[k] || 0)).join('\n');
+        return 'Question ' + (i + 1) + (r.correct >= 0 ? '' : ' (a poll, no correct answer)') + ': ' + r.q + '\n' + opts + '\n  answered: ' + total;
+    });
+    return [
+        {
+            role: 'system',
+            content: 'You help a university lecturer after a lesson. From the results of the questions asked in class, write ONE short sentence '
+                + '(at most 30 words) in ' + langName + ': what to explain again first, and why, with the numbers. '
+                + 'If everything was understood, say so. Use only the results given; do not invent any.'
+        },
+        { role: 'user', content: 'Questions of: ' + title + '\n\n' + lines.join('\n\n') }
     ];
 }
 

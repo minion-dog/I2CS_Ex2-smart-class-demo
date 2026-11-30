@@ -33,16 +33,20 @@ and the green course band of another. No brand's colours, fonts, logos or layout
   projector", "End the lesson"; an ended lesson has one: "Back to the lessons"). Under it four soft
   number boxes (registered out of the class list, marked themselves in the photo, not marked yet,
   added by hand), then the "Who registered" table (avatar, name, time, in the photo, status tag,
-  "Remove") with "+ Add by hand" (a list of names), beside the small attendance-code card (blue) and
-  a "Shortcuts" card (violet). Then, in the order of a lesson: the class photo, a question for the
-  class, comments from the students, the recorded lesson. The code card shows the lesson's join
+  "Remove registration") with "The class photo" (a button with what the photo needs now, and a count of
+  the requests for a box) and "+ Add by hand" (a list of names), beside the small attendance-code card
+  (blue); the "Shortcuts" card was taken out on 30 Nov. Then, in the order of a lesson: a question for
+  the class and comments from the students; the recorded lesson has its own tab ("Lesson summary", three
+  numbered steps on the sun tint). The band holds "🔒 Projector mode" during a live lesson. The code card shows the lesson's join
   code first; "Take attendance" under it (step 1 the photo pop-up, then the flickering code, until
   "Close attendance"). "Big code for the projector" sits right under the code; the big code has a
   white "✕ Back" button in its corner (30 Nov). Under the code: the gentle switch, and, only when few
   register with the gentle code, an amber button that brings the strong code back. A request to be
   marked shows as an amber-edged card ("Asked to be marked present") above the lesson's columns.
-- **Lecturer, no lesson (his home, 30 Nov):** the card "A new lesson" (a name, today's date is
-  written, "Start lesson"), then "Your lessons": a grid of lesson cards, each one button (title, date,
+- **Lecturer, home (its own tab since 30 Nov afternoon):** a line with a red dot when a lesson is open
+  ("To the lesson ›"), "📥 Waiting for you" (an amber-edged card: one row per request, the answer buttons
+  on the row; the tab shows the count in an amber pill), the card "A new lesson" (a name, today's date is
+  written, "Start lesson"; hidden while a lesson is open), then "Your lessons": a grid of lesson cards, each one button (title, date,
   "Open ›") with small pill notes: 🙋 amber (a request, lit until answered), 💬 blue (questions), 📝
   violet (private notes) and ✨ green (summary ready). A lit note has a ring that breathes slowly (still
   with less motion); a card that waits for the lecturer has a thick amber edge on its reading side.
@@ -105,3 +109,20 @@ button, and `Ui.card(parent, Ui.TINT_...)` is a rounded card in one of the soft 
 Screenshots at 390px (phone: login, scan, lecture with a comment and reactions) and 1440px
 (lecturer with an open lecture), light and dark, Hebrew RTL. All tests and the Playwright smoke
 tests pass.
+
+## The wallpaper (30 Nov 2026)
+
+Noam's idea, like a chat app's background: our own small line drawings about code and class (a laptop,
+braces, a bug, a cap, a database, "JS", "PY"...) scattered in different sizes and angles over a large
+seamless tile (860 px; 640 px on a phone), behind the cards. The drawing is a mask, so each look colours it:
+faint violet (8.5%) in the light look, chalk (12%) in the dark, with 1.8 px lines (Noam: "a bit more bold" in the dark look). The dark look's tinted boxes are solid
+(mixed with the page's colour), so the drawings never show through a box. `tools/make_doodles.py` makes
+`web/css/doodles.svg` (the same file every time). Maor's notes: "more quiet", then "too evenly spaced, and
+evenly sized".
+
+## The course band's colour (30 Nov 2026)
+
+Each course has its own colour for the band, picked by its id from twelve dark colours (teal, blue,
+violet, rose, rust, green, cyan, purple, red, olive, slate, bronze), each with white text at 5:1 or
+more; the first course keeps the teal. The dark look mixes it with 28% black. `core/courses.js
+courseColor`; the page sets `--course-base`, and `--course` is built from it in each look.

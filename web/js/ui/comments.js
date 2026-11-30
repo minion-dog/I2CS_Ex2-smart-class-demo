@@ -131,7 +131,8 @@ function render(feed, list, user, reactions, onReact, scroll)
         {
             meta.push(el('span', { text: '·' }));
         }
-        items.push(el('div', { class: classes.join(' ') }, [
+        // a private note is hidden while the lecturer's page is in projector mode (on the board): this line takes its place
+        items.push(el('div', { class: classes.join(' '), 'data-hidden': c.visibility === 'private' ? t('projectorHiddenNote') : null }, [
             el('div', { class: 'meta' }, meta),
             el('p', { text: c.text, dir: 'auto' }),
             c.visibility === 'public' && !c.pending ? reactionRow(c.id, reactions.get(c.id), onReact) : null

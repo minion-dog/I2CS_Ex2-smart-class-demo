@@ -19,7 +19,7 @@
 // Each card: the deadline, open the PDF, GitHub link, files and/or a PDF, "Submit",
 // "AI check without submitting", my submission's status, and the AI's review.
 
-import { el, fill, toast, when, notify } from './dom.js';
+import { el, fill, toast, when, notify, ask } from './dom.js';
 import { t, lang } from './i18n.js';
 import { openPdf, openSubmissionPdf } from './pdf-open.js';
 import { initAi, aiReady, aiSource, chat, AI } from '../ai/ai.js';
@@ -30,6 +30,9 @@ import { stripPersonal, removedCount } from '../core/privacy.js';
 import { stillToDo } from '../core/course.js';
 import { withPersonalDue } from '../core/requests.js';
 import { askBox } from './asks.js';
+
+/** The files a submission may hold: a PDF, or code and text (read as text). */
+const WORK_TYPES = '.pdf,application/pdf,text/*,.txt,.md,.java,.py,.c,.h,.cpp,.hpp,.cc,.cs,.js,.mjs,.cjs,.ts,.jsx,.tsx,.html,.css,.json,.xml,.kt,.kts,.swift,.go,.rs,.rb,.php,.sql,.sh,.ipynb,.gradle,.yml,.yaml,.csv';
 
 /** Total size of the text files a student may attach (they are stored with the submission). */
 const MAX_UPLOAD_BYTES = 500 * 1024;
@@ -45,14 +48,16 @@ const TICK_MS = 60000;
  * @param {object} store - data layer
  * @param {{uid:string, email:string}} user - the signed-in student
  * @param {Element} list - where the cards go
- * @param {{shows?:function(object):boolean}} [options] - shows: which assignments the page shows
- *        now (a student in several courses sees one course at a time; decision 64)
+ * @param {{shows?:function(object):boolean, label?:function(object):string}} [options] - shows: which assignments
+ *        the page shows now (a student in several courses picks one, or all of them; decision 64);
+ *        label: the course's name on the card ('' = none: one course is shown)
  * @returns {{redraw:function():void}} redraw: show the cards again after "shows" changed
  */
 export function setupHomework(store, user, list, options = {})
 {
     const cards = new Map();          // assignment id -> {json, node, stops[], tick}
     const shows = options.shows || (() => true);
+    const label = options.label || (() => '');
     let latest = [];                  // every assignment of the student's courses
     initAi(store).catch(() => false);
 
@@ -60,6 +65,15 @@ export function setupHomework(store, user, list, options = {})
     const draw = () =>
     {
         const shown = latest.filter((a) => shows(a) && cards.has(a.id));
+        for (const a of shown)
+        {
+            const tag = cards.get(a.id).node.querySelector('.course-tag');
+            if (tag)
+            {
+                tag.textContent = label(a);         // "all my courses": each card says its course
+                tag.hidden = tag.textContent === '';
+            }
+        }
         fill(list, ...(shown.length > 0 ? shown.map((a) => cards.get(a.id).node)
             : [el('p', { class: 'att-empty', text: t('noAssignments') })]));
     };
@@ -110,12 +124,13 @@ export function setupHomework(store, user, list, options = {})
     function card(a, slot, before)
     {
         const watchers = slot.stops;
-        const repo = el('input', { type: 'url', placeholder: 'https://github.com/…', 'aria-label': t('repoUrl') });
+        const repo = el('input', { type: 'url', dir: 'ltr', placeholder: 'https://github.com/…', 'aria-label': t('repoUrl') });
         if (before)
         {
             repo.value = before.querySelector('input[type=url]').value;
         }
-        const files = el('input', { type: 'file', multiple: true, 'aria-label': t('files') });
+        // a PDF or code / text files: a Word file or a picture would reach the AI as gibberish (red-team review)
+        const files = el('input', { type: 'file', multiple: true, accept: WORK_TYPES, 'aria-label': t('files') });
         const left = el('span', { class: 'badge' });
         const quota = el('p', { class: 'hint' });
         const result = el('div', { class: 'check-out' });
@@ -126,7 +141,23 @@ export function setupHomework(store, user, list, options = {})
         // the card itself, first: the live answers below already mark it "to do" or not
         const node = el('div', { class: 'card hw-card', 'data-todo': stillToDo(a, null, Date.now()) ? '1' : '0' });
         checkBtn.onclick = () => runCheck(a, repo, files, result, checkBtn, busy);
-        submitBtn.onclick = () => submit(a, repo, files, submitBtn, result, checkBtn, busy);
+        submitBtn.onclick = () => submit(a, repo, files, submitBtn, result, checkBtn, busy, resubmitWarning);
+        // a new submission after the grade, or one that turns an on-time submission late: said first
+        // (Maor, 30 Nov 2026, after the red-team review: the old grade stayed on the new work)
+        function resubmitWarning()
+        {
+            const mine = lastRows ? lastRows[0] : null;
+            if (!mine)
+            {
+                return '';
+            }
+            if (mine.grade !== undefined && mine.grade !== null)
+            {
+                return 'resubmitGraded';
+            }
+            const wasOnTime = lateBy(personal(), mine.receivedAt || mine.submittedAt) === 0;
+            return wasOnTime && lateBy(personal(), Date.now()) > 0 ? 'resubmitLate' : '';
+        }
         // "more time, please" (decision 65): a yes gives this student his own deadline
         let ext = null;
         let lastRows = null;
@@ -241,7 +272,7 @@ export function setupHomework(store, user, list, options = {})
         drawDue();
         drawExt();
         [
-            el('div', { class: 'row' }, [el('h2', { class: 'grow', text: a.title }), left]),
+            el('div', { class: 'row' }, [el('h2', { class: 'grow', text: a.title }), el('span', { class: 'chip course-tag', hidden: true }), left]),
             dueLine,
             extBox.node,
             a.pdf ? el('p', {}, [el('button', {
@@ -369,8 +400,9 @@ export function setupHomework(store, user, list, options = {})
      * @param {Element} out - where the review goes
      * @param {HTMLButtonElement} checkButton - the other button (off while the review runs)
      * @param {{running:boolean}} busy - the card's "a review is running"
+     * @param {function():string} [warning] - the key of what to ask before sending again ('' = nothing)
      */
-    async function submit(a, repo, filesInput, button, out, checkButton, busy)
+    async function submit(a, repo, filesInput, button, out, checkButton, busy, warning)
     {
         const picked = await readWork(filesInput);
         if (picked === null)
@@ -386,6 +418,11 @@ export function setupHomework(store, user, list, options = {})
         if (url !== '' && !/^https?:\/\/.+/i.test(url))
         {
             toast(t('repoUrl') + ': https://…', 'warn');
+            return;
+        }
+        const warn = warning ? warning() : '';
+        if (warn !== '' && !await ask(t(warn), t('resubmitYes'), t('cancel')))
+        {
             return;
         }
         button.disabled = true;

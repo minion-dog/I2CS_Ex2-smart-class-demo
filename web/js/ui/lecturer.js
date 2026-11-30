@@ -10,20 +10,20 @@
 // directly - so the same page runs on real Firebase and in demo mode.
 
 import { startPage, setHero } from './page.js';
-import { el, fill, toast, when, setupTabs, download, ask, notify } from './dom.js';
+import { el, fill, toast, when, setupTabs, download, ask, choose, notify } from './dom.js';
 import { t, lang } from './i18n.js';
 import { NoisyQrDisplay } from './qr-display.js';
 import { greyLook, offerStrongCode } from '../core/noisyqr.js';
 import { drawQr } from './join.js';
 import { modeSuffix } from '../data/store.js';
 import { rememberCourse } from '../data/course-scope.js';
-import { MAIN } from '../core/courses.js';
+import { MAIN, courseColor } from '../core/courses.js';
 import { lessonNotes, waitingFirst, withPersonalDue, suggestedDue } from '../core/requests.js';
 import { bindComments } from './comments.js';
 import { LectureRecorder, transcribeUpload } from './recorder.js';
 import { encodePayload, newToken, CODE } from '../core/payload.js';
-import { buildAttendanceSheet, lowAttendance, LOW, STATUS, CHECK } from '../core/sheet.js';
-import { parseCsv, rosterFromRows } from '../core/classlist.js';
+import { buildAttendanceSheet, lowAttendance, attendanceChange, LOW, STATUS, CHECK } from '../core/sheet.js';
+import { parseCsv, rosterFromRows, importPlan, mergeImport } from '../core/classlist.js';
 import { cleanEmail, rosterEntry } from '../core/staff.js';
 import { writeXlsx, readXlsx } from '../core/xlsx.js';
 import { initAi, aiReady, chat } from '../ai/ai.js';
@@ -62,7 +62,11 @@ let rotateTimer = null;
 let countdownTimer = null;
 let recorder = null;
 let attendanceNow = [];
-const askedSame = new Set(); // lessons the "is this the same lesson?" question was answered for
+// Lessons this browser tab started or answered "the same lesson?" for. Kept for the tab's life
+// (sessionStorage): switching the language reloads the page, and the question came back with
+// "end it" as its main button (red-team review, 30 Nov 2026).
+const SAME_KEY = 'smartclass-same';
+const askedSame = new Set(readSame());
 let startedHere = null;      // the lesson this page started itself (no question about it)
 let photo = null;            // the saved class photo of the current session {v, image, boxes, aspect}
 let draft = null;            // the photo being checked {image, aspect, newVersion}
@@ -73,12 +77,16 @@ const ending = new Set();     // lessons this page is ending right now (declared
 const editView = new FaceView($('face-edit-view'), { mode: 'edit', onChange: (b) => { $('face-count').textContent = b.length; } });
 const watchView = new FaceView($('face-watch-view'), { mode: 'watch', onBox: showBoxInfo });
 const watchQuizzes = setupQuizHost(store, () => current,
-    () => $('transcript-box').textContent || (current && current.summary) || '',
-    () => attendanceNow.filter((r) => r.status === STATUS.PRESENT || r.status === STATUS.MANUAL).length,
+    () => (current !== null && sumId === current.id ? $('transcript-box').textContent : '') || (current && current.summary) || '',
+    // the students in class: known only once attendance was taken and closed (decision 63 takes it at the
+    // end). Before that it is 0 = unknown, and a timed question waits for its time (red-team review,
+    // 30 Nov 2026: with 0 registered, a poll closed on every phone after the first answer)
+    () => (current !== null && current.attendanceOpen !== true && Number(current.attendanceOpenedAt) > 0
+        ? attendanceNow.filter((r) => r.status === STATUS.PRESENT || r.status === STATUS.MANUAL).length : 0),
     { blocks: $('quiz-blocks'), title: $('quiz-name'), add: $('quiz-add'), save: $('quiz-save'), now: $('quiz-now'), ai: $('quiz-ai'),
         topic: $('quiz-topic'), list: $('quiz-list'), stage: $('quiz-stage'), presets: $('quiz-presets') });
 // The recorded lesson: transcript file, the numbers, and the lecturer's own report (ui/lesson-report.js).
-const lessonReport = setupLessonReport(store, () => current, () => sessions, {
+const lessonReport = setupLessonReport(store, () => sumLesson(), () => sessions, {
     upload: $('tr-upload'), sample: $('tr-sample'), status: $('rec-status'), make: $('make-coach'),
     talk: $('talk-box'), minutes: $('talk-minutes'), wpm: $('talk-wpm'), fillers: $('talk-fillers'), repeats: $('talk-repeats'),
     tips: $('talk-tips'), card: $('coach-card'), box: $('coach-box'), trendBox: $('coach-trend-box'), trend: $('coach-trend')
@@ -103,6 +111,8 @@ const STAFF_ON = store.kind === 'firebase' && $('staff-card') !== null;
 // course, so nothing on the page can still belong to the one before.
 const COURSE_NEW = 'smartclass-course-new';     // a course was just made: say what comes next
 $('course-bar').hidden = !store.canCourses;
+// the band in the course's own colour (Maor, 30 Nov 2026): a lecturer of several courses sees at once which one this is
+document.documentElement.style.setProperty('--course-base', courseColor(store.course));
 store.watchCourses((list) =>
 {
     if (!list.some((c) => c.id === store.course))
@@ -151,6 +161,12 @@ $('course-new-box').onsubmit = async (e) =>
         $('course-new-name').focus();
         return;
     }
+    // the page moves to the new course: a live lesson of this one stays open, so say it first, as a
+    // switch of course does (red-team review, 30 Nov 2026)
+    if (current !== null && current.endedAt === null && !await ask(t('courseSwitchLive'), t('courseSwitchYes'), t('cancel')))
+    {
+        return;
+    }
     $('course-new-make').disabled = true;
     try
     {
@@ -169,8 +185,13 @@ $('course-new-box').onsubmit = async (e) =>
 //  ENTRY
 // ---------------------------------------------------------------------
 
-setupTabs($('tabs'), (name) =>
+const showTab = setupTabs($('tabs'), (name) =>
 {
+    document.body.dataset.tab = name;       // the band's lesson buttons belong to the lesson tab only
+    if (name === 'summary')
+    {
+        drawSummaryTab();
+    }
     if (name === 'sheet')
     {
         renderSheet();
@@ -324,7 +345,9 @@ async function startLesson(title)
         }
         const id = await store.createSession(title);     // no location: attendance is the live scan
         startedHere = id;
+        rememberSame(id);
         openLive({ id: id, title: title, endedAt: null, startedAt: Date.now() });
+        showTab('live');
     }
     catch (e)
     {
@@ -393,6 +416,8 @@ function showHeroFor(s)
     $('fullscreen').hidden = !isOpen;
     $('close-view').hidden = isOpen;
     $('qr-wrap').closest('.qr-card').hidden = !isOpen;
+    $('live').classList.toggle('ended', !isOpen);
+    drawProjector();
     $('demo-class').hidden = !(DEMO && isOpen);
 }
 
@@ -400,21 +425,75 @@ $('close-view').onclick = () =>
 {
     closeLive();
     $('session-title').value = defaultTitle();
+    showTab('home');
+};
+// the live tab with no lesson on it: the way home, where a lesson starts
+$('no-lesson-home').onclick = () =>
+{
+    showTab('home');
+    $('session-title').focus();
+};
+// the home page during a lesson: one button to it
+$('home-live-go').onclick = () =>
+{
+    const live = openLesson(sessions, Date.now());
+    if (live !== null && (current === null || current.id !== live.id))
+    {
+        openLive(live);
+    }
+    showTab('live');
 };
 
-/** Shortcuts: open the class photo, jump to the question for the class, the recorded lesson, or the sheet. */
-$('act-photo').onclick = openPhoto;
-$('act-quiz').onclick = () =>
+// Projector mode (Maor, 30 Nov 2026, from the red-team review: a student's private note showed on the board
+// with her name). On by default; while a lesson is live it hides the private notes, the requests (they hold
+// personal notes) and the e-mail on top, and messages about a request leave out the name.
+const PROJECTOR_KEY = 'smartclass-projector';      // '0' = this lecturer turned it off on this device
+let projector = true;
+try
 {
-    $('quiz-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    const first = $('quiz-presets').querySelector('button');
-    if (first)
+    projector = localStorage.getItem(PROJECTOR_KEY) !== '0';
+}
+catch (e)
+{
+    // private mode: on, as by default
+}
+
+/** Projector mode on the page: only while the lesson on the screen is live. */
+function drawProjector()
+{
+    const live = current !== null && current.endedAt === null;
+    document.body.classList.toggle('projector', projector && live);
+    $('projector-btn').hidden = !live;
+    $('projector-btn').setAttribute('aria-pressed', String(projector));
+    $('projector-btn').textContent = t(projector ? 'projectorOn' : 'projectorOff');
+}
+
+$('projector-btn').onclick = () =>
+{
+    projector = !projector;
+    try
     {
-        first.focus({ preventScroll: true });
+        localStorage.setItem(PROJECTOR_KEY, projector ? '1' : '0');
     }
+    catch (e)
+    {
+        // kept for this page only
+    }
+    drawProjector();
 };
-$('act-record').onclick = () => $('rec-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
-$('act-export').onclick = () => document.querySelector('[data-tab="sheet"]').click();
+
+/**
+ * A request's message: with the student's name, or without it while the board may show the page.
+ * @param {string} text - the message with the name
+ * @returns {string} what is shown
+ */
+function onBoard(text)
+{
+    return document.body.classList.contains('projector') ? t('projectorToast') : text;
+}
+
+/** The class photo opens from the head of "who registered" (the shortcuts card is gone, 30 Nov 2026). */
+$('act-photo').onclick = openPhoto;
 
 /**
  * The code on the whole screen, for the projector; "Back", a click anywhere or Esc brings the
@@ -536,6 +615,10 @@ async function setAttendance(on)
         current = Object.assign({}, current, fields);
         drawCodeCard();
         toast(t(on ? 'attOpenedToast' : 'attClosedToast'));
+        if (on)
+        {
+            $('fullscreen').scrollIntoView({ behavior: 'smooth', block: 'nearest' });    // its button in sight
+        }
     }
 }
 
@@ -651,21 +734,61 @@ new MutationObserver(() =>
     $('quiz-asked').hidden = $('quiz-list').children.length === 0;
 }).observe($('quiz-list'), { childList: true });
 
+/**
+ * The lessons this tab already answered "the same lesson?" for (or started).
+ * @returns {string[]} lesson ids
+ */
+function readSame()
+{
+    try
+    {
+        const list = JSON.parse(sessionStorage.getItem(SAME_KEY) || '[]');
+        return Array.isArray(list) ? list.filter((x) => typeof x === 'string') : [];
+    }
+    catch (e)
+    {
+        return [];
+    }
+}
+
+/**
+ * Remembers that this tab answered "the same lesson?" for a lesson (or started it).
+ * @param {string} sid - the lesson
+ */
+function rememberSame(sid)
+{
+    askedSame.add(sid);
+    try
+    {
+        sessionStorage.setItem(SAME_KEY, JSON.stringify([...askedSame].slice(-20)));
+    }
+    catch (e)
+    {
+        // private mode: the question may come back after a reload, nothing worse
+    }
+}
+
 // "The same lesson?": asked when the page finds a lesson that is open for a while
 $('still-yes').onclick = () =>
 {
-    askedSame.add(current.id);
+    rememberSame(current.id);
     $('still-open').hidden = true;
 };
 $('still-new').onclick = async () =>
 {
     const old = current;
+    if (!await ask(t('stillNewAsk').replace('{title}', old.title), t('stillNewYes'), t('cancel'), true)
+        || current === null || current.id !== old.id)
+    {
+        return;
+    }
     $('still-new').disabled = true;
     try
     {
         await endLesson(old);
         closeLive();
         $('session-title').value = defaultTitle();
+        showTab('home');
         $('session-title').focus();
     }
     catch (e)
@@ -683,7 +806,7 @@ function openLive(s)
 {
     closeLive();
     current = s;
-    $('no-session').hidden = true;
+    $('no-lesson').hidden = true;
     $('live').hidden = false;
     $('live-title').textContent = s.title + ' · ' + when(s.startedAt);
     const isOpen = s.endedAt === null;
@@ -698,18 +821,13 @@ function openLive(s)
         feed: $('comment-feed'), input: $('comment-text'), send: $('comment-send'), top: $('comments-top')
     }));
     $('comments-live').checked = s.commentsLive !== false;
-    stopWatchers.push(store.watchTranscript(s.id, renderTranscript));
+    showSumLesson(s.id);                // the summary tab follows the lesson that is opened
     markSeen(s.id);
     $('asks-card').hidden = true;
     if (store.canAsk)
     {
         stopWatchers.push(store.watchAsks(s.id, drawAsks));
     }
-    lessonReport.load(s.id);
-    showSummary(s.summary);
-    $('rec-link').value = s.recordingUrl || '';
-    $('rec-link-status').textContent = t('recLinkHint');
-    $('rec-link-status').className = 'hint';
     showKept();
     stopWatchers.push(store.watchPhoto(s.id, showPhoto));
     stopWatchers.push(watchQuizzes(s.id));
@@ -736,9 +854,9 @@ function closeLive()
     }
     stopWatchers = [];
     current = null;
-    lessonReport.reset();
+    drawProjector();
     $('live').hidden = true;
-    $('no-session').hidden = false;
+    $('no-lesson').hidden = false;
     $('hero-actions').hidden = true;
     $('still-open').hidden = true;
     setHero(null);
@@ -853,11 +971,11 @@ function drawAttendanceRows()
             el('td', { class: onPhoto ? 'ok-text' : 'muted', text: onPhoto ? '✓' : '—' }),
             el('td', {}, [el('span', { class: 'badge ' + kind, text: label })]),
             el('td', {}, [el('button', {
-                class: 'secondary small', text: t('remove'),
+                class: 'secondary small', text: t('markAbsent'), 'aria-label': t('markAbsent') + ': ' + name,
                 onclick: async () =>
                 {
                     const sid = current.id;
-                    if (await ask(t('removeAttAsk').replace('{name}', name), t('remove'), t('cancel')))
+                    if (await ask(t('removeAttAsk').replace('{name}', name), t('markAbsent'), t('cancel'), true))
                     {
                         store.setAttendance(sid, r.email, null);
                     }
@@ -933,9 +1051,12 @@ function drawManual()
     const typed = $('manual-search').value.trim().toLowerCase();
     const shown = waiting.filter((r) => typed === '' || (r.first + ' ' + r.last + ' ' + r.first).toLowerCase().includes(typed))
         .sort((a, b) => (a.first + ' ' + a.last).localeCompare(b.first + ' ' + b.last, 'he'));
+    // two students with the same name (two "David Cohen"s): the e-mail tells them apart (review of 30 Nov)
+    const full = (r) => (r.first + ' ' + r.last).trim();
+    const twice = new Set(students.map(full).filter((n, i, all) => all.indexOf(n) !== i));
     fill($('manual-list'), ...shown.map((r) => el('li', {}, [
-        el('span', { class: 'grow', text: r.first + ' ' + r.last }),
-        el('button', { class: 'small', text: t('add'), onclick: () => addByHand(r) })
+        el('span', { class: 'grow' }, [full(r), twice.has(full(r)) ? el('small', { class: 'muted', dir: 'ltr', text: ' · ' + r.email }) : null]),
+        el('button', { class: 'small', text: t('add'), 'aria-label': t('add') + ': ' + full(r) + (twice.has(full(r)) ? ' (' + r.email + ')' : ''), onclick: () => addByHand(r) })
     ])));
     let empty = '';
     if (students.length === 0)
@@ -1165,18 +1286,139 @@ $('comments-xlsx').onclick = async () =>
     }
 };
 
-// -------------------------------------------------------- transcript
+// -------------------------------------------------------- the lesson summary tab
+// The recorded lesson has its own tab (Noam's review, 30 Nov 2026): a lesson picker on top, then
+// three steps. The tab shows the lesson that was opened last on the lesson tab, or the one the
+// lecturer picks here; picking here does not touch the lesson on the board.
+let sumId = null;               // the lesson the summary tab shows
+let sumStops = [];              // its watchers (the transcript)
+let sumText = '';               // its transcript, as shown
+
+/**
+ * The lesson the summary tab shows, fresh from the list.
+ * @returns {?object} lesson, or null
+ */
+function sumLesson()
+{
+    if (sumId === null)
+    {
+        return null;
+    }
+    return sessions.find((s) => s.id === sumId) || (current !== null && current.id === sumId ? current : null);
+}
+
+/**
+ * Shows a lesson in the summary tab: its transcript, numbers, summary, report and link.
+ * @param {?string} sid - the lesson (null: none)
+ */
+function showSumLesson(sid)
+{
+    if (sid === sumId && sumStops.length > 0)
+    {
+        return;
+    }
+    for (const stop of sumStops)
+    {
+        stop();
+    }
+    sumStops = [];
+    sumId = sid;
+    sumText = '';
+    $('transcript-box').textContent = '';
+    lessonReport.reset();
+    const s = sumLesson();
+    if (s === null)
+    {
+        drawSummaryTab();
+        return;
+    }
+    sumStops.push(store.watchTranscript(s.id, renderTranscript));
+    lessonReport.load(s.id);
+    showSummary(s.summary);
+    $('rec-link').value = s.recordingUrl || '';
+    $('rec-link-status').textContent = t('recLinkHint');
+    $('rec-link-status').className = 'hint';
+    $('rec-status').textContent = '';
+    drawSummaryTab();
+}
+
+let sumPicked = '';              // what the picker was drawn from (it is drawn again only when the lessons change)
+
+/** The picker and the card of the summary tab. */
+function drawSummaryTab()
+{
+    const first = current || sessions[0];
+    if (sumLesson() === null && first && first.id !== sumId)
+    {
+        showSumLesson(first.id);        // the lesson open on the lesson tab, else the newest
+        return;
+    }
+    const s = sumLesson();
+    const pick = $('sum-lesson');
+    const options = sessions.map((x) => [x.id, x.title + ' · ' + when(x.startedAt) + (x.endedAt === null ? ' · ' + t('lessonNowBadge') : '')]);
+    const key = JSON.stringify(options);
+    if (key !== sumPicked)
+    {
+        sumPicked = key;
+        fill(pick, ...options.map(([id, text]) => el('option', { value: id, text: text })));
+    }
+    pick.value = s ? s.id : '';
+    pick.hidden = sessions.length === 0;
+    pick.previousElementSibling.hidden = sessions.length === 0;
+    $('sum-none').hidden = sessions.length > 0;
+    $('rec-card').hidden = s === null;
+    if (s === null)
+    {
+        return;
+    }
+    const isOpen = s.endedAt === null;
+    // recording in the browser is for the lesson that is on now; a recording already going on can always be stopped
+    $('rec-start').hidden = recorder !== null || !isOpen;
+    $('rec-stop').hidden = recorder === null;
+    drawSumNeed();
+}
+
+/** The lessons changed: the picker's names, and the shown lesson's summary. */
+function refreshSummaryTab()
+{
+    const s = sumLesson();
+    if (s !== null)
+    {
+        showSummary(s.summary);
+    }
+    if (!$('tab-summary').hidden)
+    {
+        drawSummaryTab();
+    }
+}
+
+$('sum-lesson').onchange = () =>
+{
+    showSumLesson($('sum-lesson').value || null);
+};
+
+/** Step 3 says what it needs: the summary and the report are made from the transcript. */
+function drawSumNeed()
+{
+    const has = sumText.trim() !== '';
+    $('make-summary').disabled = !has;
+    $('make-coach').disabled = !has;
+    $('sum-need').textContent = t(has ? 'sumReady' : 'sumNeedTranscript');
+    $('sum-need').className = has ? 'hint' : 'hint warn-text';
+}
+
 $('rec-start').onclick = async () =>
 {
-    if (!requireAi() || current === null)
+    const s = sumLesson();
+    if (!requireAi() || s === null)
     {
         return;
     }
     try
     {
-        recorder = new LectureRecorder(store, current.id, (s) =>
+        recorder = new LectureRecorder(store, s.id, (msg) =>
         {
-            $('rec-status').textContent = '● ' + s;
+            $('rec-status').textContent = '● ' + msg;
         });
         await recorder.start();
         $('rec-start').hidden = true;
@@ -1185,6 +1427,7 @@ $('rec-start').onclick = async () =>
     }
     catch (e)
     {
+        recorder = null;
         toast(t('error') + ': ' + e.message, 'error');
     }
 };
@@ -1196,24 +1439,25 @@ $('rec-stop').onclick = () =>
         recorder.stop();
         recorder = null;
     }
-    $('rec-start').hidden = false;
     $('rec-stop').hidden = true;
     $('rec-status').textContent = '';
+    drawSummaryTab();
 };
 
 $('rec-upload').onchange = async (ev) =>
 {
     const file = ev.target.files[0];
     ev.target.value = '';
-    if (!file || !requireAi() || current === null)
+    const s = sumLesson();
+    if (!file || !requireAi() || s === null)
     {
         return;
     }
     $('rec-status').textContent = t('working');
     try
     {
-        await transcribeUpload(store, current.id, file);
-        $('rec-status').textContent = '✓';
+        await transcribeUpload(store, s.id, file);
+        $('rec-status').textContent = t('recTranscribed');
     }
     catch (e)
     {
@@ -1223,29 +1467,38 @@ $('rec-upload').onchange = async (ev) =>
 
 $('make-summary').onclick = async () =>
 {
-    if (!requireAi() || current === null)
+    const s = sumLesson();
+    if (s === null)
     {
         return;
     }
     const text = $('transcript-box').textContent.trim();
     if (text === '')
     {
-        toast(t('noSummary'), 'warn');
+        drawSumNeed();                  // the line above the button says what is missing
+        return;
+    }
+    if (!requireAi())
+    {
         return;
     }
     $('rec-status').textContent = t('working');
+    $('sum-need').textContent = t('working');
     try
     {
         // the students' public questions of this lesson go with the transcript (decision 58, an idea of
         // amiramAs, a classmate): the summary answers them, or lists the ones the lesson did not answer
-        const comments = (await once((cb) => store.watchComments(current.id, cb))) || [];
-        const summary = await chat(summaryPrompt(current.title, text, lang(), lessonQuestions(comments)));
-        await store.updateSession(current.id, { summary: summary });
+        const comments = (await once((cb) => store.watchComments(s.id, cb))) || [];
+        const summary = await chat(summaryPrompt(s.title, text, lang(), lessonQuestions(comments)));
+        await store.updateSession(s.id, { summary: summary });
         $('rec-status').textContent = '✓';
+        $('sum-need').textContent = t('sumMade');
+        $('sum-need').className = 'hint ok-text';
     }
     catch (e)
     {
         $('rec-status').textContent = t('error') + ': ' + e.message;
+        drawSumNeed();
     }
 };
 
@@ -1253,7 +1506,8 @@ $('make-summary').onclick = async () =>
 // here, shows with the lesson on every student's course page, next to the summary.
 $('rec-link-save').onclick = async () =>
 {
-    if (current === null)
+    const lesson = sumLesson();
+    if (lesson === null)
     {
         return;
     }
@@ -1269,7 +1523,6 @@ $('rec-link-save').onclick = async () =>
         $('rec-link').focus();
         return;
     }
-    const lesson = current;
     $('rec-link-save').disabled = true;
     try
     {
@@ -1280,7 +1533,7 @@ $('rec-link-save').onclick = async () =>
     }
     catch (e)
     {
-        say('recLinkBad', 'bad');
+        say('recLinkFailed', 'bad');
     }
     $('rec-link-save').disabled = false;
 };
@@ -1293,13 +1546,15 @@ $('rec-link').onkeydown = (ev) =>
 };
 
 /**
- * Shows the transcript pieces.
+ * Shows the transcript pieces of the summary tab's lesson.
  * @param {object[]} pieces - in order
  */
 function renderTranscript(pieces)
 {
-    $('transcript-box').textContent = pieces.map((p) => p.text).join('\n');
-    lessonReport.show($('transcript-box').textContent);
+    sumText = pieces.map((p) => p.text).join('\n');
+    $('transcript-box').textContent = sumText;
+    lessonReport.show(sumText);
+    drawSumNeed();
 }
 
 /**
@@ -1429,7 +1684,7 @@ function tellNewRequests(list)
     }
     if (fresh.length > 0 && !$('photo-dialog').open)
     {
-        toast(t('photoReqToast').replace('{name}', displayName(fresh[0].email)), 'warn');
+        toast(onBoard(t('photoReqToast').replace('{name}', displayName(fresh[0].email))), 'warn');
     }
 }
 
@@ -1573,6 +1828,12 @@ $('face-save').onclick = async () =>
     {
         return;
     }
+    // a new photo asks everyone to mark again: say how many marked the old one (red-team review, 30 Nov 2026)
+    const marked = draft.newVersion && photo !== null ? photoStats(photo.boxes, attendanceNow, photo.v).confirmed : 0;
+    if (marked > 0 && !await ask(t('photoNewAsk').replace('{n}', marked), t('photoNewYes'), t('cancel'), true))
+    {
+        return;
+    }
     $('face-save').disabled = true;
     try
     {
@@ -1659,7 +1920,7 @@ $('photo-forget').onclick = async () =>
         return;
     }
     const lesson = current;
-    if (!await ask(t('photoForgetAsk'), t('photoForget'), t('cancel')) || current === null || current.id !== lesson.id || photo === null)
+    if (!await ask(t('photoForgetAsk'), t('photoForget'), t('cancel'), true) || current === null || current.id !== lesson.id || photo === null)
     {
         return;
     }
@@ -1900,26 +2161,211 @@ async function shrink(file)
 // ---------------------------------------------------------------------
 
 let lastSheet = null;
+let lastAttendance = {};                       // what the sheet on the screen was built from: lesson id -> e-mail -> record
+const SHEET_FIRST = 4;                         // first name, last name, ID, e-mail; then a column per lesson, then the total
 
-/** Builds the sheet from all sessions and shows it. */
+/** Builds the sheet from all sessions and shows it. Each lesson's cell is a button: was he there? */
 async function renderSheet()
 {
     roster = await store.listRoster();
     const attendance = await store.loadAttendance(sessions.map((s) => s.id));
+    lastAttendance = attendance;
     lastSheet = buildAttendanceSheet(roster, sessions, attendance);
-    const head = el('tr', {}, lastSheet.header.map((h) => el('th', { text: String(h) })));
-    const rows = lastSheet.rows.map((r) => el('tr', {}, r.map((c) => el('td', { class: String(c), text: String(c) }))));
-    // under the students: registered / people in the photo / check, per lecture
-    const check = lastSheet.summary.map((r) => el('tr', {}, r.map((c) =>
-        el('td', { class: c === CHECK.MISMATCH ? 'mismatch' : '', text: String(c) }))));
+    // On the screen (the Excel file keeps its own order, for Moodle): the name, the total, the lessons
+    // newest first, then the ID and the e-mail (Maor, 30 Nov 2026, after the red-team review: on a
+    // phone, and with many lessons, the marks were off the screen behind the ID and the e-mail)
+    const n = lastSheet.lessons.length;
+    const order = [...Array(n).keys()].reverse();
+    const head = el('tr', {}, [
+        el('th', { text: t('colName') }), el('th', { text: t('sheetTotal') }),
+        ...order.map((k) => el('th', { class: 'lesson', 'data-sid': lastSheet.lessons[k], text: String(lastSheet.header[SHEET_FIRST + k]) })),
+        el('th', { text: t('studentId') }), el('th', { text: t('email') })
+    ]);
+    const rows = lastSheet.rows.map((r) => el('tr', { 'data-find': [r[0], r[1], r[2], r[3]].join(' ').toLowerCase() }, [
+        el('td', { class: 'name', text: (String(r[0]) + ' ' + String(r[1])).trim() || String(r[3]) }),
+        el('td', { class: 'total', text: String(r[SHEET_FIRST + n]) }),
+        ...order.map((k) =>
+        {
+            const mark = String(r[SHEET_FIRST + k]);
+            return el('td', { class: 'cell ' + mark }, [sheetCell(r, lastSheet.lessons[k], mark)]);
+        }),
+        el('td', { class: 'mono', text: String(r[2]) }),
+        el('td', { class: 'mono', text: String(r[3]) })
+    ]));
+    // under the students: registered / people in the photo / check, per lecture (the label is the file's 4th column)
+    const label = { [CHECK.REGISTERED]: t('sheetRegistered'), [CHECK.IN_PHOTO]: t('sheetInPhoto'), [CHECK.RESULT]: t('sheetCheck') };
+    const check = lastSheet.summary.map((r) => el('tr', {}, [
+        el('td', { class: 'name', text: label[r[3]] || String(r[3]) }),
+        el('td', {}),
+        ...order.map((k) =>
+        {
+            const c = r[SHEET_FIRST + k];
+            return el('td', { class: c === CHECK.MISMATCH ? 'mismatch' : '', 'data-sid': lastSheet.lessons[k],
+                text: c === CHECK.MISMATCH ? t('sheetMismatch') : String(c) });
+        }),
+        el('td', {}), el('td', {})
+    ]));
     fill($('sheet-table'), el('thead', {}, [head]), el('tbody', {}, rows), el('tfoot', {}, check));
+    findInSheet();
     // "needs attention" above the table (an idea of Tzoofe, a classmate): from the fourth lesson on
     const low = lowAttendance(lastSheet);
-    const lessons = lastSheet.header.length - 5;
-    $('sheet-low').hidden = lessons < LOW.MIN_LESSONS || lastSheet.rows.length === 0;
+    $('sheet-low').hidden = n < LOW.MIN_LESSONS || lastSheet.rows.length === 0;
     $('sheet-low').classList.toggle('warn', low.length > 0);
     $('sheet-low').textContent = low.length === 0 ? t('lowNone')
         : t('lowAttendance').replace('{list}', low.map((s) => s.name + ' ' + s.attended + '/' + s.of).join(' · '));
+}
+
+/** The search over the sheet (Maor, 30 Nov 2026): a name, an ID or an e-mail; the rest of the rows hide. */
+function findInSheet()
+{
+    const words = $('sheet-find').value.trim().toLowerCase();
+    let shown = 0;
+    for (const tr of $('sheet-table').querySelectorAll('tbody tr'))
+    {
+        tr.hidden = words !== '' && !tr.dataset.find.includes(words);
+        shown += tr.hidden ? 0 : 1;
+    }
+    $('sheet-found').textContent = words === '' ? '' : t('sheetFound').replace('{n}', shown);
+}
+$('sheet-find').addEventListener('input', findInSheet);
+
+/**
+ * One lesson's cell of the sheet: V, M or empty, as a button that asks "was he there?".
+ * @param {(string|number)[]} row - the student's row of the sheet
+ * @param {string} sid - the lesson of this column
+ * @param {string} mark - 'V', 'M' or ''
+ * @returns {HTMLElement} the button
+ */
+function sheetCell(row, sid, mark)
+{
+    const email = String(row[3]);
+    const name = (String(row[0]) + ' ' + String(row[1])).trim() || email;
+    const lesson = sessions.find((s) => s.id === sid);
+    const state = { V: 'present', M: 'manual' }[mark] || 'absent';
+    return el('button', {
+        type: 'button', class: 'sheet-cell', 'data-sid': sid, 'data-email': email, 'data-state': state,
+        'aria-label': name + ' · ' + (lesson ? lesson.title : '') + ': ' + t({ present: 'cellIsScanned', manual: 'cellIsManual', absent: 'cellIsAbsent' }[state]),
+        title: t('cellChange'),
+        onclick: () => editCell(name, sid, email)
+    }, [SHEET_MARK[mark] || '·']);
+}
+
+/** On the screen a sign instead of a letter (Noam, 30 Nov: "instead of V an emoji"); the Excel file keeps V and M. */
+const SHEET_MARK = Object.freeze({ V: '✅', M: '✍️' });
+
+/**
+ * The lecturer's answer for one student in one lesson (Maor, 30 Nov 2026: "as a teacher I
+ * should be able to change someone's status if he was there or no"): a box with what is so
+ * now and two answers. "Was there" marks him by hand, and answers his waiting "I was there"
+ * with the same write; "was not there" takes his registration off, a scan too.
+ * @param {string} name - the student's name
+ * @param {string} sid - the lesson
+ * @param {string} email - the student
+ */
+async function editCell(name, sid, email)
+{
+    const lesson = sessions.find((s) => s.id === sid);
+    const title = lesson ? lesson.title : '';
+    const rec = (lastAttendance[sid] || {})[email] || null;
+    const marked = !attendanceChange(rec, true).change;
+    let now = t('cellNone');
+    if (rec && rec.status === STATUS.PRESENT)
+    {
+        now = t('cellScanned').replace('{time}', rec.scannedAt ? when(rec.scannedAt) : '');
+    }
+    else if (rec && rec.status === STATUS.MANUAL)
+    {
+        now = t('cellManual');
+    }
+    const picked = await choose({
+        title: name + ' · ' + title + (lesson ? ' (' + when(lesson.startedAt) + ')' : ''),
+        text: now,
+        options: [
+            { value: 'present', text: t('cellPresent'), now: marked },
+            { value: 'absent', text: t('cellAbsent'), now: !marked, danger: marked }      // it deletes a registration: no main-button look
+        ],
+        nowWord: t('cellNow'),
+        close: t('close')
+    });
+    if (picked === null)
+    {
+        return;
+    }
+    const change = attendanceChange(rec, picked === 'present');
+    if (!change.change)
+    {
+        return;
+    }
+    try
+    {
+        const asked = change.write === STATUS.MANUAL ? await waitingAsk(sid, email) : null;
+        if (asked)
+        {
+            await store.answerAsk(sid, asked, true);         // his "I was there" is answered by the same mark
+        }
+        else
+        {
+            await store.setAttendance(sid, email, change.write);
+        }
+        toast(t(change.write === null ? 'cellMarkedAbsent' : 'cellMarkedPresent').replace('{name}', name).replace('{lesson}', title));
+    }
+    catch (e)
+    {
+        toast(t('error') + ': ' + e.message, 'error');
+        return;
+    }
+    await renderSheet();
+    const again = Array.from(document.querySelectorAll('#sheet-table .sheet-cell'))
+        .find((b) => b.dataset.sid === sid && b.dataset.email === email);
+    if (again)
+    {
+        again.classList.add('changed');
+        again.focus({ preventScroll: true });
+    }
+}
+
+/**
+ * The student's request "I was there" that waits in a lesson, if any: from the home page's
+ * cards when the lesson has one, otherwise one look at the lesson's requests.
+ * @param {string} sid - the lesson
+ * @param {string} email - the student
+ * @returns {Promise<?object>} the waiting request, or null
+ */
+async function waitingAsk(sid, email)
+{
+    if (!store.canAsk)
+    {
+        return null;
+    }
+    const known = feedData.get(sid);
+    const list = known ? known.asks : await firstAnswer((cb) => store.watchAsks(sid, cb));
+    return (list || []).find((r) => r.email === email && r.status === 'pending') || null;
+}
+
+/**
+ * The first answer of a watch; then the watch stops. After 3 seconds with no answer: [].
+ * @param {function(function(*):void):function():void} watch - starts the watch, returns its stop
+ * @returns {Promise<*>} the first answer
+ */
+function firstAnswer(watch)
+{
+    return new Promise((resolve) =>
+    {
+        let stop = null;
+        let done = false;
+        const finish = (value) =>
+        {
+            if (done)
+            {
+                return;
+            }
+            done = true;
+            resolve(value);
+            setTimeout(() => stop && stop(), 0);     // a store may answer before watch() returned its stop
+        };
+        stop = watch(finish);
+        setTimeout(() => finish([]), 3000);
+    });
 }
 
 $('sheet-refresh').onclick = renderSheet;
@@ -1968,6 +2414,7 @@ $('course-save').onclick = async () =>
 $('roster-file').onchange = async (ev) =>
 {
     const file = ev.target.files[0];
+    ev.target.value = '';               // the same file can be picked again after "cancel"
     if (!file)
     {
         return;
@@ -1983,12 +2430,33 @@ $('roster-file').onchange = async (ev) =>
         {
             rows = parseCsv(await file.text());
         }
-        const entries = rosterFromRows(rows);
+        const fresh = rosterFromRows(rows);
+        const old = await store.listRoster();
+        const plan = importPlan(old, fresh);
+        // what the file changes, before anything is saved; "add and update" keeps everyone else
+        // (a student missing from the file keeps his place and his attendance in the sheet)
+        const names = (list) => list.slice(0, 5).map((e) => (e.first + ' ' + e.last).trim() || e.email).join(', ') + (list.length > 5 ? '…' : '');
+        const picked = old.length === 0 ? 'replace' : await choose({
+            title: t('importTitle').replace('{file}', file.name),
+            text: t('importSummary').replace('{s}', plan.students).replace('{t}', plan.staff).replace('{a}', plan.added.length)
+                .replace('{k}', plan.kept.length) + (plan.missing.length > 0 ? ' ' + t('importMissing').replace('{n}', plan.missing.length).replace('{names}', names(plan.missing)) : ''),
+            options: [
+                { value: 'merge', text: t('importMerge') },
+                { value: 'replace', text: t('importReplace').replace('{n}', plan.missing.length), danger: plan.missing.length > 0 }
+            ],
+            nowWord: '',
+            close: t('cancel')
+        });
+        if (picked === null)
+        {
+            return;
+        }
+        const entries = picked === 'merge' ? mergeImport(old, fresh) : fresh;
         await store.saveRoster(entries);
         roster = entries;
         drawAttendanceRows();
         renderRoster();
-        toast('✓ ' + entries.length);
+        toast('✓ ' + t('importDone').replace('{a}', plan.added.length).replace('{n}', entries.filter((e) => !e.staff).length));
     }
     catch (e)
     {
@@ -2016,7 +2484,7 @@ async function renderRoster()
  */
 async function removeFromRoster(email)
 {
-    if (!await ask(t('removeAsk') + '\n' + email, t('remove'), t('cancel')))
+    if (!await ask(t('removeAsk') + '\n' + email, t('remove'), t('cancel'), true))
     {
         return;
     }
@@ -2109,7 +2577,7 @@ async function addLecturer()
  */
 async function removeLecturer(email)
 {
-    if (!await ask(t('staffRemoveAsk') + '\n' + email, t('remove'), t('cancel')))
+    if (!await ask(t('staffRemoveAsk') + '\n' + email, t('remove'), t('cancel'), true))
     {
         return;
     }
@@ -2401,6 +2869,7 @@ function followExtensions()
                 }
                 d.json = json;
                 d.list = list;
+                drawInbox();
                 fill($('a-list'), ...assignments.map(assignmentRow));
                 if (currentAssignment !== null && currentAssignment.id === a.id)
                 {
@@ -2522,6 +2991,23 @@ function timingBadge(a, s)
 }
 
 /**
+ * "His own deadline: 06.12, 23:59" next to a submission of a student who got more time, so
+ * a submission after the class's date that says "on time" explains itself (review of 30 Nov).
+ * @param {object} a - assignment
+ * @param {string} email - the student
+ * @returns {?Element} the badge, or null
+ */
+function ownDeadline(a, email)
+{
+    const mine = withPersonalDue(a, extOf(a.id, email));
+    if (!mine.extended)
+    {
+        return null;
+    }
+    return el('span', { class: 'badge manual', text: t('ownDue') + ': ' + when(dueMs(mine)) });
+}
+
+/**
  * Builds the card of one submission: when, link and files, grade and feedback.
  * @param {object} s - submission
  * @returns {Element} card
@@ -2536,6 +3022,9 @@ function submissionCard(s)
         el('div', { class: 'meta' }, [
             el('b', { text: displayName(s.email) }),
             timingBadge(currentAssignment, s),
+            ownDeadline(currentAssignment, s.email),
+            // sent again after the grade: the grade below belongs to the earlier work (30 Nov 2026)
+            s.gradedAt && sentAt(s) > s.gradedAt ? el('span', { class: 'badge over', text: t('resubmittedAfterGrade') }) : null,
             el('span', { text: when(sentAt(s)) })
         ]),
         safeLink(s.repoUrl),
@@ -2551,10 +3040,18 @@ function submissionCard(s)
             class: 'small', text: t('save'),
             onclick: async () =>
             {
-                await store.updateSubmission(currentAssignment.id, s.email, {
-                    grade: grade.value === '' ? null : Number(grade.value), feedback: feedback.value.trim()
-                });
-                toast('✓');
+                try
+                {
+                    await store.updateSubmission(currentAssignment.id, s.email, {
+                        grade: grade.value === '' ? null : Number(grade.value), feedback: feedback.value.trim(),
+                        gradedAt: grade.value === '' ? null : Date.now()
+                    });
+                    toast('✓ ' + t('gradeSaved'));
+                }
+                catch (e)
+                {
+                    toast(t('error') + ': ' + e.message, 'error');      // never a "saved" that was not
+                }
             }
         })])
     ]);
@@ -2596,7 +3093,7 @@ function announceRequests(list, where, title, first)
             if (!first)
             {
                 const name = roster.some((x) => x.email === r.email) ? displayName(r.email) : r.name || r.email;
-                notify(t(where === 'ask' ? 'notifyAsk' : 'notifyExt').replace('{name}', name).replace('{title}', title));
+                notify(onBoard(t(where === 'ask' ? 'notifyAsk' : 'notifyExt').replace('{name}', name).replace('{title}', title)));
             }
         }
     }
@@ -2692,12 +3189,69 @@ function renderPastSessions()
     drawFeedSoon();
 }
 
+/**
+ * Everything that waits for the lecturer, on the home page (Maor, 30 Nov 2026: one place to
+ * see and answer it, also while a lesson is live): the requests to be marked of the recent
+ * lessons (answered right here), and the requests for more time (opened in their assignment,
+ * where the new date is chosen). The home tab shows how many wait.
+ */
+function drawInbox()
+{
+    const items = [];
+    for (const s of sessions.slice(0, FEED_MAX))
+    {
+        const d = feedData.get(s.id);
+        for (const r of d ? d.asks.filter((x) => x.status === 'pending') : [])
+        {
+            items.push({ at: r.at || 0, node: el('li', { class: 'inbox-item' }, [
+                el('span', { class: 'grow' }, [
+                    el('b', { text: '🙋 ' + displayName(r.email) }), ' · ', el('span', { text: t('inboxAsk').replace('{title}', s.title) }),
+                    r.note ? el('span', { class: 'ask-note', dir: 'auto', text: '“' + r.note + '”' }) : null
+                ]),
+                el('span', { class: 'row ask-actions' }, [
+                    el('button', { type: 'button', class: 'small', text: t('askApprove'), onclick: () => answerAsk(r, true, s.id) }),
+                    el('button', { type: 'button', class: 'secondary small', text: t('askDecline'), onclick: () => answerAsk(r, false, s.id) })
+                ])
+            ]) });
+        }
+    }
+    for (const a of assignments)
+    {
+        const d = extData.get(a.id);
+        for (const r of d ? d.list.filter((x) => x.status === 'pending') : [])
+        {
+            items.push({ at: r.at || 0, node: el('li', { class: 'inbox-item' }, [
+                el('span', { class: 'grow' }, [
+                    el('b', { text: '⏳ ' + displayName(r.email) }), ' · ', el('span', { text: t('inboxExt').replace('{title}', a.title) }),
+                    r.note ? el('span', { class: 'ask-note', dir: 'auto', text: '“' + r.note + '”' }) : null
+                ]),
+                el('button', { type: 'button', class: 'secondary small', text: t('inboxOpen'), onclick: () =>
+                {
+                    showTab('assignments');
+                    openAssignment(a);
+                } })
+            ]) });
+        }
+    }
+    items.sort((x, y) => x.at - y.at);              // the one waiting longest first
+    $('inbox-card').hidden = items.length === 0;
+    fill($('inbox-list'), ...items.map((x) => x.node));
+    $('home-count').hidden = items.length === 0;
+    $('home-count').textContent = String(items.length);
+    $('home-count').setAttribute('aria-label', t('inboxCount').replace('{n}', items.length));
+}
+
 /** The home page: a card per lesson (newest first) with its lit notes, then the older lessons. */
 function drawFeed()
 {
     $('past-box').hidden = sessions.length === 0;
     const seen = seenTimes();
     const live = openLesson(sessions, Date.now());
+    // a lesson is open: the home page says so, with the way to it; a new lesson waits until it ends
+    $('home-live').hidden = live === null;
+    $('home-live-text').textContent = live === null ? '' : t('homeLive').replace('{title}', live.title);
+    $('new-lesson-card').hidden = live !== null;
+    drawInbox();
     fill($('past-sessions'), ...sessions.slice(0, FEED_MAX).map((s) =>
     {
         const d = feedData.get(s.id) || { comments: [], asks: [] };
@@ -2707,7 +3261,11 @@ function drawFeed()
         const isLive = live !== null && live.id === s.id;
         return el('button', {
             type: 'button', class: 'feed-card' + (isLive ? ' live' : '') + (n.waiting > 0 ? ' needs' : ''), 'data-sid': s.id,
-            onclick: () => openLive(sessions.find((x) => x.id === s.id) || s)
+            onclick: () =>
+            {
+                openLive(sessions.find((x) => x.id === s.id) || s);
+                showTab('live');
+            }
         }, [
             el('span', { class: 'feed-top' }, [
                 el('span', { class: 'feed-name' }, [el('b', { text: s.title }), el('small', { text: when(s.startedAt) })]),
@@ -2728,7 +3286,11 @@ function drawFeed()
     fill($('older-sessions'), ...older.map((s) => el('li', {}, [
         el('span', { class: 'grow', text: s.title }),
         el('span', { class: 'muted', text: when(s.startedAt) }),
-        el('button', { class: 'secondary small', text: t('openLesson'), onclick: () => openLive(s) })
+        el('button', { class: 'secondary small', text: t('openLesson'), onclick: () =>
+        {
+            openLive(s);
+            showTab('live');
+        } })
     ])));
 }
 
@@ -2764,15 +3326,15 @@ function drawAsks(list)
  * @param {object} r - the request
  * @param {boolean} ok - mark him
  */
-async function answerAsk(r, ok)
+async function answerAsk(r, ok, sid = current === null ? null : current.id)
 {
-    if (current === null)
+    if (sid === null)
     {
         return;
     }
     try
     {
-        await store.answerAsk(current.id, r, ok);
+        await store.answerAsk(sid, r, ok);
         toast(ok ? '✓ ' + t('askApprovedToast') : t('askDeclinedToast'));
     }
     catch (e)
@@ -2842,18 +3404,26 @@ function requireAi()
 // first drawing before the rest of this file was ready (a page reloaded in the middle of
 // a lesson then showed an empty list).
 
+let landed = false;              // the first list of lessons arrived (the page chose its first tab)
 store.watchSessions((all) =>
 {
     // a practice lesson belongs to a student trying the demo on this device: not the lecturer's
     const list = all.filter((s) => !s.practice);
     sessions = list;
     renderPastSessions();
+    refreshSummaryTab();
     forgetOldPhotos(list);
     endLeftOpen(list);
     const open = openLesson(list, Date.now());
+    const first = !landed;
+    landed = true;
     if (current === null && open)
     {
         openLive(open);
+        if (first)
+        {
+            showTab('live');            // the page was opened during a lesson: the lesson first
+        }
     }
     else if (current !== null)
     {
@@ -2862,7 +3432,6 @@ store.watchSessions((all) =>
         {
             const justEnded = current.endedAt === null && fresh.endedAt !== null;
             current = fresh;
-            showSummary(fresh.summary);
             drawCodeCard();
             if (justEnded)
             {

@@ -6,29 +6,29 @@ One website for a physical lesson, with the five features of the assignment:
 
 | Feature | What works |
 |---|---|
-| Attendance | A lesson in two steps: a plain join code from the start, and "Take attendance" when the lecturer chooses (one class photo, then a flickering code that a photo cannot copy); "registered 38 · in the photo 32"; "You are registered" pops up and takes the student home; each student marks himself and is never held by the site; the lecturer adds a student by his name, and a student who missed the code asks to be marked, with a note; an Excel sheet with a mismatch mark per lesson and "needs attention" under 70% |
+| Attendance | A lesson in two steps: a plain join code from the start, and "Take attendance" when the lecturer chooses (one class photo, then a flickering code that a photo cannot copy); "registered 38 · in the photo 32"; "You are registered" pops up and takes the student home; each student marks himself and is never held by the site; the lecturer adds a student by his name, and a student who missed the code asks to be marked, with a note; an Excel sheet with a mismatch mark per lesson and "needs attention" under 70%, where a click on a student's lesson changes his attendance ("was there" / "was not there") |
 | Comments | With a name or without, for everyone or for the lecturer, during the lesson or only after it; 👍 "me too", and the lecturer can show the most 👍 first; an Excel file |
-| Polls | One tap on a ready question; closes after two minutes; live counts on the board |
+| Polls | One tap on a ready question; closes after two minutes; live counts on the board; after the lesson each question keeps its results, and the AI says in one sentence what to explain again |
 | Recorded lesson | Zoom's text file in; a short summary for students that also answers the questions they wrote in the lesson, and a one-screen report for the lecturer out; pace and filler words counted with no AI; the recording's link on the students' course page |
 | Homework | The lecturer gives a PDF and a date; every submission gets the AI's review, kept for the student only, with no grade, compared with the class without names; the student's ID, e-mail, phone and name are taken out before the AI reads the work; a student asks for more time with a note, and a yes gives him his own deadline |
-| The student's home page | Where he lands after the scan: his attendance in every lesson, each lesson's recording, summary, transcript and questions, and the assignments; a chip per course when he is in several |
-| The lecturer's home page | One feed of his lessons, a card each, with notes that light up when something waits (a request, new questions, new private notes); a course bar for a lecturer of several courses |
+| The student's home page | Where he lands after the scan: his attendance in every lesson, each lesson's recording, summary, transcript and questions, and the assignments; all his courses together when he is in several (a chip shows one) |
+| The lecturer's home page | A tab of its own: "Waiting for you" (every request, answered there), a new lesson, and one feed of his lessons, a card each, with notes that light up when something waits; a course bar for a lecturer of several courses; projector mode keeps private notes and requests off the board during a live lesson |
 
 ## 2. How we know it works
 
 | Check | Result |
 |---|---|
-| Logic tests | 151 of 151 |
+| Logic tests | 156 of 156 |
 | Rules tests, including 40 automatic students at once | 23 of 23 |
 | The real store and Firebase's rules on Google's own emulator (a whole lesson with ten accounts, every cheat, requests and a second course) | 264 checks on GitHub |
 | The live site's real mode on four devices, Google replaced by stand-ins | 19 of 19 checks |
-| Automatic lessons in a real browser (a lecturer and students, the camera replaced by a picture of the board) | 84 of 84 checks |
+| Automatic lessons in a real browser (a lecturer and students, the camera replaced by a picture of the board) | 85 of 85 checks |
 | One day with two lessons on separate devices and the real local server | 19 of 19 checks |
-| The class photo pop-up, the home pages, the AI's review (no ID reaches the AI), requests, more time, several courses | 48 of 48 checks |
+| The class photo pop-up, the home pages, the AI's review (no ID reaches the AI), requests, more time, several courses, the summary tab, the sheet | 66 of 66 checks |
 | Every control on a phone-size screen can be reached | 33 of 33 checks |
 | An update of the site in a browser that still holds the old version | 4 of 4 checks |
 | Thirty planted bugs | 30 of 30 caught |
-| Accessibility check (axe-core, WCAG 2.2 A and AA), 17 screens in two looks | 34 screens, 0 violations |
+| Accessibility check (axe-core, WCAG 2.2 A and AA), 19 screens in two looks | 38 screens, 0 violations |
 | A photo, joined photos, a film sent to a friend | Never registered |
 | Real phones | The scanner reads the code; a normal camera sees blur |
 
@@ -49,6 +49,7 @@ Details: [testing strategy](08_TESTING_STRATEGY.md).
 | A website and an Android app | A website | Twice the code for no requirement |
 | One code from the start of the lesson; a button on the board that showed what a photo of it gives; a live ticket on the phones (30 Nov, morning) | A join code from the start and the attendance code when the lecturer takes attendance; the photo test moved to the presentation; the live ticket taken out | Maor used the site at noon: joining and registering are two things; the board should show the code and what to do; the ticket "looks bad and does nothing that actually helps" |
 | One course; a list of earlier lessons | Several courses (a Decorator over the store); a feed of lesson cards with lit notes; requests with a note | "A teacher can also teach more than one course"; the lecturer sees where something waits without opening every lesson |
+| Attendance changed only inside its lesson ("+ Add by hand", "Remove") | Also from the sheet: a lesson's cell asks "was he there?" (decision 68) | Maor, 30 Nov: "as a teacher I should be able to change someone's status if he was there or no"; the sheet is where a lecturer looks at attendance |
 
 The full list, with dates and costs: [decision log](11_DECISIONS.md).
 
@@ -57,9 +58,9 @@ The full list, with dates and costs: [decision log](11_DECISIONS.md).
 - **A student in the room can still help a friend cheat** by showing him the code live on a video call that keeps the flicker. The friend then has no box to mark in the class photo, and the lecturer sees "registered 38 · in the photo 37".
 - **The flicker is not pleasant to look at.** It is on the board for the attendance minute only, and the lecturer can switch to a gentler one: black squares on a dark grey ground, a step of 6.5% of white, so by WCAG 2.3.1 it is not a flash (decisions 55 and 56); if few students register with it, the board offers the strong code (decision 57). Before it: grey on white (decision 36), which real phones did not read, then yellow on pale yellow and blue on a softer blue (decisions 51 and 53), which Maor's phone saw as one flat colour: a phone's camera smooths small differences of colour, and sees brightness best. The gentle code was read by the simulated colour camera and by a real browser, not yet by real phones in a real class; until then black is the default. We did not test it with people who are sensitive to flicker; a student who should not look at it tells the lecturer and is added by hand.
 - **The count of people is not exact.** Faces that look down are missed; the lecturer taps to add them. A difference of up to 3% is not a mismatch.
-- **The real system is one day old.** Since 29 Nov the live site is the real system (Google sign-in, Firebase). Its rules run on Google's emulator on every push; a full class of real phones on it was not tried yet. The AI runs through our Cloudflare Worker since 30 Nov (afternoon): it refuses a request with no sign-in, and its first real answers on the live site are still to be tried ([setup guide](SETUP_HE.md)).
+- **The real system is one day old.** Since 29 Nov the live site is the real system (Google sign-in, Firebase). Its rules run on Google's emulator on every push; a full class of real phones on it was not tried yet. The AI runs through our Cloudflare Worker since 30 Nov (afternoon): it refuses a request with no sign-in, and it answered a signed-in lecturer from the live site; a whole lesson's summary and a student's check were not yet run there ([setup guide](SETUP_HE.md)).
 - **One phone, one student is a light lock.** A cleared browser or a private window gives a phone a new number; the class photo is the stronger check.
-- **The rules of 30 Nov must be published.** Courses and requests need the new `firestore.rules` in the Firebase console (tested on Google's emulator on every push); until then those two buttons fail with a clear error.
+- **Rules are published by hand.** Every change of `firestore.rules` must be published in the Firebase console (the rules of 30 Nov, for courses and requests, were published that afternoon); the emulator on GitHub tests the file, not what is published.
 - **The new AI requests of 28 Nov** (summary with chapter times, the lecturer's report, the student's check) were tested with faked answers and not yet with the real AI.
 - **Courses share one site.** All lecturers see all courses, and the rules know a student of the site, not of a course. No groups inside a course.
 - **The checker's batch check** of a whole class's repositories was asked for in a lecture and is not built.

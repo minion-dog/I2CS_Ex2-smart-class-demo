@@ -4,13 +4,13 @@
 // Runs the real pages in demo mode and lets axe-core (the open-source checker that browsers'
 // own tools use) test each screen against the WCAG 2.0, 2.1 and 2.2 rules of levels A and AA
 // that a program can check: contrast, names of buttons and fields, roles, the language of
-// the page, and more. Seventeen screens: the sign-in page on a phone; the lecturer's new lesson,
+// the page, and more. Eighteen screens: the sign-in page on a phone; the lecturer's new lesson,
 // a lesson with its join code, taking attendance (the photo as step 1), a live lesson with a
 // full class, the class photo, the
 // sheet, the class list and the assignments; the student's lesson before and after the scan,
 // "You are registered" and his home page; since 30 Nov a student's "I was there" with its note
-// and the request waiting, the lecturer's home with a lit note and the new-course form, and the
-// request in the lesson. Each in the light and in the dark look.
+// and the request waiting, the lecturer's home with a lit note and the new-course form, the
+// request in the lesson, and the sheet's "was he there?" box. Each in the light and in the dark look.
 // The mouse stays where the last click left it, as a person's does (that is how the check
 // found dark writing on dark violet under the mouse, 30 Nov 2026).
 //
@@ -103,7 +103,7 @@ async function check(page, name, found)
 }
 
 /**
- * Goes through the seventeen screens in one look.
+ * Goes through the nineteen screens in one look.
  * @param {object} browser - Chromium
  * @param {string} base - the site's address
  * @param {'light'|'dark'} look - the phone's light or dark setting (the site follows it)
@@ -144,9 +144,14 @@ async function screens(browser, base, look, found)
     await L.waitForSelector('#photo-dialog[open]');
     await check(L, 'lecturer: the class photo' + tag, found);
     await L.click('#photo-close');
-    for (const tab of ['sheet', 'roster', 'assignments'])
+    for (const tab of ['summary', 'sheet', 'roster', 'assignments'])
     {
         await L.click('[data-tab="' + tab + '"]');
+        if (tab === 'summary')
+        {
+            await L.click('#tr-sample');            // the steps with a transcript: the numbers and the two buttons
+            await L.waitForSelector('#talk-box:not([hidden])');
+        }
         await check(L, 'lecturer: tab ' + tab + tag, found);
     }
 
@@ -211,6 +216,13 @@ async function screens(browser, base, look, found)
     await L.click('#past-sessions .feed-card[data-sid="' + away.sid + '"]');
     await L.waitForSelector('#asks-card:not([hidden])');
     await check(L, 'lecturer: a request to be marked, in the lesson' + tag, found);
+    // decision 68: a lesson's cell of the sheet asks "was he there?"
+    await L.click('[data-tab="sheet"]');
+    await L.waitForSelector('#sheet-table tbody .sheet-cell');
+    await L.click('#sheet-table tbody .sheet-cell[data-state="absent"]');
+    await L.waitForSelector('dialog.choose[open]');
+    await check(L, 'lecturer: changing a student\'s attendance in the sheet' + tag, found);
+    await L.keyboard.press('Escape');
     await ctx.close();
 }
 

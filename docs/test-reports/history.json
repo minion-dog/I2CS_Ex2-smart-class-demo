@@ -1,5 +1,103 @@
 [
  {
+  "when": "2026-11-30 13:18",
+  "code": "266abd3+",
+  "seconds": 3709.114,
+  "warnings": 0,
+  "suites": [
+   {
+    "key": "logic",
+    "total": 150,
+    "pass": 150,
+    "seconds": 133.623,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "server",
+    "total": 23,
+    "pass": 23,
+    "seconds": 1.151,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "realstore",
+    "total": 146,
+    "pass": 146,
+    "seconds": 0.164,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "browser",
+    "total": 84,
+    "pass": 84,
+    "seconds": 76.09,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "devices",
+    "total": 19,
+    "pass": 19,
+    "seconds": 25.817,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "realmode",
+    "total": 19,
+    "pass": 19,
+    "seconds": 12.527,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "course",
+    "total": 48,
+    "pass": 48,
+    "seconds": 14.687,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "reach",
+    "total": 33,
+    "pass": 33,
+    "seconds": 57.28,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "update",
+    "total": 4,
+    "pass": 4,
+    "seconds": 18.108,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "planted",
+    "total": 30,
+    "pass": 30,
+    "seconds": 3369.649,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   }
+  ]
+ },
+ {
   "when": "2026-11-30 07:46",
   "code": "8dcd403",
   "seconds": 301.276,

@@ -47,8 +47,9 @@ export function lowAttendance(sheet)
  * @param {object[]} roster - entries from rosterFromRows (staff rows are left out)
  * @param {{id:string,title:string,startedAt:number,headcount?:?{count:number}}[]} sessions - the lectures
  * @param {Object<string, Object<string, {status:string}>>} attendance - by session id, then email
- * @returns {{header:string[], rows:(string|number)[][], summary:(string|number)[][]}} the table: rows = one
- *          per student; summary = the three check rows (registered, in the photo, check) under them
+ * @returns {{header:string[], rows:(string|number)[][], summary:(string|number)[][], lessons:string[]}} the table:
+ *          rows = one per student; summary = the three check rows (registered, in the photo, check) under
+ *          them; lessons = the id of the lesson of each lesson column, in the columns' order
  */
 export function buildAttendanceSheet(roster, sessions, attendance)
 {
@@ -85,7 +86,26 @@ export function buildAttendanceSheet(roster, sessions, attendance)
         row.push(total);
         rows.push(row);
     }
-    return { header: header, rows: rows, summary: checkRows(ordered, attendance) };
+    return { header: header, rows: rows, summary: checkRows(ordered, attendance), lessons: ordered.map((s) => s.id) };
+}
+
+/**
+ * What the lecturer's answer in the sheet writes (Maor, 30 Nov 2026: "as a teacher I should be
+ * able to change someone's status if he was there or no"). "Was there" for a student with no
+ * registration marks him by hand; "was not there" takes his registration off (a scan too); the
+ * answer he already has changes nothing.
+ * @param {?{status:string}} rec - the student's registration in that lesson, or null
+ * @param {boolean} present - the lecturer's answer: he was there
+ * @returns {{change:boolean, write:?string}} change = something to write; write = STATUS.MANUAL, or null to take it off
+ */
+export function attendanceChange(rec, present)
+{
+    const marked = Boolean(rec && MARK[rec.status]);
+    if (marked === present)
+    {
+        return { change: false, write: null };
+    }
+    return { change: true, write: present ? STATUS.MANUAL : null };
 }
 
 /**

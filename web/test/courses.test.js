@@ -3,7 +3,7 @@
 // store kept in memory. No browser.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAIN, COURSES, courseOf, coursesOf, inCourse, mergeRoster, pickCourse } from '../js/core/courses.js';
+import { MAIN, COURSES, courseOf, coursesOf, inCourse, mergeRoster, pickCourse, courseColor, COURSE_COLORS } from '../js/core/courses.js';
 import { scopeToCourse } from '../js/data/course-scope.js';
 import { REQUESTS, cleanNote, askState, canAskAttendance, withPersonalDue, suggestedDue, lessonNotes, waitingFirst } from '../js/core/requests.js';
 
@@ -288,4 +288,22 @@ test('TC-REQ-4: a lesson\'s card lights its notes: requests until answered, ques
     assert.deepEqual(n, { waiting: 2, questions: 2, notes: 1, newQuestions: true, newNotes: false });
     assert.equal(lessonNotes(comments, [], 1000).newQuestions, false);           // the lecturer's own comment is not "new"
     assert.deepEqual(waitingFirst(asks).map((r) => r.at), [5, 20]);              // who waited longest is first
+});
+
+test('TC-MCR-4: every course has its own colour, the same every time; white text stays readable on each', () =>
+{
+    assert.equal(courseColor('main'), '#0f7b6c', 'the first course keeps the site\'s green');
+    assert.equal(courseColor('k3x9'), courseColor('k3x9'), 'the same course, the same colour');
+    const ids = Array.from({ length: 40 }, (_, i) => 'c' + (i * 7919).toString(36));
+    assert.ok(new Set(ids.map(courseColor)).size >= 8, 'forty courses use most of the colours');
+    const lum = (hex) =>
+    {
+        const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+            .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    for (const c of COURSE_COLORS)
+    {
+        assert.ok((1.05) / (lum(c) + 0.05) >= 5, c + ' with white text');
+    }
 });

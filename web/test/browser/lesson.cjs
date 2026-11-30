@@ -544,7 +544,7 @@ async function main()
 
     // ------------------------------------------------------- 2. comments, poll
     scene = 'comments and poll';
-    await L.click('[data-tab="live"]');
+    await L.click('[data-tab="home"]');
     await L.fill('#session-title', 'Lesson 2');
     await L.click('#start-session');
     await L.waitForSelector('#live:not([hidden])');
@@ -633,6 +633,7 @@ async function main()
 
     // ------------------------------------------------------ 3. recorded lesson
     scene = 'recorded lesson';
+    await L.click('[data-tab="summary"]');          // the recorded lesson has its own tab (30 Nov 2026)
     await L.click('#tr-sample');
     await L.waitForSelector('#talk-box:not([hidden])');
     check('the numbers appear without AI (3 minutes, 87 words a minute)', await L.textContent('#talk-minutes') === '3'
@@ -657,6 +658,8 @@ async function main()
     await S.waitForFunction(() => document.querySelector('#lesson-list details.lesson .transcript-text').textContent.length > 100);
     const studentPage = await S.content();
     check('students get the transcript but never the lecturer\'s report', !studentPage.includes('coach-box'));
+
+    await L.click('[data-tab="live"]');
 
     // ------------------------------------------------------------- 4. homework
     scene = 'homework';
@@ -778,6 +781,11 @@ async function main()
     check('a lesson the lecturer just started is not asked about', await L.isHidden('#still-open'));
     await openAttendance(L);
     await moveStart(30);
+    await L.reload();                                 // the same tab: a language switch reloads the page
+    await L.waitForSelector('#live:not([hidden])');
+    await L.waitForTimeout(400);
+    check('a reload in the same tab (a language switch) does not ask again about the lesson it started', await L.isHidden('#still-open'));
+    await L.evaluate(() => sessionStorage.removeItem('smartclass-same'));   // a new tab, or the next morning
     await L.reload();
     await L.waitForSelector('#still-open:not([hidden])');
     check('opening the site on a lesson that is open for a while asks "the same lesson?"', (await L.textContent('#still-text')).includes('Lesson 3'));

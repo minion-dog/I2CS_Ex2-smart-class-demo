@@ -82,6 +82,8 @@ BUGS = [
      "return Object.assign({}, a, { dueAt: ext.until, extended: true });", "return a;", "js"),
     ("an answered request stays lit on the lecturer's home", "web/js/core/requests.js",
      "waiting: asks.filter((r) => r && r.status === 'pending').length,", "waiting: asks.length,", "js"),
+    ("the lecturer's \"was not there\" in the sheet marks the student present", "web/js/core/sheet.js",
+     "return { change: true, write: present ? STATUS.MANUAL : null };", "return { change: true, write: STATUS.MANUAL };", "js"),
 ]
 
 

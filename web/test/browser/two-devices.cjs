@@ -434,7 +434,8 @@ async function main()
         const marks = (name) => L.$$eval('#sheet-table tbody tr', (trs, n) =>
         {
             const tr = trs.find((x) => x.textContent.includes(n));
-            return tr ? [...tr.children].map((td) => td.textContent).filter((c) => c === 'V' || c === 'M').join('') : null;
+            // on the screen ✅ = V and ✍️ = M (Noam, 30 Nov 2026); the Excel file keeps the letters
+            return tr ? [...tr.children].map((td) => ({ '✅': 'V', '✍️': 'M' }[td.textContent] || td.textContent)).filter((c) => c === 'V' || c === 'M').join('') : null;
         }, name);
         check('the sheet: the first student has V in both lessons', await marks('דנה') === 'VV');
         check('the sheet: the second student has M in both lessons', await marks('יוסי') === 'MM');
