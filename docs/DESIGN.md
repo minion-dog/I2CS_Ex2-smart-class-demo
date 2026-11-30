@@ -36,12 +36,16 @@ and the green course band of another. No brand's colours, fonts, logos or layout
   "Remove") with "+ Add by hand" (a list of names), beside the small attendance-code card (blue) and
   a "Shortcuts" card (violet). Then, in the order of a lesson: the class photo, a question for the
   class, comments from the students, the recorded lesson. The code is small here and fills the
-  screen with "Big code for the projector" or a click on it.
+  screen with "Big code for the projector" or a click on it. Under the code (30 Nov): the gentle
+  switch, the shield line with "What does a photo of the code show?" (a pop-up with the two photos
+  and a red ✗ under each), and, only when few register with the gentle code, an amber button that
+  brings the strong code back (on the big code too, with room kept for it).
 - **Lecturer, no lesson:** one card, "A new lesson": a name (today's date is written), "Start
   lesson", and the earlier lessons under it.
 - **Student:** the band (greeting, the open lesson), a ticket half on the band with a ring of
   lessons attended, then one card with one status: "Scan the code", or "✓ You are registered" and
-  one line that says what is left. The class photo opens only while he has to mark himself. On the
+  one line that says what is left. Registered in the open lesson, a green line under the ticket says
+  what was checked (✓ account · ✓ live code · ✓ one phone). The class photo opens only while he has to mark himself. On the
   lesson tab: three small boxes (questions, quiz, assignments) before the comments and the quiz.
 - **Rule of every screen (28 Nov 2026):** one clear next step, words on every button, a question
   before an action that cannot be taken back.
