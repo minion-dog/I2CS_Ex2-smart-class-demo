@@ -102,8 +102,8 @@ the live code, one phone per student.
 
 **A live ticket.** A registered student's phone also shows the lesson's **live ticket**: its colour and shape (the
 same on every phone of the lesson, another in the next one), a clock that runs and stripes that move. At any
-moment the lecturer presses **"Ticket check"** and the same ticket appears big on the board; the class holds up its
-phones. A screenshot stands still, one from last week has another colour, and two phones in one hand are seen.
+moment the lecturer presses **"Ticket check"** and the same ticket appears big on the board, with how many registered;
+the class holds up its phones. A screenshot stands still, one from last week has another colour, and two phones in one hand are seen.
 Nothing is stored: the board and the phones work the ticket out from the lesson's id ([decision 62](docs/11_DECISIONS.md)),
 as a ticket inspector checks a phone ticket by its moving picture and the colour of the day.
 

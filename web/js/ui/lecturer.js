@@ -802,6 +802,8 @@ function drawAttendanceRows()
     // "registered 38/40": the students of the class list (the staff are not counted)
     const students = roster.filter((r) => !r.staff).length;
     $('n-present').textContent = registered(attendanceNow) + (students > 0 ? '/' + students : '');
+    // the ticket check compares the phones that are up with this number (decision 62)
+    $('tc-count').textContent = t('ticketCheckCount').replace('{n}', String(registered(attendanceNow)));
     $('n-manual').textContent = counts.manual;
     $('demo-class').textContent = t(attendanceNow.some((r) => r.sample === true) ? 'demoClassOff' : 'demoClass');
     drawManual();

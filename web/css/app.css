@@ -581,6 +581,7 @@ table.att thead th { position: sticky; inset-block-start: 0; z-index: 1; }
 .live-pass.big .pass-mark { width: min(132px, 30vw); height: min(132px, 30vw); }
 .live-pass.big .pass-clock { font-size: clamp(2.4rem, 8vw, 4.4rem); }
 .live-pass.big small { font-size: 1.15rem; }
+.tc-count { margin: 4px 0 10px; text-align: center; font-size: 1.25rem; font-weight: 700; }
 
 /* ------------------------------------------------- the student's course page (29 Nov 2026) */
 .course-head { margin: 4px 0 12px; }

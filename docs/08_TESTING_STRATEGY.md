@@ -188,7 +188,7 @@ What the tests of the main classes show:
 | The real mode on four devices (Google replaced by stand-ins) | 18 of 18 checks |
 | Planted bugs | 27 of 27 caught |
 | Accessibility (axe-core 4.10.2, WCAG 2.0 to 2.2, A and AA) | 24 screens, 0 violations |
-| Hebrew and English texts | the same 599 keys in both |
+| Hebrew and English texts | the same 600 keys in both |
 
 Measured:
 

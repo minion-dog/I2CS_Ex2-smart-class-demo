@@ -41,7 +41,7 @@ and the green course band of another. No brand's colours, fonts, logos or layout
   and a red ✗ under each), and, only when few register with the gentle code, an amber button that
   brings the strong code back (on the big code too, with room kept for it). "Ticket check" among the
   shortcuts (a green ticket icon) opens a pop-up with the lesson's live ticket, big: its colour behind
-  moving stripes, its shape, its name and a running clock (decision 62).
+  moving stripes, its shape, its name and a running clock, and under it how many registered (decision 62).
 - **Lecturer, no lesson:** one card, "A new lesson": a name (today's date is written), "Start
   lesson", and the earlier lessons under it.
 - **Student:** the band (greeting, the open lesson), a ticket half on the band with a ring of
