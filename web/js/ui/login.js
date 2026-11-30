@@ -146,16 +146,11 @@ function startRealLogin()
     // must still work. So every new part is looked for, and the button sleeps only here.
     const button = document.getElementById('google');
     const inApp = document.getElementById('login-inapp');
-    const tryDemo = document.getElementById('try-demo');
     button.disabled = true;
     setWait('loginLoading');
     if (inApp)
     {
         inApp.hidden = !inAppBrowser(navigator.userAgent);
-    }
-    if (tryDemo)
-    {
-        tryDemo.addEventListener('click', () => location.assign('index.html?demo=1'));
     }
     // Google's code did not load at all (no internet, or it is blocked on this network)
     store.ready.catch(() =>

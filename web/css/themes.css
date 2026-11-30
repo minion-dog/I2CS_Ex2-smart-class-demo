@@ -202,6 +202,13 @@ input:focus, textarea:focus, select:focus { background: var(--card); border-colo
     .tabs button[aria-selected="true"] { background: none; }
     .tabs button[aria-selected="true"] .ico { stroke-width: 2.4; }
 }
+/* a 360 px phone with a live lesson: brand, projector lock, look, language and sign-out on one line,
+   with room for wider fonts (GitHub's browser measured the line 1 px too wide, 30 Nov 2026) */
+@media (max-width: 400px) {
+    .topbar { gap: 4px; padding-inline: 8px; }
+    .topbar button { padding: 0 8px; }
+    .topbar .brand { font-size: 1rem; }
+}
 
 /* wide screens: the tabs become a side menu (on the right in Hebrew) */
 @media (min-width: 1000px) {

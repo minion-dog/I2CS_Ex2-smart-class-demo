@@ -957,8 +957,8 @@ async function main()
     R.on('pageerror', (e) => errors.push('real sign-in: ' + e.message));
     await R.goto(site.url + '/index.html');
     await R.waitForFunction(() => !document.querySelector('#google').disabled);
-    check('the site opens on the real sign-in: one Google button, and a way to try it without an account',
-        await R.isVisible('#google') && await R.isVisible('#try-demo') && await R.isHidden('#demo-login') && await R.isHidden('#demo-banner'));
+    check('the site opens on the real sign-in: one Google button and nothing else to choose (no demo button: Maor, 30 Nov)',
+        await R.isVisible('#google') && await R.locator('#try-demo').count() === 0 && await R.isHidden('#demo-login') && await R.isHidden('#demo-banner'));
     await R.tap('#google');
     await R.waitForSelector('#error:not([hidden])');
     check('the Google window was closed: the page says so in words, and the button works again',
@@ -971,9 +971,10 @@ async function main()
     await R.tap('#google');
     await R.waitForFunction(() => /חסם|blocked/.test(document.querySelector('#error').textContent));
     check('the browser blocked the window: the page says what to do', /אפשר|Allow/.test(await R.textContent('#error')));
-    await R.tap('#try-demo');
+    await R.goto(site.url + '/index.html?demo=1');
     await R.waitForSelector('#demo-login:not([hidden])');
-    check('"try it without an account" opens the demo', R.url().includes('demo=1') && await R.isVisible('#demo-lecturer'));
+    check('trying it without an account has its own link, and its words say so, not "demo"', await R.isVisible('#demo-lecturer')
+        && !/הדגמה|demo/i.test(await R.textContent('#demo-banner')) && (await R.textContent('#demo-banner')).length > 10);
     await real.close();
     // Google's code cannot be reached (no internet, or a blocked network)
     const cut = await browser.newContext({ viewport: PHONE });
@@ -983,7 +984,7 @@ async function main()
     await C.goto(site.url + '/index.html');
     await C.waitForSelector('#error:not([hidden])');
     check('with no connection to Google the page says so, and the button stays asleep',
-        /Google/.test(await C.textContent('#error')) && await C.isDisabled('#google') && await C.isVisible('#try-demo'));
+        /Google/.test(await C.textContent('#error')) && await C.isDisabled('#google'));
     await cut.close();
     // inside another app's own browser (Instagram...) Google refuses to sign in: the page says where to open it
     const app = await browser.newContext({ viewport: PHONE, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 337.0.3.24.89' });
