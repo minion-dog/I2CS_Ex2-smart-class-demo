@@ -226,8 +226,8 @@ Branches: `main` is the work. `android-app` holds an Android app we started and 
 - **The real system is new (29 Nov).** It runs on Firebase with Google sign-in. Firebase's rules run on
   Google's emulator on every push (308 checks); a full class of real phones on it was not tried yet.
   After every change of `firestore.rules` they must be published by hand in the Firebase console (the
-  rules of 30 Nov evening, for who joined a lesson and editing a comment, were published at 18:04 that
-  day, checked against the file on GitHub). Since 30 Nov (afternoon) the AI runs through our
+  rules of 30 Nov evening were published at 18:04, 19:06 and, for the course's links and syllabus, 21:50 that
+  day, each checked against the file on GitHub). Since 30 Nov (afternoon) the AI runs through our
   Cloudflare Worker, which holds the Gemini key as a secret ([setup guide](docs/SETUP_HE.md), part 3): it
   refuses a request with no sign-in (401) and answered a signed-in lecturer from the live site (200, about
   8 seconds). That evening Google answered "high demand" to every request, so the Worker now asks other
