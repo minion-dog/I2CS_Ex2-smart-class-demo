@@ -750,7 +750,10 @@ async function joinAddress()
             // the server did not say: the address of this page is the best guess
         }
     }
-    return new URL('index.html' + modeSuffix(), location.href).href;
+    // the QR code says which course it is for: a student opens that course's lesson (Maor, 30 Nov 2026)
+    const address = new URL('index.html' + modeSuffix(), location.href);
+    address.searchParams.set('course', store.course || 'main');
+    return address.href;
 }
 
 /** Draws the lesson's code card: the join code, or the attendance code while attendance is open. */
