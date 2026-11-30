@@ -27,7 +27,14 @@
     <nav class="tabs" id="tabs" role="tablist">
         <button data-tab="scan" role="tab"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 12h8"/></svg><span data-i18n="tabLesson"></span><span class="tab-dot" id="lesson-dot" hidden></span></button>
         <button data-tab="course" role="tab"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 4l9 6.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-5h4v5"/></svg><span data-i18n="tabCourse"></span></button>
+        <!-- my courses as a menu that slides up from the bottom (Maor, 30 Nov 2026) -->
+        <button id="courses-menu-btn" type="button" aria-haspopup="dialog" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span data-i18n="tabCourses"></span></button>
     </nav>
+    <dialog id="courses-sheet" class="sheet" aria-labelledby="courses-sheet-title">
+        <h2 id="courses-sheet-title" data-i18n="tabCourses"></h2>
+        <div id="courses-sheet-list" class="course-chips"></div>
+        <button id="courses-sheet-close" type="button" class="secondary" data-i18n="sheetClose"></button>
+    </dialog>
     <main>
         <header class="hero" id="hero"><div class="hero-text" aria-live="polite"><p class="hero-hi" id="hero-hi"></p><h1 class="hero-title" id="hero-title"></h1><p class="hero-sub" id="hero-sub"></p></div></header>
         <div class="ticket" id="me-ticket">
