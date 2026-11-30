@@ -691,12 +691,17 @@ dialog.pop.reg-done, dialog.pop.reg-done[open] { width: min(440px, calc(100vw - 
 .course-new-box { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 1 100%; }
 .course-new-box input { flex: 1 1 12rem; margin: 0; }
 .course-new-box button { margin: 0; min-height: 44px; }
-.course-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.course-chips { display: flex; flex-direction: column; gap: 4px; margin: 0 0 14px; padding: 6px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
 .course-chip {
-    min-height: 44px; padding: 8px 16px; margin: 0; border-radius: 999px;
-    background: var(--card); color: var(--text); border: 1px solid var(--line); font-weight: 600;
+    display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 14px; margin: 0; border-radius: 10px;
+    background: transparent; color: var(--text); border: 0; font-weight: 600; text-align: start;
 }
-.course-chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.course-chip.sub { padding-inline-start: 34px; font-weight: 500; }
+.course-chip.sub::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--cc, var(--accent)); }
+.course-chip:hover:not(.on) { background: var(--bg); }
+.course-chip.on { background: var(--accent); color: #fff; }
+.course-chip.on.sub::before { box-shadow: 0 0 0 2px #fff; }
 
 /* ---- the lecturer's home: one feed of the lessons, with lit notes (decision 65) ---- */
 .feed-box { margin-block-start: 8px; }

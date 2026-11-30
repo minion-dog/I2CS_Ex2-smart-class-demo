@@ -1419,8 +1419,11 @@ function drawCourses()
     // the first chip is "all my courses": his home page collects every course (Maor, 30 Nov 2026: a student in
     // two courses was sent to the first one, "instead of a home page that collects all their courses")
     const chips = [{ id: ALL, name: t('courseAll') }].concat(myCourses);
+    // a menu, not a row of chips (Maor, 30 Nov 2026: the "all courses" button was in an unclear place):
+    // "home, all my courses" on top, and each course below it, in its colour
     fill(box, ...chips.map((c) => el('button', {
-        type: 'button', class: 'course-chip' + (c.id === chosen ? ' on' : ''), 'aria-pressed': String(c.id === chosen),
+        type: 'button', class: 'course-chip' + (c.id === ALL ? ' home' : ' sub') + (c.id === chosen ? ' on' : ''),
+        style: c.id === ALL ? '' : '--cc:' + courseColor(c.id), 'aria-pressed': String(c.id === chosen),
         text: c.name || t(c.id === MAIN ? 'courseDefault' : 'courseUnnamed'), onclick: () => chooseCourse(c.id)
     })));
     const mine = myCourses.find((c) => c.id === chosen);
