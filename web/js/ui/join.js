@@ -39,7 +39,11 @@ export async function showJoinCode(canvas, urlBox)
 export function drawQr(canvas, text)
 {
     const m = matrixFromText(globalThis.qrcode, text);
-    const cell = Math.floor(canvas.width / (m.size + 2 * QUIET));
+    const cell = Math.floor(Math.min(canvas.width, canvas.height) / (m.size + 2 * QUIET));
+    // the square seldom divides into whole squares of the code: the rest is shared by both sides
+    // (it all went to the right and the bottom, and the code looked off centre: Maor, 30 Nov)
+    const x0 = Math.floor((canvas.width - m.size * cell) / 2);
+    const y0 = Math.floor((canvas.height - m.size * cell) / 2);
     const g = canvas.getContext('2d');
     g.fillStyle = '#fff';
     g.fillRect(0, 0, canvas.width, canvas.height);
@@ -50,7 +54,7 @@ export function drawQr(canvas, text)
         {
             if (m.dark[r * m.size + c])
             {
-                g.fillRect((c + QUIET) * cell, (r + QUIET) * cell, cell, cell);
+                g.fillRect(x0 + c * cell, y0 + r * cell, cell, cell);
             }
         }
     }

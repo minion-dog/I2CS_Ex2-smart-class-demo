@@ -33,8 +33,8 @@ The design stands on a few promises. Each has tests that fail if the promise bre
 
 | Level | What runs | How to run | Size |
 |---|---|---|---|
-| **Logic** | The pure functions of `web/js/core`, the prompts, the AI Worker. No browser, no network, no packages. | `npm test` | 150 tests, about 2 minutes (the colour camera films the yellow, the blue and the dark grey code, and the frame) |
-| **Camera simulation** | Inside the logic tests: the code is "filmed" by a simulated phone at 30 pictures a second, with sensor noise, a shaking hand and a small far code. Attacks: one photo, joined photos (3 to 90), a burst of 3, a frozen picture. The gentle codes (yellow, blue, dark grey) and the frame are filmed by a camera that sees colour (light adds up, a phone that over-exposes the screen, colour at half the resolution, a hand that turns) and attacked in red, green, blue and brightness. | `npm test` | 24 of the 150 |
+| **Logic** | The pure functions of `web/js/core`, the prompts, the AI Worker. No browser, no network, no packages. | `npm test` | 151 tests, about 2 minutes (the colour camera films the yellow, the blue and the dark grey code, and the frame) |
+| **Camera simulation** | Inside the logic tests: the code is "filmed" by a simulated phone at 30 pictures a second, with sensor noise, a shaking hand and a small far code. Attacks: one photo, joined photos (3 to 90), a burst of 3, a frozen picture. The gentle codes (yellow, blue, dark grey) and the frame are filmed by a camera that sees colour (light adds up, a phone that over-exposes the screen, colour at half the resolution, a hand that turns) and attacked in red, green, blue and brightness. | `npm test` | 24 of the 151 |
 | **Rules** | The local server's rules, one action at a time: who may do what, and what each user is sent. The same checks as `firestore.rules`. | `python -m unittest server/test_server.py` | 23 tests, about 1 s |
 | **The real store and Firebase's rules** | A whole lesson with ten Google accounts (two lecturers, four students, a visitor, an address that is not verified, two who ask to join) through the real store's own methods: the lecturers list, the class list, asking to join the class, the code and the scan, one phone per student, the class photo, comments and emojis, a question, the recorded lesson, homework with a PDF in pieces and five AI checks, the course page (the course's name, a recording link, a submission with a PDF, the AI's review kept for the student), the end of the lesson, a request to be marked and a request for more time, each with a note, and a second course (its own lessons and lecture times; a student reads his own class-list entry only). Then what a cheater tries straight against the database. On GitHub it runs on **Google's own Firestore emulator with our `firestore.rules`**; on our computers on a pretend database in memory (`pretend-firestore.mjs`: Firestore's own limits, no rules), so the store's code runs on every commit. | `npm run test:real` (here); `npm run test:rules` (with the emulator: Java 21 and `firebase-tools`) | 146 checks here; 264 with the emulator |
 | **Automatic class** | 40 automatic students over real HTTP, all at once: sign in, register, mark themselves in the photo, comment, vote. Checks that everything is right and how long it took. | part of the rules tests (TC-SRV-23) | 240 requests in about 0.5 s |
@@ -184,7 +184,7 @@ What the tests of the main classes show:
 
 | Suite | Result |
 |---|---|
-| Logic and camera simulation (`npm test`) | 150 of 150 |
+| Logic and camera simulation (`npm test`) | 151 of 151 |
 | Rules and the automatic class (`unittest`) | 23 of 23 |
 | The real store (a pretend database here) | 146 of 146 checks |
 | The real store and Firebase's rules (Google's emulator, on GitHub) | 264 of 264 checks on the push of 30 Nov afternoon (requests with a note 15, a second course 14) |
