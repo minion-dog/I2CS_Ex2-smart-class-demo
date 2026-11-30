@@ -1,5 +1,194 @@
 [
  {
+  "when": "2026-11-30 07:46",
+  "code": "8dcd403",
+  "seconds": 301.276,
+  "warnings": 0,
+  "suites": [
+   {
+    "key": "logic",
+    "total": 141,
+    "pass": 141,
+    "seconds": 114.268,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "server",
+    "total": 23,
+    "pass": 23,
+    "seconds": 1.164,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "realstore",
+    "total": 128,
+    "pass": 128,
+    "seconds": 0.199,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "browser",
+    "total": 82,
+    "pass": 82,
+    "seconds": 72.886,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "devices",
+    "total": 19,
+    "pass": 19,
+    "seconds": 17.876,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "realmode",
+    "total": 18,
+    "pass": 18,
+    "seconds": 12.404,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "course",
+    "total": 31,
+    "pass": 31,
+    "seconds": 7.257,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "reach",
+    "total": 33,
+    "pass": 33,
+    "seconds": 56.692,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "update",
+    "total": 4,
+    "pass": 4,
+    "seconds": 18.513,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   }
+  ]
+ },
+ {
+  "when": "2026-11-30 07:40",
+  "code": "8dcd403",
+  "seconds": 2953.436,
+  "warnings": 0,
+  "suites": [
+   {
+    "key": "logic",
+    "total": 141,
+    "pass": 141,
+    "seconds": 106.809,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "server",
+    "total": 23,
+    "pass": 23,
+    "seconds": 1.109,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "realstore",
+    "total": 128,
+    "pass": 128,
+    "seconds": 0.147,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "browser",
+    "total": 82,
+    "pass": 82,
+    "seconds": 69.948,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "devices",
+    "total": 2,
+    "pass": 1,
+    "seconds": 32.068,
+    "failed": [
+     "sign-in: page.waitForURL: Timeout 30000ms exceeded."
+    ],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "realmode",
+    "total": 18,
+    "pass": 18,
+    "seconds": 12.176,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "course",
+    "total": 31,
+    "pass": 31,
+    "seconds": 8.273,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "reach",
+    "total": 33,
+    "pass": 33,
+    "seconds": 56.601,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "update",
+    "total": 4,
+    "pass": 4,
+    "seconds": 18.243,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   },
+   {
+    "key": "planted",
+    "total": 27,
+    "pass": 27,
+    "seconds": 2648.045,
+    "failed": [],
+    "warnings": 0,
+    "note": ""
+   }
+  ]
+ },
+ {
   "when": "2026-11-29 23:58",
   "code": "aed1613+",
   "seconds": 2684.778,
