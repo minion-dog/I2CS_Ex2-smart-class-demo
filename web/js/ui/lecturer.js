@@ -20,7 +20,7 @@ import { rememberCourse } from '../data/course-scope.js';
 import { MAIN, courseColor } from '../core/courses.js';
 import { lessonNotes, waitingFirst, withPersonalDue, suggestedDue } from '../core/requests.js';
 import { bindComments } from './comments.js';
-import { LectureRecorder, transcribeRecording } from './recorder.js';
+import { LectureRecorder, transcribeRecording, downloadRecording } from './recorder.js';
 import { clock } from '../core/transcript.js';
 import { REACTIONS, tally } from '../core/reactions.js';
 import { lessonTimeline, busiestStretch, timelineLines } from '../core/timeline.js';
@@ -30,7 +30,7 @@ import { parseCsv, rosterFromRows, importPlan, mergeImport } from '../core/class
 import { cleanEmail, rosterEntry } from '../core/staff.js';
 import { writeXlsx, readXlsx } from '../core/xlsx.js';
 import { initAi, aiReady, chat } from '../ai/ai.js';
-import { summaryPrompt, lessonQuestions } from '../ai/prompts.js';
+import { summaryPrompt, lessonQuestions, plainText } from '../ai/prompts.js';
 import { findFaces, checkRequest } from '../ai/facefind.js';
 import { FaceView } from './faceview.js';
 import { setupQuizHost } from './quiz-host.js';
@@ -1709,14 +1709,63 @@ $('rec-upload').onchange = async (ev) =>
     {
         return;
     }
+    await transcribeWhole(s, async () => file);
+};
+
+// "Transcribe from the link" (decision 91, Maor, 30 Nov 2026): the recording the students get, straight
+// from its link (a Google Drive file, or a direct link to the file); a Zoom or YouTube link is answered
+// with the way around it.
+$('rec-from-link').onclick = async () =>
+{
+    const s = sumLesson();
+    const url = cleanRecordingUrl($('rec-link').value) || (s && s.recordingUrl) || '';
+    if (s === null)
+    {
+        return;
+    }
+    if (url === '')
+    {
+        $('rec-status').textContent = t('recLinkNeeded');
+        $('rec-link').focus();
+        return;
+    }
+    if (!requireAi())
+    {
+        return;
+    }
+    const token = typeof store.idToken === 'function' ? () => store.idToken() : null;
+    await transcribeWhole(s, () => downloadRecording(url, token, (got, all) =>
+    {
+        const mb = (n) => (n / 1048576).toFixed(n < 10485760 ? 1 : 0);
+        $('rec-status').textContent = t('recDownloading').replace('{got}', mb(got)) + (all > 0 ? ' / ' + mb(all) + ' MB' : ' MB');
+    }));
+};
+
+/**
+ * Transcribes a whole recorded lesson: the sound is cut into pieces of about five minutes and each is
+ * transcribed with its time; the transcript grows on the screen and "Stop" keeps what was done.
+ * @param {object} s - the lesson
+ * @param {function():Promise<File>} getFile - the recording (a chosen file, or one downloaded from its link)
+ * @returns {Promise<void>}
+ */
+async function transcribeWhole(s, getFile)
+{
     recUploadStop = false;
     $('rec-upload').disabled = true;
+    $('rec-from-link').disabled = true;
     $('rec-upload-box').classList.add('disabled');
     $('rec-upload-stop').disabled = false;
     $('rec-upload-stop').hidden = false;
     $('rec-status').textContent = t('recOpening');
     try
     {
+        const file = await getFile();
+        if (recUploadStop)
+        {
+            $('rec-status').textContent = t('recUploadStopped');
+            return;
+        }
+        $('rec-status').textContent = t('recOpening');
         const r = await transcribeRecording(store, s.id, file, (n, all, seconds) =>
         {
             // seconds = 0: the browser could not open the sound, and the small file goes whole
@@ -1749,15 +1798,40 @@ $('rec-upload').onchange = async (ev) =>
     }
     catch (e)
     {
-        $('rec-status').textContent = e.message === 'cannot-open' ? t('recCannotOpen') : t('error') + ': ' + e.message;
+        const link = /^link-([a-z-]+)(?: (\d+))?$/.exec(e.message);
+        if (e.message === 'cannot-open')
+        {
+            $('rec-status').textContent = t('recCannotOpen');
+        }
+        else if (link !== null)
+        {
+            $('rec-status').textContent = t(LINK_WORDS[link[1]] || 'recLinkGetFailed').replace('{status}', link[2] || '');
+        }
+        else
+        {
+            $('rec-status').textContent = t('error') + ': ' + e.message;
+        }
     }
     finally
     {
         $('rec-upload').disabled = false;
+        $('rec-from-link').disabled = false;
         $('rec-upload-box').classList.remove('disabled');
         $('rec-upload-stop').hidden = true;
     }
-};
+}
+
+/** What each refusal of "transcribe from the link" says (decision 91). */
+const LINK_WORDS = Object.freeze({
+    'none': 'recLinkBad',
+    'zoom': 'recLinkZoom',
+    'youtube': 'recLinkYoutube',
+    'drive-off': 'recLinkDriveOff',
+    'drive-private': 'recLinkDrivePrivate',
+    'no-download': 'recLinkNoDownload',
+    'not-file': 'recLinkNotFile',
+    'failed': 'recLinkGetFailed'
+});
 
 $('make-summary').onclick = async () =>
 {
@@ -1785,7 +1859,7 @@ $('make-summary').onclick = async () =>
         const comments = (await once((cb) => store.watchComments(s.id, cb))) || [];
         const summary = await chat(summaryPrompt(s.title, text, lang(), lessonQuestions(comments)));
         // a draft: the students see it only after "Publish to students" (decision 89)
-        sumDraft = { sid: s.id, text: summary.trim() };
+        sumDraft = { sid: s.id, text: plainText(summary) };
         sumEditing = false;
         drawSummaryBox(true);
         $('rec-status').textContent = '✓';
