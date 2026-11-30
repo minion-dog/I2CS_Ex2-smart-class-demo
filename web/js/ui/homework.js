@@ -16,12 +16,19 @@
 // number, e-mail, phone and name are taken out of it (core/privacy.js), and the student is
 // told what was taken out.
 //
-// Each card: the deadline, open the PDF, GitHub link, files and/or a PDF, "Submit",
-// "AI check without submitting", my submission's status, and the AI's review.
+// Each card: the deadline, the lecturer's notes, open the PDF and the lecturer's files, GitHub
+// link, files and/or a PDF, "Submit", "AI check without submitting", my submission's status, and
+// the AI's review.
+// Decision 87 (Maor, 30 Nov 2026): the lecturer changes an assignment after it is published: its
+// notes to the class (newest first, "new" for two days, a notification when one comes while the
+// page is open), a moved deadline ("📅 The deadline moved: from ... to ...") and the files he adds
+// show on the card.
 
 import { el, fill, toast, when, notify, ask } from './dom.js';
 import { t, lang } from './i18n.js';
-import { openPdf, openSubmissionPdf } from './pdf-open.js';
+import { openPdf, openSubmissionPdf, openAssignmentFile } from './pdf-open.js';
+import { assignmentNotes, assignmentFiles } from '../core/assignment-updates.js';
+import { noteItem, sizeWords } from './asg-view.js';
 import { initAi, aiReady, aiSource, chat, AI } from '../ai/ai.js';
 import { checkPrompt, submissionText } from '../ai/prompts.js';
 import { fetchRepoFiles } from '../ai/github.js';
@@ -103,6 +110,12 @@ export function setupHomework(store, user, list, options = {})
             if (old)
             {
                 old.stops.forEach((stop) => stop());
+                // a note that came while the page is open (decision 87): a moved deadline is one too
+                const had = new Set(assignmentNotes(JSON.parse(old.json)).map((n) => n.id));
+                if (assignmentNotes(a).some((n) => !had.has(n.id)))
+                {
+                    notify(t('newAsgNote') + ': ' + a.title);
+                }
             }
             const made = { json: json, node: null, stops: [], tick: null };
             made.node = card(a, made, old ? old.node : null);
@@ -271,14 +284,32 @@ export function setupHomework(store, user, list, options = {})
 
         drawDue();
         drawExt();
+        // what the lecturer added after publishing (decision 87): his notes, newest first, and his files
+        const notes = assignmentNotes(a);
+        const extra = assignmentFiles(a);
+        const now = Date.now();
         [
             el('div', { class: 'row' }, [el('h2', { class: 'grow', text: a.title }), el('span', { class: 'chip course-tag', hidden: true }), left]),
             dueLine,
             extBox.node,
+            notes.length > 0 ? el('div', { class: 'hw-notes' }, [
+                el('h3', { text: '📝 ' + t('asgNotesStudent') }),
+                el('ul', { class: 'list hw-note-list' }, notes.map((n) => noteItem(n, now)))
+            ]) : null,
             a.pdf ? el('p', {}, [el('button', {
                 class: 'secondary', type: 'button', text: t('openPdf'),
                 onclick: () => openPdf(store, a).catch(() => toast(t('pdfBad'), 'error'))
             })]) : null,
+            extra.length > 0 ? el('div', { class: 'hw-files' }, [
+                el('h3', { text: '📎 ' + t('asgFilesStudent') }),
+                el('ul', { class: 'list hw-file-list' }, extra.map((f) => el('li', {}, [
+                    el('button', {
+                        class: 'secondary small', type: 'button', text: '📎 ' + f.name,
+                        onclick: () => openAssignmentFile(store, a.id, f).catch(() => toast(t('fileBad'), 'error'))
+                    }),
+                    el('small', { class: 'muted', dir: 'ltr', text: sizeWords(f.size) })
+                ])))
+            ]) : null,
             !a.pdf && a.requirements ? el('details', {}, [
                 el('summary', { text: t('requirements') }), el('p', { style: 'white-space:pre-wrap', text: a.requirements })
             ]) : null,

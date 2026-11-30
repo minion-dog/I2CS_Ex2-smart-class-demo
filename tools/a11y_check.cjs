@@ -4,14 +4,15 @@
 // Runs the real pages in demo mode and lets axe-core (the open-source checker that browsers'
 // own tools use) test each screen against the WCAG 2.0, 2.1 and 2.2 rules of levels A and AA
 // that a program can check: contrast, names of buttons and fields, roles, the language of
-// the page, and more. Twenty screens: the sign-in page on a phone; the lecturer's new lesson,
+// the page, and more. Twenty-two screens: the sign-in page on a phone; the lecturer's new lesson,
 // a lesson with its join code, taking attendance (the photo as step 1), a live lesson with a
 // full class, the class photo, the lesson summary tab, the
 // sheet, the class list and the assignments; the student's lesson before and after the scan,
 // "You are registered" and his home page; since 30 Nov a student's "I was there" with its note
 // and the request waiting, the lecturer's home with a lit note and the new-course form, the
-// request in the lesson, the sheet's "was he there?" box, and "My courses" with a card per course.
-// Each in the light and in the dark look (40 screens).
+// request in the lesson, the sheet's "was he there?" box, an assignment's "Update" panel and the
+// student's card with the lecturer's notes, and "My courses" with a card per course.
+// Each in the light and in the dark look (44 screens).
 // The mouse stays where the last click left it, as a person's does (that is how the check
 // found dark writing on dark violet under the mouse, 30 Nov 2026).
 //
@@ -224,6 +225,25 @@ async function screens(browser, base, look, found)
     await L.waitForSelector('dialog.choose[open]');
     await check(L, 'lecturer: changing a student\'s attendance in the sheet' + tag, found);
     await L.keyboard.press('Escape');
+    // decision 87: an assignment changed after it is published: the lecturer's "Update" panel with a
+    // note and a moved deadline, and the student's card that shows them
+    await L.click('[data-tab="assignments"]');
+    await L.setInputFiles('#a-pdf', path.join(WEB, 'test', 'assets', 'assignment-sample.pdf'));
+    await L.waitForSelector('#a-drop.ready');
+    await L.fill('#a-due', new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10));
+    await L.click('#a-create');
+    await L.waitForSelector('#a-list .a-item');
+    await L.click('#a-list .a-item .a-update');
+    await L.fill('#a-list .a-panel textarea', 'In question 2 you may assume n > 0');
+    await L.click('#a-list .a-panel .a-note-publish');
+    await L.waitForSelector('#a-list .a-notes .asg-note');
+    await L.fill('#a-list .a-panel input[type=date]', new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10));
+    await L.click('#a-list .a-panel .due-edit button');
+    await L.waitForSelector('#a-list .a-notes .asg-note.due');
+    await check(L, 'lecturer: an assignment\'s "Update" panel' + tag, found);
+    await S.click('[data-tab="course"]');
+    await S.waitForSelector('.hw-card .hw-notes .asg-note.due');
+    await check(S, 'student: an assignment with the lecturer\'s notes' + tag, found);
     // decision 86: with a second course the home tab starts with a card per course
     await L.click('[data-tab="home"]');
     await L.click('#course-new');

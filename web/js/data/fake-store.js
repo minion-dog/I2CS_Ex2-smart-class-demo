@@ -17,6 +17,7 @@ import { HW, nextCounter } from '../core/assignments.js';
 import { cleanCourseName, cleanRecordingUrl, cleanReview } from '../core/course.js';
 import { putText, getText, clearTexts } from './blob-db.js';
 import { MAIN, coursesOf } from '../core/courses.js';
+import { makeNote, withNote, editedNotes, withoutNote, fileMeta, fileProblem } from '../core/assignment-updates.js';
 
 const KEY = 'smartclass-demo-v1';
 const STATUS_PRESENT = 'present';       // scanned the flicker QR
@@ -1193,6 +1194,94 @@ export class FakeStore
         return getText(pdfKey(aid));
     }
 
+    // ------------------------------------- an assignment changes after it is published (decision 87)
+    /**
+     * The assignment the lecturer changes (as the rules: only a lecturer writes an assignment).
+     * @param {string} aid - assignment
+     * @returns {object} the assignment in the state
+     */
+    lecturersAssignment(aid)
+    {
+        const a = this.state.assignments[aid];
+        if (!this.user || this.user.role !== 'lecturer')
+        {
+            throw new Error('lecturer-only');
+        }
+        if (!a)
+        {
+            throw new Error('no-assignment');
+        }
+        return a;
+    }
+
+    /** @see FirebaseStore#addAssignmentNote */
+    async addAssignmentNote(aid, input)
+    {
+        this.latest();
+        const a = this.lecturersAssignment(aid);
+        const note = makeNote(input, Date.now(), 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7));
+        a.notes = withNote(a.notes, note);
+        this.commit();
+        return note.id;
+    }
+
+    /** @see FirebaseStore#editAssignmentNote */
+    async editAssignmentNote(aid, nid, text)
+    {
+        this.latest();
+        const a = this.lecturersAssignment(aid);
+        a.notes = editedNotes(a.notes, nid, text, Date.now());
+        this.commit();
+    }
+
+    /** @see FirebaseStore#deleteAssignmentNote */
+    async deleteAssignmentNote(aid, nid)
+    {
+        this.latest();
+        const a = this.lecturersAssignment(aid);
+        a.notes = withoutNote(a.notes, nid);
+        this.commit();
+    }
+
+    /** @see FirebaseStore#addAssignmentFile */
+    async addAssignmentFile(aid, file)
+    {
+        this.latest();
+        const problem = fileProblem(file, (this.lecturersAssignment(aid).files || []).length);
+        if (problem !== '')
+        {
+            throw new Error(problem);
+        }
+        const id = 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+        await putText(fileKey(aid, id), file.data);              // the content first: a file is never shown half-kept
+        this.latest();
+        const a = this.lecturersAssignment(aid);
+        a.files = (a.files || []).concat([fileMeta(file, 1, Date.now(), id)]);
+        this.commit();
+        return id;
+    }
+
+    /** @see FirebaseStore#removeAssignmentFile */
+    async removeAssignmentFile(aid, fid)
+    {
+        this.latest();
+        const a = this.lecturersAssignment(aid);
+        a.files = (a.files || []).filter((f) => f && f.id !== fid);
+        this.commit();
+        await putText(fileKey(aid, fid), '');
+    }
+
+    /** @see FirebaseStore#assignmentFile */
+    async assignmentFile(aid, fid)
+    {
+        const a = this.state.assignments[aid];
+        if (!a || !(a.files || []).some((f) => f && f.id === fid))
+        {
+            return null;
+        }
+        return (await getText(fileKey(aid, fid))) || null;
+    }
+
     /**
      * Watches assignments, newest first.
      * @param {function(object[]):void} cb - receives the list
@@ -1687,6 +1776,17 @@ function publicAssignment(a)
     delete c.reviews;
     delete c.extensions;          // the requests for more time are read one by one, as in Firebase
     return c;
+}
+
+/**
+ * The key of a file the lecturer added to an assignment, in the demo file store (decision 87).
+ * @param {string} aid - assignment
+ * @param {string} fid - file
+ * @returns {string} key
+ */
+function fileKey(aid, fid)
+{
+    return 'file:' + aid + ':' + fid;
 }
 
 /**

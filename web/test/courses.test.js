@@ -261,6 +261,10 @@ test('TC-REQ-2: "I was there" is offered only to a student who is not registered
     assert.equal(canAskAttendance(ended, { status: 'manual' }), false);
     assert.equal(canAskAttendance(ended, { status: 'absent' }), true);
     assert.equal(canAskAttendance(Object.assign({ practice: true }, ended), null), false);
+    // the phone's camera cannot be used (not allowed, or none): he asks while attendance is open (30 Nov 2026)
+    assert.equal(canAskAttendance(scanning, null, true), true);
+    assert.equal(canAskAttendance(notYet, null, true), false, 'attendance is not open: nothing to ask yet');
+    assert.equal(canAskAttendance(scanning, { status: 'present' }, true), false, 'registered: nothing to ask');
 });
 
 test('TC-REQ-3: more time moves the deadline of that student only, and only later', () =>

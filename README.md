@@ -33,7 +33,7 @@ One website. It opens from a link on any phone or computer; nothing is installed
 | 2 | **Comments** | A student writes a short note during or after the lesson, with a name or without; he can fix or delete his own. In the lesson summary, "what the class asked, by the minute" puts each question, with its 👍, at its minute. |
 | 3 | **A question for the class** | One tap on "Did you understand?"; it opens on every phone and closes by itself after two minutes. After the lesson every question keeps its results (who understood what), and the AI says in one sentence what to explain again. |
 | 4 | **Recorded lesson** | Its own tab, in three steps: the recording's link for the students; the transcript, **made from the lesson's recording itself** (a video or audio file of a whole lesson: the browser takes out the sound, cuts it into five-minute pieces and the AI transcribes each one with its time), from the text file Zoom saves, or from recording on the page; then a short summary for the students and a one-screen report for the lecturer. The student finds every lesson's recording, summary and transcript on his home page. |
-| 5 | **Homework review** | Every submission gets the AI's review: what is met and what is missing, compared with the class. It is kept for the student only, and his ID number, e-mail, phone and name are taken out of the work before the AI reads it (an idea of Maayan Cohen, a classmate). No grade. |
+| 5 | **Homework review** | Every submission gets the AI's review: what is met and what is missing, compared with the class. It is kept for the student only, and his ID number, e-mail, phone and name are taken out of the work before the AI reads it (an idea of Maayan Cohen, a classmate). No grade. The lecturer can **change an assignment after it is published**: its deadline (the class is told it moved), files, and notes to the class. |
 
 A lesson has two steps: a plain **join code** lets the class in from the start (questions, quizzes), and
 **"Take attendance"**, when the lecturer chooses, takes the class photo and then shows the flickering code.
@@ -55,6 +55,8 @@ of the phone or computer while the site is open behind other apps.
 
 The rule of every screen: **one clear next step**. A lecturer starts a lesson with one button and adds a
 student by his name. A student is done after one scan and may close the site, or read his course page.
+A phone whose camera cannot be used is not a dead end: the page says how to allow the camera on that phone,
+and offers **"ask the lecturer to mark me"** right there.
 
 ## Scope
 

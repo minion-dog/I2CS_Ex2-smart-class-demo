@@ -48,9 +48,11 @@ export function askState(req)
  * (before the lecturer takes attendance he will scan like everyone; while it is open he scans).
  * @param {?{endedAt:?number, attendanceOpen?:boolean, attendanceOpenedAt?:number, practice?:boolean}} lesson - the lesson
  * @param {?{status:string}} myRow - his attendance record in it, or null
+ * @param {boolean} [noCamera] - the phone's camera cannot be used here (the browser was not allowed it, or there is
+ *        none): he may ask while attendance is open (classmates' question, 30 Nov 2026)
  * @returns {boolean} true when the "I was there" request is offered
  */
-export function canAskAttendance(lesson, myRow)
+export function canAskAttendance(lesson, myRow, noCamera)
 {
     if (!lesson || lesson.practice === true)
     {
@@ -63,6 +65,10 @@ export function canAskAttendance(lesson, myRow)
     if (lesson.endedAt !== null && lesson.endedAt !== undefined)
     {
         return true;
+    }
+    if (noCamera === true && lesson.attendanceOpen === true)
+    {
+        return true;          // his phone's camera cannot be used (not allowed, or none): he asks instead of scanning
     }
     return lesson.attendanceOpen !== true && Number(lesson.attendanceOpenedAt) > 0;
 }

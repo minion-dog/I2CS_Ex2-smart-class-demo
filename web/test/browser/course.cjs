@@ -469,6 +469,55 @@ async function main()
     check('yes: the student has his own new deadline on the card', /מועד אישי|own deadline/.test(await S2.textContent('.hw-card')));
     await picture(S2, '11-student-more-time', true);
 
+    // ------------------------------------------------------------ 8. an assignment changed after it is published (decision 87)
+    scene = 'an assignment changed after it is published';
+    // Maor, 30 Nov 2026: "change the date and add files even if he already started, and add notes"
+    await L.click('[data-tab="assignments"]');
+    const aRow = L.locator('#a-list .a-item').first();
+    await aRow.locator('.a-update').click();
+    await L.waitForSelector('#a-list .a-panel:not([hidden])');
+    check('"Update" opens the assignment\'s panel: name and deadline, files, notes to the class',
+        await aRow.locator('.a-panel h4').count() === 3 && await aRow.locator('.a-update[aria-expanded="true"]').count() === 1);
+    await aRow.locator('.a-panel textarea').fill('In question 2 you may assume n > 0');
+    await aRow.locator('.a-note-publish').click();
+    await S.waitForSelector('.hw-card .hw-notes .asg-note');
+    check('the student sees the lecturer\'s note on the assignment\'s card, marked new',
+        (await S.textContent('.hw-card .hw-notes')).includes('n > 0') && await S.locator('.hw-card .asg-note .note-new').count() === 1);
+    await L.waitForSelector('#a-list .a-item .a-added');
+    check('the lecturer\'s row says what was added (one note)', /📝/.test(await aRow.locator('.a-added').textContent()));
+    await aRow.locator('.a-notes .asg-note-actions button.secondary').click();
+    check('"Edit" puts the note in the box, with "Save the change" and "Cancel"',
+        (await aRow.locator('.a-panel textarea').inputValue()).includes('n > 0') && await aRow.locator('.a-note-publish + button:not([hidden])').count() === 1);
+    await aRow.locator('.a-panel textarea').fill('In question 2 you may assume n >= 1');
+    await aRow.locator('.a-note-publish').click();
+    await S.waitForFunction(() => document.querySelector('.hw-card .hw-notes').textContent.includes('n >= 1'));
+    check('the student sees the changed note, marked edited', /נערך|edited/.test(await S.textContent('.hw-card .hw-notes')));
+    const day = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    await aRow.locator('.a-panel input[type=date]').fill(day(new Date(Date.now() + 98 * 3600 * 1000)));
+    await aRow.locator('.a-panel .due-edit button').click();
+    await S.waitForSelector('.hw-card .asg-note.due');
+    check('a moved deadline is told to the class: "the deadline moved", from the old date to the new one',
+        /📅/.test(await S.textContent('.hw-card .asg-note.due')) && await S.locator('.hw-card .asg-note').count() === 2);
+    const tmpFiles = fs.mkdtempSync(path.join(os.tmpdir(), 'asg-'));
+    const dataFile = path.join(tmpFiles, 'tests-input.csv');
+    const dataText = 'n,expected\n1,1\n5,120\n';
+    fs.writeFileSync(dataFile, dataText);
+    await aRow.locator('.a-panel input[type=file]').setInputFiles(dataFile);
+    await S.waitForSelector('.hw-card .hw-files li');
+    check('a file added after publishing is on the student\'s card, with its size', /tests-input\.csv/.test(await S.textContent('.hw-card .hw-files')));
+    await L.waitForSelector('#a-list .a-files .a-file');
+    const [got] = await Promise.all([S.waitForEvent('download'), S.click('.hw-card .hw-files button')]);
+    check('the student downloads it whole, with its own name',
+        got.suggestedFilename() === 'tests-input.csv' && fs.readFileSync(await got.path(), 'utf8') === dataText);
+    await picture(L, '12c-lecturer-assignment-update');
+    await picture(S, '12d-student-assignment-news', true);
+    await aRow.locator('.a-files button.danger').click();          // asked first (the test answers "yes")
+    await S.waitForFunction(() => !document.querySelector('.hw-card .hw-files'));
+    check('the lecturer removes the file: it is gone from the student\'s card', true);
+    await aRow.locator('.a-notes .asg-note:not(.due) .asg-note-actions button.danger').click();
+    await S.waitForFunction(() => document.querySelectorAll('.hw-card .asg-note').length === 1);
+    check('the lecturer deletes his note: only "the deadline moved" is left', await S.locator('.hw-card .asg-note.due').count() === 1);
+
     // ------------------------------------------------------------ 9. attendance changed in the sheet (decision 68)
     scene = 'attendance changed in the sheet';
     // a third student missed the code and asks to be marked; the lecturer answers from the sheet

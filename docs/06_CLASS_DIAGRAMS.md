@@ -284,6 +284,7 @@ Plain functions, no screen and no network. Each is tested with no browser.
 | `core/timeline.js` | `lessonTimeline`, `busiestStretch`, `timelineLines` | TC-TL-1 … 3 |
 | `core/overview.js` | `courseCards` | TC-OV-1 |
 | `core/assignments.js` | `dueMs`, `lateBy`, `timeLeft`, `checksUsed`, `parseCheck`, `notSubmitted` | TC-HW-1 … 7 |
+| `core/assignment-updates.js` | `makeNote`, `withNote`, `editedNotes`, `withoutNote`, `assignmentNotes`, `isNewNote`, `fileProblem`, `fileMeta`, `assignmentFiles`, `opensInTab` | TC-UPD-1 … 4 |
 | `core/archive.js` | `buildArchive`, `csv`, `safeName` | TC-ZIP-1, 2, 4 |
 | `core/schedule.js` | `cleanSlots`, `dueSlot`, `newlyOpened`, `openLesson`, `lessonsToEnd`, `askIfSame` | TC-SCH-1 … 6 |
 | `core/reactions.js` | `cleanEmojis`, `tally`, `byLikes` | TC-RX-1 … 4 |

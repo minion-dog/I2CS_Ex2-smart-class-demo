@@ -166,6 +166,8 @@ phone films is the one the PC really published to the server.
 | A student who registered without opening the lesson first is not counted as joined | TC-CRS-10 |
 | A private note reaches the lesson's timeline and the lecturer's AI report | TC-TL-1, 2, 3 |
 | A practice lesson counts as a lesson on the course's card | TC-OV-1 |
+| A file bigger than 5 MB is added to an assignment | TC-UPD-4 |
+| A student may write a note on an assignment (local server) | TC-SRV-25 |
 
 ## 6. Tests by class
 
@@ -191,6 +193,7 @@ What the tests of the main classes show:
 | `privacy.js` | The ID check digit; ID numbers with and without a label, e-mails, phones and the student's name taken out; code words left alone; no valid ID left in 300 random texts. |
 | `course.js` | The course's name; a recording link is a web link or nothing; my attendance in every lesson and the numbers on top; which page a student lands on; what is still to submit; a review is kept only when it is one; a lesson takes attendance only while the lecturer has it open. |
 | `courses.js`, `course-scope.js` | Old data is the first course; saving one course's class list keeps the other courses' students; the course a page opens in; the lecturer sees and makes his course's lessons, assignments, class list, lecture times and name; a student sees all his courses; the local server keeps one course. |
+| `assignment-updates.js` | A note is clean and never empty; a moved deadline is a note that cannot be rewritten; newest first, at most 50; "new" for two days; a file is not empty, at most 5 MB, at most 10; which files open in a tab. |
 | `requests.js` | A note is one clean text; a request's state in words; "I was there" only for a student who is not registered and cannot scan now; more time moves that student's deadline only, and only later; a lesson's card lights requests until answered, questions and private notes when new. |
 
 ## 7. Results (30 November 2026)
@@ -446,6 +449,7 @@ What we took from it:
 
 - **The new texts for the AI (28 Nov).** The requests for the summary, the lecturer's report and the student's check changed on 28 Nov. Their shape is tested (TC-AI-1, 5, 8) and the pages are tested with faked answers. They were not yet run again with the real AI. This is step 1 of the checklist below.
 - **The rules of 30 Nov (courses, requests; in the evening who joined a lesson and editing a comment) on the real project.** They are tested on Google's emulator on every push and were published by hand in the Firebase console on 30 Nov at 15:05, 17:36 and 18:04 (each time the console's text checked against the file on GitHub by its SHA-256); on the real project they were not yet run by a script, only by using the site.
+- **Transcribing a recording on the live site (30 Nov).** Maor's two tries failed: the Worker's log showed Google's AI answering every piece of sound with a server error (5xx), six times; text requests went through. The page now says the AI's own answer; why Google refuses the sound is not known yet. The pipeline itself (opening the sound, the pieces, the times, a refused piece, a silent file) is tested in the browser with a pretend AI.
 - **Google's sign-in window itself, and real phones on Firebase.** The real store and the rules run on Google's emulator on every push; Google's window, the real project's published rules (they must be published by hand after every change of `firestore.rules`) and real phones are tested by us by hand, from 29 Nov.
 - **Time-outs under load.** The two-device day's sign-in on the local server waited 30 s three times: on 29 Nov, on 30 Nov at night while colour-camera measurements ran on the same machine, and on 30 Nov in the morning while an accessibility check and two browser suites ran beside the full report; run again alone, 19 of 19 each time (both rows are in [the test reports](test-reports/README.md)). The local server's code had not changed; we keep watching it in the reports. On 30 Nov the course page's check of the photo button failed once on GitHub, on one of the two runs of the same version: it read the button before the saved photo had arrived. The page now updates the button at once, and the test waits for the count (up to 10 s).
 

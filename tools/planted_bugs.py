@@ -94,6 +94,10 @@ BUGS = [
      ".filter((c) => c && c.visibility === 'public' && c.fromLecturer !== true", ".filter((c) => c && c.fromLecturer !== true", "js"),
     ("a practice lesson counts as a lesson on the course's card", "web/js/core/overview.js",
      "courseOf(s) === c.id && s.practice !== true", "courseOf(s) === c.id", "js"),
+    ("a file bigger than 5 MB is added to an assignment", "web/js/core/assignment-updates.js",
+     "if (file.size > UPDATES.FILE_MAX_BYTES)", "if (false)", "js"),
+    ("a student may write a note on an assignment (local server)", "server/server.py",
+     'if kind == "addNote":\n        require(lecturer, "lecturer only")', 'if kind == "addNote":\n        require(True, "lecturer only")', "py"),
 ]
 
 

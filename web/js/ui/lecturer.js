@@ -39,7 +39,9 @@ import { cleanSlots, dueSlot, openLesson, lessonsToEnd, askIfSame } from '../cor
 import { exportEverything, exportComments, once } from './export.js';
 import { FACES, claimsOf, photoStats, compareWithScans, storedSize, keptCount, registered, keepPhotoUntil, photosToForget } from '../core/faces.js';
 import { HW, dueMs, dueFromInputs, dueInputs, lateBy, span, timeLeft, titleFromFile, bytesToBase64, notSubmitted } from '../core/assignments.js';
-import { openPdf, openSubmissionPdf } from './pdf-open.js';
+import { openPdf, openSubmissionPdf, openAssignmentFile } from './pdf-open.js';
+import { UPDATES, assignmentNotes, assignmentFiles, fileProblem } from '../core/assignment-updates.js';
+import { noteItem, sizeWords } from './asg-view.js';
 import { cleanCourseName, cleanRecordingUrl, takingAttendance, joinTimes } from '../core/course.js';
 
 // ---------------------------------------------------------------------
@@ -1666,7 +1668,11 @@ $('rec-start').onclick = async () =>
     catch (e)
     {
         recorder = null;
-        toast(t('error') + ': ' + e.message, 'error');
+        // the browser did not let the page use the microphone, or there is none (30 Nov 2026:
+        // "Error: Permission dismissed" said nothing to the lecturer)
+        const refused = e && (e.name === 'NotAllowedError' || /permission/i.test(String(e.message)));
+        const none = e && (e.name === 'NotFoundError' || e.name === 'OverconstrainedError');
+        toast(refused ? t('micBlocked') : none ? t('micNone') : t('error') + ': ' + e.message, 'error');
     }
 };
 
@@ -1715,13 +1721,29 @@ $('rec-upload').onchange = async (ev) =>
             // seconds = 0: the browser could not open the sound, and the small file goes whole
             $('rec-status').textContent = seconds > 0 ? t('recPieces').replace('{n}', n).replace('{all}', all).replace('{time}', clock(seconds)) : t('working');
         }, () => recUploadStop);
-        if (r.failed > 0)
+        // what happened, in words that do not hide a failure (Maor, 30 Nov 2026: "✓ transcribed" was
+        // shown when nothing went through, and the reason was a guess)
+        const why = r.error ? ' ' + t('recWhy').replace('{why}', r.error) : '';
+        if (r.failed > 0 && r.saved === 0)
         {
-            $('rec-status').textContent = t('recSomeFailed').replace('{n}', r.failed).replace('{all}', r.pieces);
+            $('rec-status').textContent = t('recAllFailed').replace('{all}', r.pieces) + why;
+        }
+        else if (r.failed > 0)
+        {
+            $('rec-status').textContent = t('recSomeFailed').replace('{n}', r.failed).replace('{all}', r.pieces) + why;
+        }
+        else if (r.saved === 0 && r.done === r.pieces)
+        {
+            $('rec-status').textContent = t(r.silent === r.pieces ? 'recNoSound' : 'recNoWords');
         }
         else
         {
             $('rec-status').textContent = t(recUploadStop && r.done < r.pieces ? 'recUploadStopped' : 'recTranscribed');
+        }
+        if (r.saved > 0)
+        {
+            $('transcript-box').closest('details').open = true;          // the new transcript is in view
+            $('transcript-box').closest('details').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
     }
     catch (e)
@@ -2993,37 +3015,56 @@ $('a-create').onclick = async () =>
 };
 
 /**
- * One assignment in the list: title, deadline, open the PDF, move the deadline, see submissions.
+ * The list of assignments. The "Update" panels are kept between redraws (decision 87), so a
+ * note or a name being typed stays, and the place being typed in keeps the keyboard.
+ */
+function drawAssignmentList()
+{
+    const active = document.activeElement;
+    const keep = active && active.closest && active.closest('#a-list .a-panel') ? active : null;
+    const range = keep && typeof keep.selectionStart === 'number' ? [keep.selectionStart, keep.selectionEnd] : null;
+    fill($('a-list'), ...assignments.map(assignmentRow));
+    if (keep && document.contains(keep) && document.activeElement !== keep)
+    {
+        keep.focus();
+        if (range)
+        {
+            keep.setSelectionRange(range[0], range[1]);
+        }
+    }
+}
+
+/**
+ * One assignment in the list: title, deadline, what was added to it, open the PDF, "Update"
+ * (name and deadline, files, notes to the class: decision 87), see submissions.
  * @param {object} a - assignment
  * @returns {Element} row
  */
 function assignmentRow(a)
 {
     const due = dueMs(a);
-    const inputs = dueInputs(due);
-    const date = el('input', { type: 'date', value: inputs.date, 'aria-label': t('due') });
-    const time = el('input', { type: 'time', value: inputs.time || DEFAULT_DUE_TIME, 'aria-label': t('dueTime') });
-    const edit = el('div', { class: 'row due-edit', hidden: true }, [
-        date, time,
-        el('button', {
-            class: 'small', text: t('save'),
-            onclick: async () =>
-            {
-                try
-                {
-                    await store.updateAssignment(a.id, { due: date.value, dueAt: dueFromInputs(date.value, time.value) });
-                    toast('✓ ' + t('dueChanged'));
-                }
-                catch (e)
-                {
-                    toast(t('error') + ': ' + e.message, 'error');
-                }
-            }
-        })
-    ]);
+    const p = panelOf(a);
     const open = currentAssignment !== null && currentAssignment.id === a.id;
     const waiting = waitingFirst(extsOf(a.id)).length;
-    return el('div', { class: 'a-item' + (open ? ' open' : '') }, [
+    const nFiles = assignmentFiles(a).length;
+    const nNotes = assignmentNotes(a).length;
+    const added = [
+        nFiles > 0 ? '📎 ' + (nFiles === 1 ? t('asgFilesOne') : t('asgFilesN').replace('{n}', nFiles)) : '',
+        nNotes > 0 ? '📝 ' + (nNotes === 1 ? t('asgNotesOne') : t('asgNotesN').replace('{n}', nNotes)) : ''
+    ].filter((x) => x !== '').join(' · ');
+    const update = el('button', {
+        class: 'secondary small a-update', type: 'button', 'aria-expanded': String(!p.node.hidden), text: '✏️ ' + t('asgUpdate'),
+        onclick: () =>
+        {
+            p.node.hidden = !p.node.hidden;
+            update.setAttribute('aria-expanded', String(!p.node.hidden));
+            if (!p.node.hidden)
+            {
+                p.title.focus();
+            }
+        }
+    });
+    return el('div', { class: 'a-item' + (open ? ' open' : ''), 'data-aid': a.id }, [
         el('div', { class: 'row' }, [
             el('b', { class: 'grow', text: a.title }),
             waiting > 0 ? el('button', {
@@ -3031,13 +3072,304 @@ function assignmentRow(a)
             }, [el('span', { 'aria-hidden': 'true', text: '🙋' }), ' ' + t('extWaiting').replace('{n}', waiting)]) : null,
             el('span', { class: 'badge ' + (due === 0 ? '' : timeLeft(a, Date.now()).state), text: due === 0 ? t('noDue') : when(due) })
         ]),
+        added !== '' ? el('p', { class: 'a-added muted', text: added }) : null,
         el('div', { class: 'row a-actions' }, [
             a.pdf ? el('button', { class: 'secondary small', text: 'PDF', title: t('openPdf'), onclick: () => showPdf(a) }) : null,
-            el('button', { class: 'secondary small', text: t('changeDue'), onclick: () => { edit.hidden = !edit.hidden; } }),
+            update,
             el('button', { class: 'small', text: t('submissions'), onclick: () => openAssignment(a) })
         ]),
-        edit
+        p.node
     ]);
+}
+
+// ---------------------------------------------------------------------
+//  An assignment changes after it is published (decision 87)
+// ---------------------------------------------------------------------
+// Maor, 30 Nov 2026 (evening): "the lecturer should be able to change the date and add files
+// even if he already started, and add notes and things like that". The "Update" panel of an
+// assignment: its name and deadline (a moved deadline is told to the class as a note), its
+// files, and notes to the class (published, edited, deleted). Students see all of it on the
+// assignment's card.
+
+const panels = new Map();          // assignment id -> its "Update" panel, kept between redraws
+
+/** The words of a problem with a file. */
+const FILE_PROBLEM = { 'file-empty': 'fileEmpty', 'file-too-big': 'fileTooBig', 'too-many-files': 'tooManyFiles' };
+
+/**
+ * The "Update" panel of an assignment, made once and refreshed with the assignment's news.
+ * @param {object} a - assignment
+ * @returns {object} the panel: node, its fields, and the assignment it shows
+ */
+function panelOf(a)
+{
+    let p = panels.get(a.id);
+    if (!p)
+    {
+        p = makePanel(a.id);
+        panels.set(a.id, p);
+    }
+    refreshPanel(p, a);
+    return p;
+}
+
+/**
+ * Makes the "Update" panel of an assignment (hidden until "Update" is pressed).
+ * @param {string} aid - assignment
+ * @returns {object} the panel
+ */
+function makePanel(aid)
+{
+    const p = { aid: aid, a: null, dirty: false, editing: null };
+    const touched = () =>
+    {
+        p.dirty = true;
+    };
+    p.title = el('input', { type: 'text', maxlength: 200, 'aria-label': t('assignmentTitle'), oninput: touched });
+    p.date = el('input', { type: 'date', 'aria-label': t('due'), oninput: touched });
+    p.time = el('input', { type: 'time', 'aria-label': t('dueTime'), oninput: touched });
+    p.save = el('button', { class: 'small', type: 'button', text: t('save'), onclick: () => saveNameAndDue(p) });
+    p.files = el('ul', { class: 'list a-files' });
+    p.fileInput = el('input', { type: 'file', multiple: true, hidden: true, onchange: (ev) => addFiles(p, ev.target) });
+    p.notes = el('ul', { class: 'list a-notes' });
+    p.note = el('textarea', { rows: 3, maxlength: UPDATES.NOTE_MAX, placeholder: t('asgNotePlaceholder'), 'aria-label': t('asgNotes'),
+        onkeydown: (ev) =>
+        {
+            if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey))
+            {
+                ev.preventDefault();
+                publishNote(p);
+            }
+            else if (ev.key === 'Escape' && p.editing !== null)
+            {
+                stopEditingNote(p);
+            }
+        } });
+    p.publish = el('button', { class: 'small a-note-publish', type: 'button', text: t('asgNotePublish'), onclick: () => publishNote(p) });
+    p.cancel = el('button', { class: 'secondary small', type: 'button', text: t('cancel'), hidden: true, onclick: () => stopEditingNote(p) });
+    p.node = el('div', { class: 'a-panel', hidden: true }, [
+        el('p', { class: 'hint', text: t('asgUpdateHint') }),
+        el('h4', { text: t('asgNameDue') }),
+        p.title,
+        el('div', { class: 'row due-edit' }, [p.date, p.time, p.save]),
+        el('h4', { text: '📎 ' + t('asgFiles') }),
+        p.files,
+        el('div', { class: 'row wrap a-file-add' }, [
+            el('label', { class: 'btn secondary small' }, ['📎 ' + t('asgAddFile'), p.fileInput]),
+            el('small', { class: 'muted', text: t('asgFileHint') })
+        ]),
+        el('h4', { text: '📝 ' + t('asgNotes') }),
+        p.note,
+        el('div', { class: 'row' }, [p.publish, p.cancel]),
+        p.notes
+    ]);
+    return p;
+}
+
+/**
+ * Shows the assignment's name, deadline, files and notes in its panel. A name or a deadline
+ * being typed is not replaced, nor a note being written.
+ * @param {object} p - the panel
+ * @param {object} a - the assignment, as it is now
+ */
+function refreshPanel(p, a)
+{
+    p.a = a;
+    if (!p.dirty)
+    {
+        const inputs = dueInputs(dueMs(a));
+        p.title.value = a.title;
+        p.date.value = inputs.date;
+        p.time.value = inputs.time || DEFAULT_DUE_TIME;
+    }
+    const files = assignmentFiles(a);
+    fill(p.files, ...(files.length > 0 ? files.map((f) => el('li', { class: 'a-file' }, [
+        el('button', {
+            class: 'secondary small a-file-open', type: 'button', text: '📎 ' + f.name,
+            onclick: () => openAssignmentFile(store, a.id, f).catch(() => toast(t('fileBad'), 'error'))
+        }),
+        el('small', { class: 'muted grow', dir: 'ltr', text: sizeWords(f.size) + ' · ' + when(f.at) }),
+        el('button', { class: 'danger small', type: 'button', text: t('asgFileRemove'), 'aria-label': t('asgFileRemove') + ': ' + f.name, onclick: () => removeFile(p, f) })
+    ])) : [el('li', { class: 'muted', text: t('asgNoFiles') })]));
+    const notes = assignmentNotes(a);
+    if (p.editing !== null && !notes.some((n) => n.id === p.editing))
+    {
+        stopEditingNote(p);                       // the note being changed was deleted
+    }
+    const now = Date.now();
+    fill(p.notes, ...(notes.length > 0 ? notes.map((n) => noteItem(n, now, [
+        n.kind === 'note' ? el('button', { class: 'secondary small', type: 'button', text: t('commentEdit'), onclick: () => editNote(p, n) }) : null,
+        el('button', { class: 'danger small', type: 'button', text: t('commentDelete'), onclick: () => deleteNote(p, n) })
+    ].filter((b) => b !== null))) : [el('li', { class: 'muted', text: t('asgNoNotes') })]));
+}
+
+/**
+ * Saves the name and the deadline; a deadline that moved is told to the class as a note.
+ * @param {object} p - the panel
+ */
+async function saveNameAndDue(p)
+{
+    const a = p.a;
+    const from = dueMs(a);
+    const to = dueFromInputs(p.date.value, p.time.value);
+    const title = p.title.value.trim().slice(0, 200) || a.title;
+    p.save.disabled = true;
+    try
+    {
+        await store.updateAssignment(a.id, { title: title, due: p.date.value, dueAt: to });
+        p.dirty = false;
+        if (to !== from)
+        {
+            await store.addAssignmentNote(a.id, { kind: 'due', from: from, to: to });
+            toast('✓ ' + t('asgDueToldClass'));
+        }
+        else
+        {
+            toast('✓ ' + t('asgSaved'));
+        }
+    }
+    catch (e)
+    {
+        toast(t('error') + ': ' + e.message, 'error');
+    }
+    p.save.disabled = false;
+}
+
+/**
+ * Adds the files picked to the assignment, one after the other.
+ * @param {object} p - the panel
+ * @param {HTMLInputElement} input - the file picker
+ */
+async function addFiles(p, input)
+{
+    const picked = Array.from(input.files || []);
+    input.value = '';
+    let count = assignmentFiles(p.a).length;
+    for (const file of picked)
+    {
+        const problem = fileProblem(file, count);
+        if (problem !== '')
+        {
+            toast(t(FILE_PROBLEM[problem]) + ': ' + file.name, 'warn');
+            continue;
+        }
+        toast(t('asgFileAdding').replace('{name}', file.name));
+        try
+        {
+            const data = bytesToBase64(new Uint8Array(await file.arrayBuffer()));
+            await store.addAssignmentFile(p.aid, { name: file.name, size: file.size, type: file.type, data: data });
+            count++;
+            toast('✓ ' + t('asgFileAdded').replace('{name}', file.name));
+        }
+        catch (e)
+        {
+            toast(t(FILE_PROBLEM[e.message] || 'error') + ': ' + file.name, 'error');
+        }
+    }
+}
+
+/**
+ * Takes a file off the assignment, after asking.
+ * @param {object} p - the panel
+ * @param {{id:string, name:string}} f - the file
+ */
+async function removeFile(p, f)
+{
+    if (!await ask(t('asgFileRemoveAsk').replace('{name}', f.name), t('asgFileRemove'), t('cancel'), true))
+    {
+        return;
+    }
+    try
+    {
+        await store.removeAssignmentFile(p.aid, f.id);
+        toast('✓ ' + t('asgFileRemoved'));
+    }
+    catch (e)
+    {
+        toast(t('error') + ': ' + e.message, 'error');
+    }
+}
+
+/**
+ * Publishes the note written in the panel, or saves the change of the note being edited.
+ * @param {object} p - the panel
+ */
+async function publishNote(p)
+{
+    const text = p.note.value.trim();
+    if (text === '')
+    {
+        p.note.focus();
+        return;
+    }
+    p.publish.disabled = true;
+    try
+    {
+        if (p.editing !== null)
+        {
+            await store.editAssignmentNote(p.aid, p.editing, text);
+            toast('✓ ' + t('asgNoteSaved'));
+        }
+        else
+        {
+            await store.addAssignmentNote(p.aid, { text: text });
+            toast('✓ ' + t('asgNotePublished'));
+        }
+        stopEditingNote(p);
+    }
+    catch (e)
+    {
+        toast(t('error') + ': ' + e.message, 'error');
+    }
+    p.publish.disabled = false;
+}
+
+/**
+ * Puts a note into the box to be changed ("Save the change", "Cancel").
+ * @param {object} p - the panel
+ * @param {{id:string, text:string}} n - the note
+ */
+function editNote(p, n)
+{
+    p.editing = n.id;
+    p.note.value = n.text;
+    p.publish.textContent = t('asgNoteSaveEdit');
+    p.cancel.hidden = false;
+    p.note.focus();
+}
+
+/**
+ * Empties the note box and leaves editing.
+ * @param {object} p - the panel
+ */
+function stopEditingNote(p)
+{
+    p.editing = null;
+    p.note.value = '';
+    p.publish.textContent = t('asgNotePublish');
+    p.cancel.hidden = true;
+}
+
+/**
+ * Deletes a note, after asking.
+ * @param {object} p - the panel
+ * @param {{id:string}} n - the note
+ */
+async function deleteNote(p, n)
+{
+    if (!await ask(t('asgNoteDeleteAsk'), t('commentDelete'), t('cancel'), true))
+    {
+        return;
+    }
+    try
+    {
+        await store.deleteAssignmentNote(p.aid, n.id);
+        toast('✓ ' + t('asgNoteDeleted'));
+    }
+    catch (e)
+    {
+        toast(t('error') + ': ' + e.message, 'error');
+    }
 }
 
 /**
@@ -3064,7 +3396,7 @@ function openAssignment(a)
 {
     currentAssignment = a;
     $('a-subs-card').hidden = false;
-    fill($('a-list'), ...assignments.map(assignmentRow));
+    drawAssignmentList();
     if (stopSubs)
     {
         stopSubs();
@@ -3141,7 +3473,7 @@ function followExtensions()
                 d.json = json;
                 d.list = list;
                 drawInbox();
-                fill($('a-list'), ...assignments.map(assignmentRow));
+                drawAssignmentList();
                 if (currentAssignment !== null && currentAssignment.id === a.id)
                 {
                     drawExtensions();
@@ -3726,7 +4058,7 @@ store.watchAssignments((list) =>
     assignments = list;
     followExtensions();
     $('a-empty').hidden = list.length > 0;
-    fill($('a-list'), ...list.map(assignmentRow));
+    drawAssignmentList();
     if (currentAssignment !== null)
     {
         const again = list.find((a) => a.id === currentAssignment.id);
