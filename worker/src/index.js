@@ -25,6 +25,17 @@
 //     5 a day. So the limit holds even if somebody changes the page's code.
 //     A check is text only, has a size limit, and always answers in JSON.
 // Visitors and other sites get 401/403 and never touch the key.
+//
+// Decision 90 (30 Nov 2026, Maor: "the AI just needs to work"): on the live site Google answered
+// "This model is currently experiencing high demand" for every request, and a recording got no
+// answer at all for 100 s (Cloudflare gave 524). So the Worker no longer depends on one model:
+// it asks the main model (MODEL), and when that one is busy, over its free limit, gone, or silent
+// for 45 s, it asks the next model of FALLBACK_MODELS, all with the same key and the same request,
+// and all within 95 s. A wrong request or key (400, 401, 403) is not tried again: every model
+// would refuse it the same way. The answer says which model answered (X-SmartClass-Model) and
+// what each one said (X-SmartClass-Tried), so a problem can be seen without logs. When the Worker
+// also has a GROQ_KEY secret (Maor added one), Groq is the last turn: Whisper for a recording, a chat
+// model for text (not for pictures), with 20 s kept free for it.
 
 /** Limits. */
 export const LIMITS = Object.freeze({
@@ -35,11 +46,35 @@ export const LIMITS = Object.freeze({
     DAY_MS: 24 * 3600 * 1000,
     PER_MINUTE: 30,                     // requests per user per minute
     CHECK_TTL_MS: 5 * 60 * 1000,        // a lecturer check is reused for 5 minutes
+    FIRST_MS: 45 * 1000,                // the main model's time before the next one is asked
+    NEXT_MS: 30 * 1000,                 // each next model's time
+    ALL_MS: 95 * 1000,                  // all the models together: under the 100 s after which we saw 524
+    MIN_TRY_MS: 3 * 1000,               // less time than this left: no new model is asked
+    GROQ_MS: 20 * 1000,                 // each Groq model's time (kept free for it at the end)
     BODY_KEYS: ['contents', 'systemInstruction', 'generationConfig']
 });
 
 /** The header that names the assignment of a student's check. */
 export const CHECK_HEADER = 'X-SmartClass-Check';
+
+/** The models asked after the main one (env.MODEL), in this order; env.FALLBACK_MODELS (a comma list) replaces them. */
+export const FALLBACK_MODELS = Object.freeze(['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
+
+/** The answer's headers: the model that answered, and what each model that was asked said. */
+export const MODEL_HEADER = 'X-SmartClass-Model';
+export const TRIED_HEADER = 'X-SmartClass-Tried';
+
+/** Google's answers after which another model may answer: gone, too many requests, busy or down, too slow. */
+/** Groq, the last turn when the Worker has a GROQ_KEY (decision 90): Whisper hears Hebrew; the chat models answer text. */
+export const GROQ = Object.freeze({
+    BASE: 'https://api.groq.com/openai/v1/',
+    AUDIO_MODEL: 'whisper-large-v3',
+    CHAT_MODELS: ['openai/gpt-oss-120b', 'llama-3.3-70b-versatile'],
+    MAX_TOKENS: 16000
+});
+
+const TRY_NEXT = new Set([404, 408, 429, 500, 502, 503, 504, 524]);
+const MODEL_NAME = /^[a-z0-9][a-z0-9.-]{0,63}$/;
 
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models/';
 const FIRESTORE_BASE = 'https://firestore.googleapis.com/v1/';
@@ -52,7 +87,7 @@ export default {
     /**
      * Cloudflare entry point.
      * @param {Request} request - incoming request
-     * @param {object} env - GEMINI_KEY (secret), FIREBASE_PROJECT, ALLOWED_ORIGINS, MODEL
+     * @param {object} env - GEMINI_KEY and GROQ_KEY (secrets), FIREBASE_PROJECT, ALLOWED_ORIGINS, MODEL, FALLBACK_MODELS
      * @returns {Promise<Response>} answer
      */
     async fetch(request, env)
@@ -66,9 +101,10 @@ export default {
  * @param {Request} request - incoming request
  * @param {object} env - settings and the secret key
  * @param {function} send - fetch
+ * @param {object} [times] - FIRST_MS, NEXT_MS, ALL_MS, MIN_TRY_MS (tests give short ones; LIMITS otherwise)
  * @returns {Promise<Response>} answer
  */
-export async function handle(request, env, send)
+export async function handle(request, env, send, times)
 {
     const origin = request.headers.get('Origin') || '';
     const cors = corsHeaders(origin, env.ALLOWED_ORIGINS);
@@ -145,13 +181,221 @@ export async function handle(request, env, send)
             return json({ error: { message: 'students of the class only' } }, 403, cors);
         }
     }
-    const res = await send(GEMINI_BASE + (env.MODEL || 'gemini-3.5-flash') + ':generateContent', {
-        method: 'POST',
-        headers: { 'x-goog-api-key': env.GEMINI_KEY, 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
+    const answer = await askModels(JSON.stringify(body), body, env, send, times || LIMITS);
+    return new Response(answer.text, {
+        status: answer.status,
+        headers: { ...cors, 'Content-Type': 'application/json', [MODEL_HEADER]: answer.model, [TRIED_HEADER]: answer.tried.join('; ') }
     });
-    const text = await res.text();
-    return new Response(text, { status: res.status, headers: { ...cors, 'Content-Type': 'application/json' } });
+}
+
+/**
+ * The models to ask, in order: the main one, then the fallbacks (decision 90). Names that are
+ * not model names are left out, and a model is asked once.
+ * @param {{MODEL?:string, FALLBACK_MODELS?:string}} env - settings
+ * @returns {string[]} model names
+ */
+export function modelsOf(env)
+{
+    const next = env.FALLBACK_MODELS !== undefined ? String(env.FALLBACK_MODELS).split(',') : FALLBACK_MODELS;
+    const all = [env.MODEL || 'gemini-3.5-flash'].concat(next).map((m) => String(m).trim()).filter((m) => MODEL_NAME.test(m));
+    return all.filter((m, i) => all.indexOf(m) === i);
+}
+
+/**
+ * Asks the models one after another until one answers (decision 90): the Gemini models, then,
+ * when the Worker has a GROQ_KEY, Groq (Maor added it the same evening): Whisper for a recording,
+ * a chat model for text. Groq is not asked about pictures. The Gemini request is the same text
+ * every time, so a big recording is turned into text once.
+ * @param {string} payload - the Gemini request body, as JSON text
+ * @param {object} body - the same body (Groq's request is built from it)
+ * @param {object} env - MODEL, FALLBACK_MODELS, GEMINI_KEY, GROQ_KEY
+ * @param {function} send - fetch
+ * @param {{FIRST_MS:number, NEXT_MS:number, ALL_MS:number, MIN_TRY_MS:number, GROQ_MS:number}} times - how long to wait
+ * @returns {Promise<{status:number, text:string, model:string, tried:string[]}>} the answer to pass on:
+ *          the first good one; else the first refusal from a model that exists; else "no answer in time"
+ */
+export async function askModels(payload, body, env, send, times)
+{
+    const tries = modelsOf(env).map((m, i) => ({
+        name: m, ms: i === 0 ? times.FIRST_MS : times.NEXT_MS, groq: false,
+        call: (signal) => send(GEMINI_BASE + m + ':generateContent', {
+            method: 'POST',
+            headers: { 'x-goog-api-key': env.GEMINI_KEY, 'Content-Type': 'application/json' },
+            body: payload, signal: signal
+        }).then(async (res) => ({ status: res.status, text: await res.text() }))
+    })).concat(env.GROQ_KEY ? groqTries(body, env.GROQ_KEY, send, times.GROQ_MS) : []);
+    const reserve = tries.some((t) => t.groq) ? times.GROQ_MS : 0;      // Groq always gets its turn
+    const start = Date.now();
+    const tried = [];
+    let kept = null;
+    for (const t of tries)
+    {
+        const left = times.ALL_MS - (Date.now() - start) - (t.groq ? 0 : reserve);
+        const wait = Math.min(t.ms, left);
+        if (wait < times.MIN_TRY_MS)
+        {
+            continue;
+        }
+        const got = await withTime(t.call, wait);
+        tried.push(t.name + ' ' + (got ? got.status : 'no answer'));
+        if (got && ((got.status >= 200 && got.status < 300) || !TRY_NEXT.has(got.status)))
+        {
+            return { status: got.status, text: got.text, model: t.name, tried: tried };
+        }
+        if (got && (kept === null || (kept.status === 404 && got.status !== 404)))
+        {
+            kept = got;
+        }
+    }
+    if (kept !== null)
+    {
+        return { status: kept.status, text: kept.text, model: '', tried: tried };
+    }
+    return {
+        status: 504,
+        text: JSON.stringify({ error: { message: 'The AI did not answer in time. Try again in a few minutes.' } }),
+        model: '', tried: tried
+    };
+}
+
+/**
+ * Runs one request, given up after ms.
+ * @param {function(AbortSignal):Promise<{status:number, text:string}>} call - the request
+ * @param {number} ms - how long to wait for the whole answer
+ * @returns {Promise<{status:number, text:string}|null>} the answer, or null when none came in time
+ */
+async function withTime(call, ms)
+{
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), ms);
+    try
+    {
+        return await call(stop.signal);
+    }
+    catch (e)
+    {
+        return null;                               // too slow (stopped), or no connection
+    }
+    finally
+    {
+        clearTimeout(timer);
+    }
+}
+
+/**
+ * Groq's turns for a Gemini request: a recording goes to Whisper, text goes to the chat models;
+ * a picture gets none. Each answer is turned back into Gemini's shape, so the page reads it as usual.
+ * @param {object} body - the Gemini request body (clean)
+ * @param {string} key - GROQ_KEY
+ * @param {function} send - fetch
+ * @param {number} ms - each turn's time
+ * @returns {object[]} tries ({name, ms, groq, call})
+ */
+export function groqTries(body, key, send, ms)
+{
+    const parts = body.contents.flatMap((c) => c.parts || []);
+    const media = parts.filter((p) => p && (p.inline_data || p.inlineData));
+    const auth = { 'Authorization': 'Bearer ' + key };
+    if (media.length === 1 && /^audio\//.test(mimeOf(media[0])))
+    {
+        const said = parts.map((p) => p.text || '').join(' ');
+        return [{
+            name: 'groq ' + GROQ.AUDIO_MODEL, ms: ms, groq: true,
+            call: async (signal) =>
+            {
+                const form = new FormData();
+                const mime = mimeOf(media[0]);
+                const ext = (mime.split('/')[1] || 'wav').replace('x-', '').replace('mpeg', 'mp3');
+                form.append('file', new Blob([bytesOf((media[0].inline_data || media[0].inlineData).data)], { type: mime }), 'piece.' + ext);
+                form.append('model', GROQ.AUDIO_MODEL);
+                form.append('response_format', 'json');
+                form.append('temperature', '0');
+                if (/Hebrew/.test(said))
+                {
+                    form.append('language', 'he');
+                }
+                const res = await send(GROQ.BASE + 'audio/transcriptions', { method: 'POST', headers: auth, body: form, signal: signal });
+                const data = await res.json().catch(() => ({}));
+                return res.ok ? { status: 200, text: geminiShape(data.text || '') } : { status: res.status, text: JSON.stringify(data) };
+            }
+        }];
+    }
+    if (media.length > 0)
+    {
+        return [];                                   // a picture: Gemini only
+    }
+    const config = body.generationConfig || {};
+    const messages = [];
+    if (body.systemInstruction)
+    {
+        messages.push({ role: 'system', content: (body.systemInstruction.parts || []).map((p) => p.text || '').join('\n') });
+    }
+    for (const c of body.contents)
+    {
+        messages.push({ role: c.role === 'model' ? 'assistant' : 'user', content: (c.parts || []).map((p) => p.text || '').join('\n') });
+    }
+    return GROQ.CHAT_MODELS.map((m) => ({
+        name: 'groq ' + m, ms: ms, groq: true,
+        call: async (signal) =>
+        {
+            const ask = { model: m, messages: messages, temperature: typeof config.temperature === 'number' ? config.temperature : 0.3 };
+            if (config.responseMimeType === 'application/json')
+            {
+                ask.response_format = { type: 'json_object' };
+            }
+            if (typeof config.maxOutputTokens === 'number')
+            {
+                ask.max_completion_tokens = Math.min(config.maxOutputTokens, GROQ.MAX_TOKENS);
+            }
+            const res = await send(GROQ.BASE + 'chat/completions', {
+                method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' }, body: JSON.stringify(ask), signal: signal
+            });
+            const data = await res.json().catch(() => ({}));
+            const text = data.choices && data.choices[0] && data.choices[0].message ? data.choices[0].message.content || '' : '';
+            return res.ok ? { status: 200, text: geminiShape(text) } : { status: res.status, text: JSON.stringify(data) };
+        }
+    }));
+}
+
+/**
+ * The MIME type of an inline part (Gemini takes both spellings).
+ * @param {object} part - a part with inline_data or inlineData
+ * @returns {string} the type
+ */
+function mimeOf(part)
+{
+    const d = part.inline_data || part.inlineData || {};
+    return String(d.mime_type || d.mimeType || '');
+}
+
+/**
+ * Base64 to bytes.
+ * @param {string} b64 - base64
+ * @returns {Uint8Array} bytes
+ */
+function bytesOf(b64)
+{
+    if (typeof Uint8Array.fromBase64 === 'function')
+    {
+        return Uint8Array.fromBase64(b64);
+    }
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++)
+    {
+        out[i] = bin.charCodeAt(i);
+    }
+    return out;
+}
+
+/**
+ * A text in the shape of a Gemini answer, so the page reads Groq's answer the same way.
+ * @param {string} text - the answer
+ * @returns {string} JSON text
+ */
+function geminiShape(text)
+{
+    return JSON.stringify({ candidates: [{ content: { role: 'model', parts: [{ text: text }] } }] });
 }
 
 /**
@@ -171,6 +415,7 @@ export function corsHeaders(origin, allowed)
         'Access-Control-Allow-Origin': origin,
         'Access-Control-Allow-Methods': 'POST, OPTIONS',
         'Access-Control-Allow-Headers': 'Authorization, Content-Type, ' + CHECK_HEADER,
+        'Access-Control-Expose-Headers': MODEL_HEADER + ', ' + TRIED_HEADER,
         'Access-Control-Max-Age': '600',
         'Vary': 'Origin'
     };
