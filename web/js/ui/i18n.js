@@ -600,7 +600,7 @@ const STRINGS = {
         joinAddedLecturer: '✓ {name} נוסף לרשימת הכיתה.',
         // ---- 29 Nov 2026: the course page, the recording link, the AI's review, IDs taken out first
         tabLesson: 'השיעור עכשיו',
-        tabCourse: 'בית', tabCourses: 'הקורסים שלי', sheetClose: 'סגירה',
+        tabCourse: 'בית', tabCourses: 'הקורסים שלי', sheetClose: 'סגירה', whereLesson: '● השיעור עכשיו', whereHome: '🏠 בית',
         liveTitle: 'שאלות למרצה',
         courseDefault: 'עמוד הקורס',
         courseSub: 'הנוכחות שלך בכל שיעור, ההקלטות והסיכומים, והמטלות.',
@@ -1287,7 +1287,7 @@ const STRINGS = {
         joinAddedLecturer: '✓ {name} was added to the class list.',
         // ---- 29 Nov 2026: the course page, the recording link, the AI's review, IDs taken out first
         tabLesson: 'The lesson now',
-        tabCourse: 'Home', tabCourses: 'My courses', sheetClose: 'Close',
+        tabCourse: 'Home', tabCourses: 'My courses', sheetClose: 'Close', whereLesson: '● The lesson now', whereHome: '🏠 Home',
         liveTitle: 'Questions to the lecturer',
         courseDefault: 'Course page',
         courseSub: 'Your attendance in every lesson, the recordings and summaries, and the assignments.',
