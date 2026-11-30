@@ -139,6 +139,37 @@ export function lessonNotes(comments, asks, seenAt)
 }
 
 /**
+ * The notes of a course's card on the lecturer's home page (Maor, 30 Nov 2026: "he sees there is a new
+ * question or request, the request is more important, and he goes into the course to see in which
+ * lesson"): the requests that wait, and the questions and private notes that are new since each lesson
+ * was last opened, over the course's newest lessons.
+ * @param {{comments:object[], asks:object[], seenAt:number}[]} lessons - each lesson's comments, requests and when it was opened
+ * @returns {{waiting:number, newQuestions:number, newNotes:number}} the counts
+ */
+export function courseNotes(lessons)
+{
+    let waiting = 0;
+    let newQuestions = 0;
+    let newNotes = 0;
+    for (const l of lessons || [])
+    {
+        waiting += (l.asks || []).filter((r) => r && r.status === 'pending').length;
+        for (const c of (l.comments || []).filter((x) => x && x.fromLecturer !== true && (Number(x.createdAt) || 0) > (l.seenAt || 0)))
+        {
+            if (c.visibility === 'public')
+            {
+                newQuestions++;
+            }
+            else
+            {
+                newNotes++;
+            }
+        }
+    }
+    return { waiting: waiting, newQuestions: newQuestions, newNotes: newNotes };
+}
+
+/**
  * The requests that wait for the lecturer, oldest first (the one who waited longest is first).
  * @param {object[]} list - requests {status, at}
  * @returns {object[]} the waiting ones

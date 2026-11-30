@@ -5,7 +5,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MAIN, COURSES, courseOf, coursesOf, inCourse, mergeRoster, pickCourse, courseColor, COURSE_COLORS } from '../js/core/courses.js';
 import { scopeToCourse } from '../js/data/course-scope.js';
-import { REQUESTS, cleanNote, askState, canAskAttendance, withPersonalDue, suggestedDue, lessonNotes, waitingFirst } from '../js/core/requests.js';
+import { REQUESTS, cleanNote, askState, canAskAttendance, withPersonalDue, suggestedDue, lessonNotes, courseNotes, waitingFirst } from '../js/core/requests.js';
+import { courseCards } from '../js/core/overview.js';
 
 /**
  * A student of the class list.
@@ -382,6 +383,20 @@ test('TC-REQ-4: a lesson\'s card lights its notes: requests until answered, ques
     assert.deepEqual(lessonNotes(said, [], 200).latest, { text: 'I did not understand the proof', question: false, isNew: true });
     assert.equal(lessonNotes(said, [], 500).latest.isNew, false);
     assert.equal(lessonNotes([{ visibility: 'public', createdAt: 1, text: 'x'.repeat(300) }], [], 0).latest.text.length, 90);
+});
+
+test('TC-REQ-5: a course\'s card counts what waits in its newest lessons: requests, and questions and notes new since each was opened', () =>
+{
+    const lessons = [
+        { asks: [{ status: 'pending' }, { status: 'ok' }], comments: [{ visibility: 'public', createdAt: 50 }], seenAt: 100 },
+        { asks: [], comments: [{ visibility: 'public', createdAt: 300 }, { visibility: 'public', createdAt: 400 },
+            { visibility: 'private', createdAt: 500 }, { visibility: 'public', fromLecturer: true, createdAt: 600 }], seenAt: 200 },
+        { asks: [{ status: 'pending' }], comments: [], seenAt: 0 }
+    ];
+    assert.deepEqual(courseNotes(lessons), { waiting: 2, newQuestions: 2, newNotes: 1 });
+    assert.deepEqual(courseNotes([]), { waiting: 0, newQuestions: 0, newNotes: 0 });
+    const cards = courseCards([{ id: 'main', name: 'A' }], [1, 2, 3, 4, 5, 6, 7].map((i) => ({ id: 's' + i, startedAt: i, endedAt: i + 1 })), [], [], 100);
+    assert.deepEqual(cards[0].recent, ['s7', 's6', 's5', 's4', 's3', 's2'], 'the six newest lessons, newest first');
 });
 
 test('TC-MCR-4: every course has its own colour, the same every time; white text stays readable on each', () =>

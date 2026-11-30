@@ -685,6 +685,8 @@ async function main()
     check('the new course\'s card counts its one lesson; no lesson is open in it', /אחד|One/.test(await algebra.textContent())
         && await algebra.locator('.cc-live').count() === 0);
     await picture(L, '12b-my-courses');
+    check('a course\'s card shows what is new in it: the question its lesson got (Maor, 30 Nov 2026)',
+        await L.locator('#course-cards .course-card.here .cc-notes .note-chip.q').count() === 1);
     await L.reload();
     await L.waitForSelector('#courses-home:not([hidden])');
     check('the page opened again in this tab: still the cards, until a course is opened', await L.isHidden('#no-session'));
