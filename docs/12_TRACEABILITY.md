@@ -83,6 +83,7 @@ to audit the repository"). What the audit found is in section 7.
 | Accessibility | G-15 | 33 | every page | `tools/a11y_check.cjs` (WCAG 2.2 A and AA, 44 screens) | not shown |
 | The lecturer's home, notifications, one account on both sides | G-17, G-18, G-19 | 65, 66, 67, 70 | `ui/lecturer.js`, `ui/page.js` | TC-REQ-4; course page | 2:15 |
 | The AI keeps answering when Google's model is busy (Maor: "the AI just needs to work") | G-20 | 90 | `worker/src/index.js` (`askModels`, `groqTries`) | TC-WRK-9, TC-WRK-10; live on 30 Nov: summary 23 s, recording 4.5 s | 2:55 (the summary is made through it) |
+| A recording transcribed straight from its link (Maor: "could also take from the link") | R-9 | 91 | `core/recording-link.js`, `ui/recorder.js` (`downloadRecording`), `worker/src/index.js` (`driveFile`) | TC-RLK-1, 2; TC-WRK-11; browser lesson (a direct link, a Zoom link); live: a private Drive file refused in words | 2:55 |
 
 ## 7. What the audit found
 
