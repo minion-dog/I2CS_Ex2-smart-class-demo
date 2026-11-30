@@ -6,19 +6,18 @@ measures the time, and adds one row here. GitHub runs the same command on every 
 
 ## Last run: everything passes
 
-- **When:** 2026-11-30 18:56 UTC · **code:** `d1a0898`
-- **Logic:** 172 of 172 in 3 min 9 s
-- **Local server:** 25 of 25 in 1.2 s
-- **Real store:** 166 of 166 in 0.2 s
-- **Browser lessons:** 105 of 105 in 86 s
-- **Two devices:** 19 of 19 in 25 s
-- **Real mode:** 19 of 19 in 13 s
-- **Course page:** 83 of 83 in 35 s
-- **Phone screen:** 33 of 33 in 59 s
-- **Update:** 4 of 4 in 19 s
-- **Planted bugs:** 38 of 38 in 98 min 52 s
+- **When:** 2026-11-30 20:49 UTC · **code:** `7616d3c`
+- **Logic:** 182 of 182 in 2 min 15 s
+- **Local server:** 26 of 26 in 1.4 s
+- **Real store:** 169 of 169 in 0.2 s
+- **Browser lessons:** 109 of 109 in 85 s
+- **Two devices:** 19 of 19 in 22 s
+- **Real mode:** 19 of 19 in 12 s
+- **Course page:** 91 of 91 in 36 s
+- **Phone screen:** 33 of 33 in 58 s
+- **Update:** 4 of 4 in 18 s
 - **Warnings printed by the tools:** 0
-- **Against the run before:** Logic: 150 → 172 checks. Logic: slower, 2 min 14 s → 3 min 9 s. Local server: 23 → 25 checks. Real store: 146 → 166 checks. Browser lessons: 84 → 105 checks. Course page: 48 → 83 checks. Course page: slower, 15 s → 35 s. Planted bugs: 30 → 38 checks. Planted bugs: slower, 56 min 10 s → 98 min 52 s.
+- **Against the run before:** Logic: 172 → 182 checks. Local server: 25 → 26 checks. Real store: 166 → 169 checks. Browser lessons: 105 → 109 checks. Course page: 83 → 91 checks.
 
 ## Every run (newest first)
 
@@ -26,6 +25,7 @@ A cell is "passed/all · time". "–" means the suite was not part of that run (
 
 | When (UTC) | Code | Logic | Local server | Real store | Browser lessons | Two devices | Real mode | Course page | Phone screen | Update | Planted bugs | Warnings | All together |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2026-11-30 20:49 | `7616d3c` | 182/182 · 2 min 15 s | 26/26 · 1.4 s | 169/169 · 0.2 s | 109/109 · 85 s | 19/19 · 22 s | 19/19 · 12 s | 91/91 · 36 s | 33/33 · 58 s | 4/4 · 18 s | – | 0 | 6 min 9 s |
 | 2026-11-30 18:56 | `d1a0898` | 172/172 · 3 min 9 s | 25/25 · 1.2 s | 166/166 · 0.2 s | 105/105 · 86 s | 19/19 · 25 s | 19/19 · 13 s | 83/83 · 35 s | 33/33 · 59 s | 4/4 · 19 s | 38/38 · 98 min 52 s | 0 | 105 min 60 s |
 | 2026-11-30 13:18 | `266abd3+` | 150/150 · 2 min 14 s | 23/23 · 1.2 s | 146/146 · 0.2 s | 84/84 · 76 s | 19/19 · 26 s | 19/19 · 13 s | 48/48 · 15 s | 33/33 · 57 s | 4/4 · 18 s | 30/30 · 56 min 10 s | 0 | 61 min 49 s |
 | 2026-11-30 07:46 | `8dcd403` | 141/141 · 1 min 54 s | 23/23 · 1.2 s | 128/128 · 0.2 s | 82/82 · 73 s | 19/19 · 18 s | 18/18 · 12 s | 31/31 · 7.3 s | 33/33 · 57 s | 4/4 · 19 s | – | 0 | 5 min 1 s |
