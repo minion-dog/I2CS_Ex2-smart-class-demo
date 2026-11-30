@@ -25,7 +25,7 @@ import { setupQuizPlay } from './quiz-play.js';
 import { newlyOpened, openLesson, forgotten } from '../core/schedule.js';
 import { setupHomework } from './homework.js';
 import { canCommentNow } from '../core/sheet.js';
-import { MAIN, courseOf, pickCourse, courseColor } from '../core/courses.js';
+import { MAIN, courseOf, pickCourse, courseColor, coursesOf, joinedCourses, forgetJoined } from '../core/courses.js';
 import { cleanLink, linkKind, LINK_ICONS, hasInfo } from '../core/course-info.js';
 import { savedCourse, rememberCourse } from '../data/course-scope.js';
 import { canAskAttendance } from '../core/requests.js';
@@ -82,6 +82,24 @@ let chosen = MAIN;               // the course his home page shows (with several
 let pickedHere = false;          // he picked a course on this visit (else his home shows all of them)
 let firstSessions = true;
 const followQuiz = setupQuizPlay(store, user, $('quiz-play'), $('quiz-reopen'));
+
+// He opened the QR code of a course he is not in: the lecturer is asked to add him; the course
+// comes to his page only after "yes" (Maor, 30 Nov 2026)
+for (const cid of joinedCourses())
+{
+    if (coursesOf(user).includes(cid))
+    {
+        forgetJoined(cid);
+    }
+    else if (typeof store.askToJoin === 'function')
+    {
+        store.askToJoin().then(() =>
+        {
+            forgetJoined(cid);
+            toast(t('askedToJoinCourse'), 'ok');
+        }, () => {});
+    }
+}
 const pickView = new FaceView($('face-pick-view'), { mode: 'pick', onPick: askIsThisYou, onPlace: placeMyBox });
 
 // ---------------------------------------------------------------------

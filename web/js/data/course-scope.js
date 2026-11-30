@@ -9,7 +9,7 @@
 //   - a student sees the lessons and assignments of every course he is on the class list of.
 // Everything else goes to the store unchanged. Old data has no course: it is the course "main".
 
-import { MAIN, COURSES, courseOf, coursesOf, inCourse, mergeRoster, joinedCourses } from '../core/courses.js';
+import { MAIN, COURSES, courseOf, coursesOf, inCourse, mergeRoster } from '../core/courses.js';
 import { courseCards } from '../core/overview.js';
 
 const SAVED = 'smartclass-course';
@@ -59,8 +59,7 @@ export function scopeToCourse(inner, course = savedCourse() || MAIN)
     const canCourses = inner.kind !== 'lan' && typeof inner.createCourse === 'function';
     const isStudent = () => Boolean(inner.user && inner.user.role === 'student');
     /** The courses whose lessons and assignments this page shows. */
-    // a student's courses: his class list's, and the ones he opened by a lesson's QR code on this phone
-    const shown = () => (isStudent() ? [...new Set(coursesOf(inner.user).concat(joinedCourses()))] : [scope.course]);
+    const shown = () => (isStudent() ? coursesOf(inner.user) : [scope.course]);
     const mine = (item) => shown().includes(courseOf(item));
     const scope = {
         course: canCourses && COURSES.ID.test(course) ? course : MAIN,

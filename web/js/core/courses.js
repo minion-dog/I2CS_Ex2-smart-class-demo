@@ -76,6 +76,22 @@ export function rememberJoined(cid)
     }
 }
 
+/**
+ * Forgets a course this phone opened by a QR code (the lecturer was asked).
+ * @param {string} cid - the course
+ */
+export function forgetJoined(cid)
+{
+    try
+    {
+        localStorage.setItem(JOINED_KEY, JSON.stringify(joinedCourses().filter((c) => c !== cid)));
+    }
+    catch (e)
+    {
+        // no storage: nothing was kept
+    }
+}
+
 export function coursesOf(entry)
 {
     const list = entry && Array.isArray(entry.courses) ? entry.courses.filter((c) => typeof c === 'string' && COURSES.ID.test(c)) : [];
