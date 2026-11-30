@@ -1,10 +1,11 @@
-// Tests of several courses for one lecturer (decision 64): the pure logic (web/js/core/courses.js)
+// Tests of several courses for one lecturer (decision 64) and of the requests with a note (decision 65): the pure logic (web/js/core/courses.js)
 // and the wrapper that shows every page one course (web/js/data/course-scope.js), over a tiny
 // store kept in memory. No browser.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MAIN, COURSES, courseOf, coursesOf, inCourse, mergeRoster, pickCourse } from '../js/core/courses.js';
 import { scopeToCourse } from '../js/data/course-scope.js';
+import { REQUESTS, cleanNote, askState, canAskAttendance, withPersonalDue, suggestedDue, lessonNotes, waitingFirst } from '../js/core/requests.js';
 
 /**
  * A student of the class list.
@@ -231,4 +232,58 @@ test('TC-SCP-4: everything else reaches the store unchanged; the local server ke
     assert.equal(lan.canCourses, false);
     await assert.rejects(lan.createCourse('x'), /one-course/);
     assert.equal(scopeToCourse(memoryStore(), '../bad').course, MAIN);
+});
+
+// ---- requests with a note (decision 65) ----
+
+test('TC-REQ-1: a note is one trimmed text of at most ' + REQUESTS.NOTE_MAX + ' letters; the request\'s state is said in words', () =>
+{
+    assert.equal(cleanNote('  I was on reserve duty \r\n '), 'I was on reserve duty');
+    assert.equal(cleanNote('x'.repeat(900)).length, REQUESTS.NOTE_MAX);
+    assert.equal(cleanNote(null), '');
+    assert.equal(askState(null), 'none');
+    assert.equal(askState({ status: 'pending' }), 'waiting');
+    assert.equal(askState({ status: 'ok' }), 'ok');
+    assert.equal(askState({ status: 'no' }), 'no');
+});
+
+test('TC-REQ-2: "I was there" is offered only to a student who is not registered and cannot scan now', () =>
+{
+    const ended = { endedAt: 5, attendanceOpen: false };
+    const scanning = { endedAt: null, attendanceOpen: true };
+    const joinOnly = { endedAt: null, attendanceOpen: false };
+    assert.equal(canAskAttendance(ended, null), true);
+    assert.equal(canAskAttendance(joinOnly, null), true);           // came after the code was closed
+    assert.equal(canAskAttendance(scanning, null), false);          // he can scan himself now
+    assert.equal(canAskAttendance(ended, { status: 'present' }), false);
+    assert.equal(canAskAttendance(ended, { status: 'manual' }), false);
+    assert.equal(canAskAttendance(ended, { status: 'absent' }), true);
+    assert.equal(canAskAttendance(Object.assign({ practice: true }, ended), null), false);
+});
+
+test('TC-REQ-3: more time moves the deadline of that student only, and only later', () =>
+{
+    const a = { id: 'a1', dueAt: 1000 };
+    assert.equal(withPersonalDue(a, null), a);
+    assert.equal(withPersonalDue(a, { status: 'pending', until: 5000 }), a);
+    assert.equal(withPersonalDue(a, { status: 'ok', until: 500 }), a);          // never earlier
+    const mine = withPersonalDue(a, { status: 'ok', until: 5000 });
+    assert.equal(mine.dueAt, 5000);
+    assert.equal(mine.extended, true);
+    assert.equal(a.dueAt, 1000);                                                 // the class keeps its deadline
+    assert.equal(suggestedDue(a, 0), 1000 + REQUESTS.EXTEND_DAYS * REQUESTS.DAY_MS);
+    assert.equal(suggestedDue({ dueAt: 1000 }, 9e12), 9e12 + REQUESTS.EXTEND_DAYS * REQUESTS.DAY_MS);
+});
+
+test('TC-REQ-4: a lesson\'s card lights its notes: requests until answered, questions and private notes when new', () =>
+{
+    const comments = [
+        { visibility: 'public', createdAt: 100 }, { visibility: 'public', createdAt: 300 },
+        { visibility: 'private', createdAt: 50 }, { visibility: 'public', fromLecturer: true, createdAt: 900 }
+    ];
+    const asks = [{ status: 'pending', at: 20 }, { status: 'ok', at: 10 }, { status: 'pending', at: 5 }];
+    const n = lessonNotes(comments, asks, 200);
+    assert.deepEqual(n, { waiting: 2, questions: 2, notes: 1, newQuestions: true, newNotes: false });
+    assert.equal(lessonNotes(comments, [], 1000).newQuestions, false);           // the lecturer's own comment is not "new"
+    assert.deepEqual(waitingFirst(asks).map((r) => r.at), [5, 20]);              // who waited longest is first
 });

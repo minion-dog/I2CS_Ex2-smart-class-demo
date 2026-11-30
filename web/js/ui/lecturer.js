@@ -18,6 +18,7 @@ import { drawQr } from './join.js';
 import { modeSuffix } from '../data/store.js';
 import { rememberCourse } from '../data/course-scope.js';
 import { MAIN } from '../core/courses.js';
+import { lessonNotes, waitingFirst, withPersonalDue, suggestedDue } from '../core/requests.js';
 import { bindComments } from './comments.js';
 import { LectureRecorder, transcribeUpload } from './recorder.js';
 import { encodePayload, newToken, CODE } from '../core/payload.js';
@@ -696,6 +697,12 @@ function openLive(s)
     }));
     $('comments-live').checked = s.commentsLive !== false;
     stopWatchers.push(store.watchTranscript(s.id, renderTranscript));
+    markSeen(s.id);
+    $('asks-card').hidden = true;
+    if (store.canAsk)
+    {
+        stopWatchers.push(store.watchAsks(s.id, drawAsks));
+    }
     lessonReport.load(s.id);
     showSummary(s.summary);
     $('rec-link').value = s.recordingUrl || '';
@@ -716,6 +723,10 @@ function openLive(s)
 /** Leaves the live view. */
 function closeLive()
 {
+    if (current !== null)
+    {
+        markSeen(current.id);                // what came while it was on the screen was seen
+    }
     stopQr();
     for (const stop of stopWatchers)
     {
@@ -2159,6 +2170,7 @@ let chosenPdf = null;            // {name, size, data (base64), text} of the fil
 
 let assignmentsJson = '';
 let submissionsJson = '';
+const extData = new Map();      // assignment id -> {list, stop}: the requests for more time (decision 65)
 
 
 $('a-pdf').onchange = async (ev) =>
@@ -2269,9 +2281,13 @@ function assignmentRow(a)
         })
     ]);
     const open = currentAssignment !== null && currentAssignment.id === a.id;
+    const waiting = waitingFirst(extsOf(a.id)).length;
     return el('div', { class: 'a-item' + (open ? ' open' : '') }, [
         el('div', { class: 'row' }, [
             el('b', { class: 'grow', text: a.title }),
+            waiting > 0 ? el('button', {
+                type: 'button', class: 'note-chip ask lit', onclick: () => openAssignment(a)
+            }, [el('span', { 'aria-hidden': 'true', text: '🙋' }), ' ' + t('extWaiting').replace('{n}', waiting)]) : null,
             el('span', { class: 'badge ' + (due === 0 ? '' : timeLeft(a, Date.now()).state), text: due === 0 ? t('noDue') : when(due) })
         ]),
         el('div', { class: 'row a-actions' }, [
@@ -2324,7 +2340,139 @@ function openAssignment(a)
         submissions = list;
         drawSubmissions();
     });
+    drawExtensions();
     $('a-subs-card').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+/**
+ * The requests for more time of an assignment (followed from the list of assignments).
+ * @param {string} aid - the assignment
+ * @returns {object[]} its requests
+ */
+function extsOf(aid)
+{
+    const d = extData.get(aid);
+    return d ? d.list : [];
+}
+
+/**
+ * A student's request for more time, when there is one.
+ * @param {string} aid - the assignment
+ * @param {string} email - the student
+ * @returns {?object} the request
+ */
+function extOf(aid, email)
+{
+    return extsOf(aid).find((r) => r.email === email) || null;
+}
+
+/** Follows the requests for more time of every assignment of the list (lit on its row). */
+function followExtensions()
+{
+    if (!store.canAsk)
+    {
+        return;
+    }
+    const keep = new Set(assignments.map((a) => a.id));
+    for (const [aid, d] of extData)
+    {
+        if (!keep.has(aid))
+        {
+            d.stop();
+            extData.delete(aid);
+        }
+    }
+    for (const a of assignments)
+    {
+        if (!extData.has(a.id))
+        {
+            const d = { list: [], json: '[]', stop: () => {} };
+            extData.set(a.id, d);
+            d.stop = store.watchExtensions(a.id, (list) =>
+            {
+                const json = JSON.stringify(list);
+                if (json === d.json)
+                {
+                    return;
+                }
+                d.json = json;
+                d.list = list;
+                fill($('a-list'), ...assignments.map(assignmentRow));
+                if (currentAssignment !== null && currentAssignment.id === a.id)
+                {
+                    drawExtensions();
+                    drawSubmissions();               // "late" now follows his own deadline
+                }
+            });
+        }
+    }
+}
+
+/** The open assignment's requests for more time: yes with a new deadline for this student, or no. */
+function drawExtensions()
+{
+    const a = currentAssignment;
+    const list = a ? extsOf(a.id) : [];
+    const waiting = waitingFirst(list);
+    const done = list.filter((r) => r.status !== 'pending');
+    $('ext-box').hidden = list.length === 0;
+    $('ext-box').classList.toggle('lit', waiting.length > 0);
+    fill($('ext-list'), ...waiting.map((r) =>
+    {
+        const start = dueInputs(suggestedDue(a, Date.now()));
+        const date = el('input', { type: 'date', value: start.date, 'aria-label': t('extNewDue') });
+        const time = el('input', { type: 'time', value: start.time || DEFAULT_DUE_TIME, 'aria-label': t('dueTime') });
+        return el('li', { class: 'ask-item' }, [
+            el('div', { class: 'grow' }, [
+                el('b', { text: displayName(r.email) !== r.email ? displayName(r.email) : r.name || r.email }),
+                el('small', { class: 'muted', text: ' · ' + when(r.at) }),
+                el('p', { class: 'ask-note', dir: 'auto', text: '“' + r.note + '”' }),
+                el('div', { class: 'row ext-due' }, [el('label', { class: 'check', text: t('extNewDue') }), date, time])
+            ]),
+            el('div', { class: 'row ask-actions' }, [
+                el('button', {
+                    type: 'button', class: 'small', text: t('extApprove'),
+                    onclick: () => answerExtension(r, true, dueFromInputs(date.value, time.value))
+                }),
+                el('button', { type: 'button', class: 'secondary small', text: t('askDecline'), onclick: () => answerExtension(r, false) })
+            ])
+        ]);
+    }), ...done.map((r) => el('li', { class: 'ask-item done' }, [
+        el('span', { class: 'grow', text: displayName(r.email) !== r.email ? displayName(r.email) : r.name || r.email }),
+        el('span', {
+            class: 'badge ' + (r.status === 'ok' ? 'manual' : 'over'),
+            text: r.status === 'ok' ? t('extGiven').replace('{date}', when(r.until)) : t('askDeclined')
+        })
+    ])));
+}
+
+/**
+ * Answers a request for more time.
+ * @param {object} r - the request
+ * @param {boolean} ok - give more time
+ * @param {number} [until] - the student's new deadline (ms)
+ */
+async function answerExtension(r, ok, until)
+{
+    const a = currentAssignment;
+    if (a === null)
+    {
+        return;
+    }
+    if (ok && !(until > dueMs(a)))
+    {
+        toast(t('extLater'), 'warn');            // more time = a later deadline than the class's
+        return;
+    }
+    try
+    {
+        await store.answerExtension(a.id, r.email, ok, until);
+        toast(ok ? '✓ ' + t('extGivenToast') : t('askDeclinedToast'));
+    }
+    catch (e)
+    {
+        toast(t('error') + ': ' + e.message, 'error');
+    }
 }
 
 /** Draws the submissions card: the count, each submission, and who did not submit yet. */
@@ -2360,7 +2508,7 @@ function sentAt(s)
  */
 function timingBadge(a, s)
 {
-    const late = lateBy(a, sentAt(s));
+    const late = lateBy(withPersonalDue(a, extOf(a.id, s.email)), sentAt(s));      // his own deadline, if he got more time
     if (late === 0)
     {
         return el('span', { class: 'badge present', text: t('onTime') });
@@ -2412,15 +2560,192 @@ function submissionCard(s)
 //  LOW-LEVEL HELPERS
 // ---------------------------------------------------------------------
 
-/** Lists the earlier lessons: to read, to add a student by hand, to upload the recording's transcript. */
+// ---------------------------------------------------------------------
+//  HOME: ONE FEED OF THE LESSONS (decision 65)
+// ---------------------------------------------------------------------
+// Maor, 30 Nov 2026: "in the home page he sees the cards of the lessons and there he sees a
+// note that lights up". The newest lessons are cards; each card has a note for what waits in
+// it: requests to answer (lit until answered), students' questions and private notes (lit when
+// new since the lecturer last opened the lesson), and whether the summary is ready.
+const FEED_MAX = 12;                         // lessons with cards (older ones: a plain list)
+const SEEN_KEY = 'smartclass-seen';          // lesson id -> when the lecturer last opened it (ms)
+const feedData = new Map();                  // lesson id -> {comments, asks, stops}
+let feedDrawing = false;
+
+/**
+ * When the lecturer last opened each lesson on this device.
+ * @returns {Object<string, number>} lesson id -> ms
+ */
+function seenTimes()
+{
+    try
+    {
+        return JSON.parse(localStorage.getItem(SEEN_KEY) || '{}') || {};
+    }
+    catch (e)
+    {
+        return {};
+    }
+}
+
+/**
+ * Remembers that the lecturer looked at a lesson now (its notes are no longer new).
+ * @param {string} sid - the lesson
+ */
+function markSeen(sid)
+{
+    try
+    {
+        const all = seenTimes();
+        all[sid] = Date.now();
+        localStorage.setItem(SEEN_KEY, JSON.stringify(all));
+    }
+    catch (e)
+    {
+        // a private window: the notes just stay lit
+    }
+    drawFeedSoon();
+}
+
+/** Draws the feed once, after the changes that arrive together (the demo store calls back many times). */
+function drawFeedSoon()
+{
+    if (feedDrawing)
+    {
+        return;
+    }
+    feedDrawing = true;
+    Promise.resolve().then(() =>
+    {
+        feedDrawing = false;
+        drawFeed();
+    });
+}
+
+/** Follows the comments and requests of the lessons that have cards; stops for the others. */
 function renderPastSessions()
 {
+    const withCards = sessions.slice(0, FEED_MAX);
+    const keep = new Set(withCards.map((s) => s.id));
+    for (const [sid, d] of feedData)
+    {
+        if (!keep.has(sid))
+        {
+            d.stops.forEach((stop) => stop());
+            feedData.delete(sid);
+        }
+    }
+    for (const s of withCards)
+    {
+        if (!feedData.has(s.id))
+        {
+            const d = { comments: [], asks: [], stops: [] };
+            feedData.set(s.id, d);
+            d.stops.push(store.watchComments(s.id, (list) =>
+            {
+                d.comments = list;
+                drawFeedSoon();
+            }));
+            if (store.canAsk)
+            {
+                d.stops.push(store.watchAsks(s.id, (list) =>
+                {
+                    d.asks = list;
+                    drawFeedSoon();
+                }));
+            }
+        }
+    }
+    drawFeedSoon();
+}
+
+/** The home page: a card per lesson (newest first) with its lit notes, then the older lessons. */
+function drawFeed()
+{
     $('past-box').hidden = sessions.length === 0;
-    fill($('past-sessions'), ...sessions.map((s) => el('li', {}, [
+    const seen = seenTimes();
+    const live = openLesson(sessions, Date.now());
+    fill($('past-sessions'), ...sessions.slice(0, FEED_MAX).map((s) =>
+    {
+        const d = feedData.get(s.id) || { comments: [], asks: [] };
+        const n = lessonNotes(d.comments, d.asks, seen[s.id] || 0);
+        const chip = (cls, lit, icon, text) => el('span', { class: 'note-chip ' + cls + (lit ? ' lit' : '') }, [
+            el('span', { 'aria-hidden': 'true', text: icon }), ' ' + text]);
+        const isLive = live !== null && live.id === s.id;
+        return el('button', {
+            type: 'button', class: 'feed-card' + (isLive ? ' live' : '') + (n.waiting > 0 ? ' needs' : ''), 'data-sid': s.id,
+            onclick: () => openLive(sessions.find((x) => x.id === s.id) || s)
+        }, [
+            el('span', { class: 'feed-top' }, [
+                el('span', { class: 'feed-name' }, [el('b', { text: s.title }), el('small', { text: when(s.startedAt) })]),
+                isLive ? el('span', { class: 'badge open', text: t('lessonNowBadge') }) : null
+            ]),
+            el('span', { class: 'feed-notes' }, [
+                n.waiting > 0 ? chip('ask', true, '🙋', t('feedWaiting').replace('{n}', n.waiting)) : null,
+                n.questions > 0 ? chip('q', n.newQuestions, '💬', t('feedQuestions').replace('{n}', n.questions)) : null,
+                n.notes > 0 ? chip('pn', n.newNotes, '📝', t('feedNotes').replace('{n}', n.notes)) : null,
+                s.summary ? chip('sum', false, '✨', t('feedSummary')) : null,
+                n.waiting + n.questions + n.notes === 0 && !s.summary ? el('span', { class: 'muted feed-quiet', text: t('feedQuiet') }) : null
+            ]),
+            el('span', { class: 'feed-go', 'aria-hidden': 'true', text: t('openLesson') + ' ›' })
+        ]);
+    }));
+    const older = sessions.slice(FEED_MAX);
+    $('older-box').hidden = older.length === 0;
+    fill($('older-sessions'), ...older.map((s) => el('li', {}, [
         el('span', { class: 'grow', text: s.title }),
         el('span', { class: 'muted', text: when(s.startedAt) }),
         el('button', { class: 'secondary small', text: t('openLesson'), onclick: () => openLive(s) })
     ])));
+}
+
+/**
+ * The open lesson's requests to be marked: the waiting ones first, each with its note and
+ * yes / no; the answered ones below, with the answer.
+ * @param {object[]} list - the lesson's requests (watchAsks)
+ */
+function drawAsks(list)
+{
+    const waiting = waitingFirst(list);
+    const done = list.filter((r) => r.status !== 'pending');
+    $('asks-card').hidden = list.length === 0;
+    $('asks-card').classList.toggle('lit', waiting.length > 0);
+    const who = (r) => (roster.some((x) => x.email === r.email) ? displayName(r.email) : r.name || r.email);
+    fill($('ask-list'), ...waiting.map((r) => el('li', { class: 'ask-item' }, [
+        el('div', { class: 'grow' }, [
+            el('b', { text: who(r) }), el('small', { class: 'muted', text: ' · ' + when(r.at) }),
+            el('p', { class: 'ask-note', dir: 'auto', text: '“' + r.note + '”' })
+        ]),
+        el('div', { class: 'row ask-actions' }, [
+            el('button', { type: 'button', class: 'small', text: t('askApprove'), onclick: () => answerAsk(r, true) }),
+            el('button', { type: 'button', class: 'secondary small', text: t('askDecline'), onclick: () => answerAsk(r, false) })
+        ])
+    ])), ...done.map((r) => el('li', { class: 'ask-item done' }, [
+        el('span', { class: 'grow', text: who(r) }),
+        el('span', { class: 'badge ' + (r.status === 'ok' ? 'manual' : 'over'), text: t(r.status === 'ok' ? 'askApproved' : 'askDeclined') })
+    ])));
+}
+
+/**
+ * Answers a request to be marked: yes marks the student by hand (in one write with the answer).
+ * @param {object} r - the request
+ * @param {boolean} ok - mark him
+ */
+async function answerAsk(r, ok)
+{
+    if (current === null)
+    {
+        return;
+    }
+    try
+    {
+        await store.answerAsk(current.id, r, ok);
+        toast(ok ? '✓ ' + t('askApprovedToast') : t('askDeclinedToast'));
+    }
+    catch (e)
+    {
+        toast(t('error') + ': ' + e.message, 'error');
+    }
 }
 
 /**
@@ -2526,6 +2851,7 @@ store.watchAssignments((list) =>
     }
     assignmentsJson = json;
     assignments = list;
+    followExtensions();
     $('a-empty').hidden = list.length > 0;
     fill($('a-list'), ...list.map(assignmentRow));
     if (currentAssignment !== null)

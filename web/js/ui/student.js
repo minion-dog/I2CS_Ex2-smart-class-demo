@@ -26,6 +26,8 @@ import { setupHomework } from './homework.js';
 import { canCommentNow } from '../core/sheet.js';
 import { MAIN, courseOf, pickCourse } from '../core/courses.js';
 import { savedCourse, rememberCourse } from '../data/course-scope.js';
+import { canAskAttendance } from '../core/requests.js';
+import { askBox } from './asks.js';
 
 // ---------------------------------------------------------------------
 //  CONSTANTS & FIELDS
@@ -991,13 +993,33 @@ function lessonCard(sid)
         box.feed, box.later, box.input,
         el('div', { class: 'row' }, [box.visibility, el('label', { class: 'check' }, [box.anon, ' ', el('span', { text: t('anonymous') })]), box.send])
     ]);
-    const node = el('details', { class: 'card lesson', 'data-sid': sid }, [head, el('div', { class: 'lesson-body' }, [info, tr, questions])]);
-    const c = { sid: sid, node: node, head: head, info: info, tr: tr, trText: trText, questions: questions, box: box, stopTr: null, stopQ: null, headKey: '' };
+    // "I was here, mark me" (decision 65): for a lesson he is not registered in
+    const ask = askBox({
+        label: t('askNoteLabel'), open: '🙋 ' + t('askAttOpen'), again: t('askAgain'), placeholder: t('askAttPlaceholder'),
+        waiting: t('askAttWaiting'), no: t('askAttNo'), ok: () => t('askAttOk'),
+        send: (note) => store.askAttendance(sid, note)
+    });
+    const node = el('details', { class: 'card lesson', 'data-sid': sid }, [head, el('div', { class: 'lesson-body' }, [ask.node, info, tr, questions])]);
+    const c = { sid: sid, node: node, head: head, info: info, tr: tr, trText: trText, questions: questions, box: box, stopTr: null, stopQ: null, headKey: '',
+        ask: ask, myAsk: null, stopAsk: null };
     node.addEventListener('toggle', () =>
     {
         if (node.open)
         {
             drawLessonInfo(c);
+            if (store.canAsk && c.stopAsk === null)
+            {
+                c.stopAsk = store.watchMyAsk(sid, (r) =>
+                {
+                    c.myAsk = r;
+                    drawAsk(c);
+                });
+            }
+        }
+        else if (c.stopAsk !== null)
+        {
+            c.stopAsk();
+            c.stopAsk = null;
         }
     });
     tr.addEventListener('toggle', () =>
@@ -1037,6 +1059,10 @@ function lessonCard(sid)
  */
 function stopCard(c)
 {
+    if (c.stopAsk)
+    {
+        c.stopAsk();
+    }
     if (c.stopTr)
     {
         c.stopTr();
@@ -1106,6 +1132,18 @@ function drawLessonInfo(c)
         el('h3', { text: t('summary') }),
         el('div', { class: 'comment' }, [el('p', { class: s.summary ? 'summary-text' : 'muted', dir: 'auto', text: s.summary || t('noSummary') })]));
     lockComments(s, c.box);
+    drawAsk(c);
+}
+
+/**
+ * The "I was here" box of a lesson's card: offered while I am not registered in it and cannot
+ * scan into it now; after asking, where my request stands.
+ * @param {object} c - the card
+ */
+function drawAsk(c)
+{
+    const s = sessions.find((x) => x.id === c.sid);
+    c.ask.draw(c.myAsk, Boolean(store.canAsk && s && canAskAttendance(s, myRows.get(c.sid) || null)));
 }
 
 /**

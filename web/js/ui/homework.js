@@ -28,6 +28,8 @@ import { fetchRepoFiles } from '../ai/github.js';
 import { HW, STATUS, dueMs, lateBy, timeLeft, span, checksUsed, parseCheck, checkScore, bytesToBase64 } from '../core/assignments.js';
 import { stripPersonal, removedCount } from '../core/privacy.js';
 import { stillToDo } from '../core/course.js';
+import { withPersonalDue } from '../core/requests.js';
+import { askBox } from './asks.js';
 
 /** Total size of the text files a student may attach (they are stored with the submission). */
 const MAX_UPLOAD_BYTES = 500 * 1024;
@@ -125,10 +127,26 @@ export function setupHomework(store, user, list, options = {})
         const node = el('div', { class: 'card hw-card', 'data-todo': stillToDo(a, null, Date.now()) ? '1' : '0' });
         checkBtn.onclick = () => runCheck(a, repo, files, result, checkBtn, busy);
         submitBtn.onclick = () => submit(a, repo, files, submitBtn, result, checkBtn, busy);
+        // "more time, please" (decision 65): a yes gives this student his own deadline
+        let ext = null;
+        let lastRows = null;
+        const personal = () => withPersonalDue(a, ext);
+        const dueLine = el('p', { class: 'muted' });
+        const drawDue = () =>
+        {
+            const due = dueMs(personal());
+            dueLine.textContent = due > 0 ? t('due') + ': ' + when(due) + (personal().extended ? ' · ' + t('extYours') : '') : t('noDue');
+        };
+        const extBox = askBox({
+            label: t('askNoteLabel'), open: '🙋 ' + t('extOpen'), again: t('askAgain'), placeholder: t('extPlaceholder'),
+            waiting: t('extWaitingStudent'), no: t('extNo'), ok: (r) => t('extOk').replace('{date}', when(r.until)),
+            send: (note) => store.askExtension(a.id, note)
+        });
+        const drawExt = () => extBox.draw(ext, Boolean(store.canAsk && dueMs(a) > 0 && !(lastRows && lastRows[0])));
 
         const drawLeft = () =>
         {
-            const state = timeLeft(a, Date.now());
+            const state = timeLeft(personal(), Date.now());
             left.className = 'badge ' + state.state;
             left.hidden = state.state === 'none';
             if (state.state === 'over')
@@ -168,7 +186,28 @@ export function setupHomework(store, user, list, options = {})
                 notify(t('newGrade') + ': ' + a.title);           // the lecturer graded while the page is open
             }
             lastGrade = grade;
-            node.dataset.todo = stillToDo(a, s || null, Date.now()) ? '1' : '0';    // counted on top of the course page
+            lastRows = rows;
+            drawMine();
+            drawExt();
+        }));
+        if (store.canAsk)
+        {
+            watchers.push(store.watchMyExtension(a.id, (r) =>
+            {
+                ext = r;
+                drawDue();
+                drawLeft();
+                drawMine();
+                drawExt();
+            }));
+        }
+
+        /** My submission: when it came, on time or late (by my own deadline), its PDF, grade and feedback. */
+        function drawMine()
+        {
+            const s = lastRows ? lastRows[0] : null;
+            const grade = s && s.grade !== undefined && s.grade !== null ? String(s.grade) : null;
+            node.dataset.todo = stillToDo(personal(), s || null, Date.now()) ? '1' : '0';    // counted on top of the course page
             if (!s)
             {
                 fill(mine);
@@ -180,14 +219,14 @@ export function setupHomework(store, user, list, options = {})
             }
             submitBtn.textContent = t('resubmit');
             const at = s.receivedAt || s.submittedAt;
-            const late = lateBy(a, at);
+            const late = lateBy(personal(), at);
             const by = span(late);
             fill(mine, el('div', { class: 'my-sub' }, [
                 el('p', {}, [
                     el('span', { class: 'badge ' + (s.pending ? 'pending' : 'present'), text: t('submitted') }),
                     ' ',
                     late > 0 ? el('span', { class: 'badge over', text: t('lateBy').replace('{n}', by.n).replace('{unit}', t('unit_' + by.unit)) })
-                        : (dueMs(a) > 0 ? el('span', { class: 'badge present', text: t('onTime') }) : null),
+                        : (dueMs(personal()) > 0 ? el('span', { class: 'badge present', text: t('onTime') }) : null),
                     ' ' + when(at)
                 ]),
                 s.pdf ? el('p', {}, [el('button', {
@@ -197,12 +236,14 @@ export function setupHomework(store, user, list, options = {})
                 grade !== null ? el('p', {}, [el('b', { text: t('grade') + ': ' + s.grade })]) : null,
                 s.feedback ? el('p', { text: t('feedback') + ': ' + s.feedback }) : null
             ]));
-        }));
+        }
 
-        const due = dueMs(a);
+        drawDue();
+        drawExt();
         [
             el('div', { class: 'row' }, [el('h2', { class: 'grow', text: a.title }), left]),
-            el('p', { class: 'muted', text: due > 0 ? t('due') + ': ' + when(due) : t('noDue') }),
+            dueLine,
+            extBox.node,
             a.pdf ? el('p', {}, [el('button', {
                 class: 'secondary', type: 'button', text: t('openPdf'),
                 onclick: () => openPdf(store, a).catch(() => toast(t('pdfBad'), 'error'))

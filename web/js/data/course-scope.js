@@ -63,6 +63,8 @@ export function scopeToCourse(inner, course = savedCourse() || MAIN)
     const scope = {
         course: canCourses && COURSES.ID.test(course) ? course : MAIN,
         canCourses: canCourses,
+        // requests with a note (decision 65) need the requests on the server: not the local one
+        canAsk: inner.kind !== 'lan' && typeof inner.askAttendance === 'function',
 
         /**
          * The courses this person has: all of them for a lecturer, his own for a student.
