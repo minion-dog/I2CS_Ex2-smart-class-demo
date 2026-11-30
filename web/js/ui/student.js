@@ -644,10 +644,9 @@ function choosePage(open, step)
  */
 function showRegistered(lesson)
 {
-    if (chosen !== ALL)
-    {
-        chooseCourse(courseOf(lesson));      // home = the course of the lesson he came to ("all my courses" has it too)
-    }
+    // home = the course of the lesson he scanned, even when he was on "all my courses"
+    // (Maor, 30 Nov 2026: "the QR code sends you straight to the course you are scanning now")
+    chooseCourse(courseOf(lesson));
     const rec = myRows.get(lesson.id) || face.record;
     const at = rec && rec.scannedAt ? when(rec.scannedAt).split(', ').pop() : when(Date.now()).split(', ').pop();
     $('reg-done-line').textContent = t('regDoneLine').replace('{title}', lesson.title).replace('{time}', at);
