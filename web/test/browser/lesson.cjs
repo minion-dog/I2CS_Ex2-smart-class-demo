@@ -506,6 +506,7 @@ async function main()
     // a second lesson on the same day: a student of the first lesson registers again
     await S.waitForSelector('#scan-start:not([hidden])');
     check('a second lesson on the same day: the student is offered to register again', await S.isHidden('#me-state'));
+    check('his live ticket of the first lesson is gone: a ticket is only for the open lesson he is registered in', await S.isHidden('#me-pass'));
     // in this lesson the lecturer chose the gentle flicker: the code is black on a dark grey, not black and white
     await L.check('#qr-gentle');
     await L.waitForTimeout(200);
@@ -552,6 +553,20 @@ async function main()
         verdicts.every((v) => v.startsWith('✗')) && await L.evaluate(() => document.querySelector('#pt-many').width > 100));
     await L.click('#photo-test-close');
     check('the student sees what was checked, in one line', (await S.textContent('#me-trust')).includes('✓') && await S.isVisible('#me-trust'));
+    // the live ticket (decision 62): the phone shows the colour and shape of the lecturer's "Ticket check", and its clock runs
+    await L.click('#act-ticket');
+    await L.waitForSelector('#ticket-check[open]');
+    const ticketOf = (box) => ({ colour: box.dataset.colour, shape: box.dataset.shape, mark: box.querySelector('path').getAttribute('d'),
+        clock: box.querySelector('.pass-clock').textContent, name: box.querySelector('small').textContent, shown: !box.hidden && box.offsetHeight > 0 });
+    const onBoard = await L.$eval('#tc-pass', ticketOf);
+    const onPhone = await S.$eval('#me-pass', ticketOf);
+    await S.waitForTimeout(1300);
+    const phoneLater = await S.textContent('#me-pass-clock');
+    check('the live ticket: the student\'s phone shows the colour, shape and name of the lecturer\'s "Ticket check", and its clock runs',
+        onBoard.shown && onPhone.shown && Boolean(onBoard.colour) && onPhone.colour === onBoard.colour && onPhone.shape === onBoard.shape
+        && onPhone.mark === onBoard.mark && onPhone.name.startsWith(onBoard.name.split(' · ')[0]) && /^\d\d:\d\d:\d\d$/.test(onPhone.clock) && phoneLater !== onPhone.clock);
+    await L.click('#ticket-check-close');
+    await L.waitForFunction(() => !document.querySelector('#ticket-check').open);
     await S.reload();                                 // he leaves the site and comes back
     await registered(S);
     check('a student who leaves and comes back is still registered: his course page opens, with no scan button',

@@ -6,7 +6,7 @@ One website for a physical lesson, with the five features of the assignment:
 
 | Feature | What works |
 |---|---|
-| Attendance | A flickering code that a photo cannot copy, with a button that shows the class what a photo of it gives (nothing); one class photo; "registered 38 · in the photo 32"; each student marks himself and is never held by the site; the lecturer adds a student by his name; an Excel sheet with a mismatch mark per lesson and "needs attention" under 70% |
+| Attendance | A flickering code that a photo cannot copy, with a button that shows the class what a photo of it gives (nothing); one class photo; "registered 38 · in the photo 32"; each student marks himself and is never held by the site; a live ticket on every registered phone (the lesson's colour and shape, a running clock) that the lecturer checks by eye with "Ticket check"; the lecturer adds a student by his name; an Excel sheet with a mismatch mark per lesson and "needs attention" under 70% |
 | Comments | With a name or without, for everyone or for the lecturer, during the lesson or only after it; 👍 "me too", and the lecturer can show the most 👍 first; an Excel file |
 | Polls | One tap on a ready question; closes after two minutes; live counts on the board |
 | Recorded lesson | Zoom's text file in; a short summary for students that also answers the questions they wrote in the lesson, and a one-screen report for the lecturer out; pace and filler words counted with no AI; the recording's link on the students' course page |
@@ -17,16 +17,16 @@ One website for a physical lesson, with the five features of the assignment:
 
 | Check | Result |
 |---|---|
-| Logic tests | 138 of 138 |
+| Logic tests | 141 of 141 |
 | Rules tests, including 40 automatic students at once | 23 of 23 |
 | The real store and Firebase's rules on Google's own emulator (a whole lesson with ten accounts, and every cheat) | 236 checks on GitHub |
 | The live site's real mode on four devices, Google replaced by stand-ins | 18 of 18 checks |
-| Automatic lessons in a real browser (a lecturer and students, the camera replaced by a picture of the board) | 80 of 80 checks |
+| Automatic lessons in a real browser (a lecturer and students, the camera replaced by a picture of the board) | 82 of 82 checks |
 | One day with two lessons on separate devices and the real local server | 19 of 19 checks |
 | The class photo pop-up, the course page and the AI's review (no ID reaches the AI) | 31 of 31 checks |
 | Every control on a phone-size screen can be reached | 33 of 33 checks |
 | An update of the site in a browser that still holds the old version | 4 of 4 checks |
-| Twenty-six planted bugs | 26 of 26 caught |
+| Twenty-seven planted bugs | 27 of 27 caught |
 | A photo, joined photos, a film sent to a friend | Never registered |
 | Real phones | The scanner reads the code; a normal camera sees blur |
 
@@ -55,6 +55,7 @@ The full list, with dates and costs: [decision log](11_DECISIONS.md).
 - **The count of people is not exact.** Faces that look down are missed; the lecturer taps to add them. A difference of up to 3% is not a mismatch.
 - **The real system is one day old.** Since 29 Nov the live site is the real system (Google sign-in, Firebase). Its rules run on Google's emulator on every push; a full class of real phones on it was not tried yet, and the AI still needs our one-time Worker step ([setup guide](SETUP_HE.md)).
 - **One phone, one student is a light lock.** A cleared browser or a private window gives a phone a new number; the class photo is the stronger check.
+- **The ticket check is by eye.** In a big hall the lecturer sees colours and raised phones, not every clock, and a phone does not show whose it is. It stores nothing, so it proves nothing later; the photo and the sheet do that.
 - **The new AI requests of 28 Nov** (summary with chapter times, the lecturer's report, the student's check) were tested with faked answers and not yet with the real AI.
 - **One course, one lecturer.** No groups, no several courses.
 - **The checker's batch check** of a whole class's repositories was asked for in a lecture and is not built.
@@ -80,4 +81,4 @@ The full list, with dates and costs: [decision log](11_DECISIONS.md).
 3. Groups (lecture and tutorial) in one course.
 4. **"Find me", on the student's own phone only** (our idea of 29 Nov, not built). A student who cannot find himself in the class photo takes a picture of himself. His phone compares it with the faces in the photo and suggests a box; he confirms as today. The picture is deleted at once, and nothing leaves the phone, so no collection of faces exists anywhere. Why it is not in this version: the lecturer ruled out recognising faces (4, 11 and 15 Nov); faces in a class photo are small, so wrong suggestions are likely; and a student already has the zoom, "there is no box on me", and the lecturer's list of names.
 5. **The lecturer sees the refused tries** (an idea of nilco142199-wq, a classmate): an old code (a photo), a second account on a phone. Each refused phone would write one line that only the lecturer reads; this needs a new rule in Firestore, so we left it for after the deadline.
-6. **A surprise second check during the lesson** (SALDMAN, inonsh01): the code shows again at a moment the lecturer picks; who scanned before but not now "left early".
+6. **A surprise second check during the lesson** (SALDMAN, inonsh01): the code shows again at a moment the lecturer picks; who scanned before but not now "left early". The ticket check (decision 62) already lets the lecturer look at any moment, and stores nothing; a check that records who left needs a new rule in Firestore, like item 5.

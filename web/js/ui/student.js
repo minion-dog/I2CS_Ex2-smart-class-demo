@@ -24,6 +24,7 @@ import { setupQuizPlay } from './quiz-play.js';
 import { newlyOpened, openLesson, forgotten } from '../core/schedule.js';
 import { setupHomework } from './homework.js';
 import { canCommentNow } from '../core/sheet.js';
+import { showTicket } from './ticket-view.js';
 
 // ---------------------------------------------------------------------
 //  CONSTANTS & FIELDS
@@ -68,6 +69,7 @@ const fingers = new Map();       // fingers on the scanner (pinch to zoom)
 let pinchStart = null;
 const seenOpen = new Set();
 let firstSessions = true;
+const pass = { sid: null, stop: null };  // the live ticket shown (decision 62): its lesson, and how to stop its clock
 const followQuiz = setupQuizPlay(store, user, $('quiz-play'), $('quiz-reopen'));
 const pickView = new FaceView($('face-pick-view'), { mode: 'pick', onPick: askIsThisYou, onPlace: placeMyBox });
 
@@ -1081,6 +1083,7 @@ function drawTicket(tally)
         state = 'out';
     }
     $('me-ticket').dataset.state = state;
+    drawPass(state === 'in' ? open.id : null);
     // what was checked, in one line (decision 60): the anti-cheat, visible to the student too
     $('me-trust').hidden = state !== 'in';
     if (state === 'in')
@@ -1090,6 +1093,28 @@ function drawTicket(tally)
     // the lesson page says whether I am registered now; the ticket is my attendance so far
     $('me-title').textContent = t({ in: 'ticketNone', pending: 'ticketPending', out: 'ticketOut', none: 'ticketNone' }[state]);
     $('me-sub').textContent = tally.counted > 0 ? t('ticketRing').replace('{a}', tally.came).replace('{b}', tally.counted) : t('ticketEmpty');
+}
+
+/**
+ * The live ticket (decision 62): while I am registered in the open lesson, its colour and shape
+ * (the same on every phone of the lesson and on the lecturer's "Ticket check"), a clock that runs
+ * and stripes that move. A screenshot stands still. Its clock runs only while it is shown.
+ * @param {?string} sid - the open lesson I am registered in, or null to hide the ticket
+ */
+function drawPass(sid)
+{
+    if (sid === pass.sid)
+    {
+        return;
+    }
+    if (pass.stop)
+    {
+        pass.stop();
+    }
+    pass.sid = sid;
+    pass.stop = sid === null ? null
+        : showTicket({ box: $('me-pass'), mark: $('me-pass-mark'), clock: $('me-pass-clock'), name: $('me-pass-name') }, sid, t('passLine'));
+    $('me-pass').hidden = sid === null;
 }
 
 // the three boxes on top of the course page: my attendance, the lessons, the assignments to do

@@ -39,13 +39,17 @@ and the green course band of another. No brand's colours, fonts, logos or layout
   screen with "Big code for the projector" or a click on it. Under the code (30 Nov): the gentle
   switch, the shield line with "What does a photo of the code show?" (a pop-up with the two photos
   and a red ✗ under each), and, only when few register with the gentle code, an amber button that
-  brings the strong code back (on the big code too, with room kept for it).
+  brings the strong code back (on the big code too, with room kept for it). "Ticket check" among the
+  shortcuts (a green ticket icon) opens a pop-up with the lesson's live ticket, big: its colour behind
+  moving stripes, its shape, its name and a running clock (decision 62).
 - **Lecturer, no lesson:** one card, "A new lesson": a name (today's date is written), "Start
   lesson", and the earlier lessons under it.
 - **Student:** the band (greeting, the open lesson), a ticket half on the band with a ring of
   lessons attended, then one card with one status: "Scan the code", or "✓ You are registered" and
-  one line that says what is left. Registered in the open lesson, a green line under the ticket says
-  what was checked (✓ account · ✓ live code · ✓ one phone). The class photo opens only while he has to mark himself. On the
+  one line that says what is left. Registered in the open lesson, the live ticket stands under the
+  attendance ticket (the lesson's colour with stripes that move, its shape, a clock with seconds; the
+  writing on each colour has a contrast of 4.5:1 or more; the stripes stand still when the phone asks
+  for less motion), and a green line under it says what was checked (✓ account · ✓ live code · ✓ one phone). The class photo opens only while he has to mark himself. On the
   lesson tab: three small boxes (questions, quiz, assignments) before the comments and the quiz.
 - **Rule of every screen (28 Nov 2026):** one clear next step, words on every button, a question
   before an action that cannot be taken back.

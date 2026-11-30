@@ -289,7 +289,7 @@ table.att button.icon { min-height: 30px; width: 30px; padding: 0; border-radius
 .act-ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--card); flex: none; }
 .act-ico .ico { width: 19px; height: 19px; }
 .act-text b { display: block; font-weight: 600; } .act-text small { display: block; color: var(--muted); font-size: .8rem; }
-.c-violet { color: var(--brand); } .c-teal { color: var(--course); } .c-rose { color: var(--manual); } .c-sun { color: var(--warn); }
+.c-violet { color: var(--brand); } .c-teal { color: var(--course); } .c-rose { color: var(--manual); } .c-sun { color: var(--warn); } .c-ok { color: var(--ok); }
 
 /* =========================================================== assignments (PDF, deadline, AI check) */
 /* the lecturer's "choose the PDF" box */

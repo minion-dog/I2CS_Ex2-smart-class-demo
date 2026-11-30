@@ -86,6 +86,7 @@ Minimum for a pass: items 1 to 3 (attendance is the main feature). Items 4 to 9 
 | 28 Nov | All lectures read again; features 4 and 5 corrected; documents rewritten | Done |
 | 29 Nov | Both pages reviewed as a first-time lecturer and student would use them; one day with two lessons run on separate devices; the live site became the real system; the gentle code tested on our phones, and the frame around the code | Done |
 | 30 Nov | 22 classmates' repositories read, five ideas taken with credit; the anti-cheat made visible on the board; the gentle code made darker | Done |
+| 30 Nov | The live ticket on every registered phone, and the lecturer's "Ticket check" on the board (decision 62) | Done |
 | 30 Nov | Submission | |
 | 8 Dec | Demo in class | |
 

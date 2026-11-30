@@ -8,7 +8,7 @@ flowchart TB
     subgraph SITE["The website (web/) - plain HTML, CSS, JavaScript"]
         direction TB
         PAGES["<b>Pages</b> (js/ui)<br/>sign-in · lecturer · student"]
-        LOGIC["<b>Logic</b> (js/core) - no screen, no network<br/>the code · class photo · sheet + Excel · polls<br/>transcript numbers · homework rules · ZIP<br/>course page · personal details out"]
+        LOGIC["<b>Logic</b> (js/core) - no screen, no network<br/>the code · class photo · live ticket · sheet + Excel<br/>polls · transcript numbers · homework rules · ZIP<br/>course page · personal details out"]
         AI["<b>AI door</b> (js/ai)<br/>one place that calls the AI<br/>prompts · GitHub reader · people finder"]
         DATA["<b>Data layer</b> (js/data) - one interface<br/>FirebaseStore · LanStore · FakeStore"]
         PAGES --> LOGIC
@@ -43,6 +43,7 @@ flowchart TB
 | **Pages** | What the user sees and taps. No rules of their own. | taps, camera frames, files | calls to the logic and the data layer | `web/*.html`, `web/js/ui/` |
 | **The code** | What each square of the code shows in each moment, and how a film of it is read. A photo gives nothing. | text of the code; camera frames (the engine looks at their brightness, and at their blue both ways: yellow is dark in one, blue in the other) | squares to draw; the text read | `core/noisyqr.js`, `core/payload.js`, `core/scan-engine.js`, `core/frame.js`, `core/guide.js` |
 | **Class photo** | Boxes on people, registered against counted, who may take which box, the one next step of a student, how long the photo is kept (a week) and what stays after it (numbers only). | boxes, registrations | counts, mismatch, the student's next step | `core/faces.js` |
+| **Live ticket** | The colour and shape of a lesson's live ticket (the same on every phone of the lesson and on the board, another in another lesson) and its clock. Nothing is stored: both sides work it out from the lesson's id (decision 62). | the lesson's id, the clock | colour, shape, the clock's text | `core/ticket.js` (drawn by `ui/ticket-view.js`) |
 | **Lesson times** | A lesson opens by itself at its weekly time; one lesson is open at a time; a lesson that nobody ended is closed after 6 hours. | the timetable, the lessons, the clock | the lesson to open, the lessons to end | `core/schedule.js` |
 | **Sheet + Excel** | The attendance table, the check rows, the comments table; writing `.xlsx` and `.zip` with no library. | class list, lessons, registrations | rows; file bytes | `core/sheet.js`, `core/xlsx.js`, `core/archive.js`, `core/classlist.js` |
 | **Polls** | A question, 2 to 6 answers, optional correct answer and time, points, bars. | answers with times | counts, scores | `core/quiz.js` |

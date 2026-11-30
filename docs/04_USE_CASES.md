@@ -31,7 +31,7 @@ are explained in the [SRS](03_SRS.md), section 1. Names in "quotes" are the butt
 2. He presses "Scan the code".
 3. He points the phone at the code on the board. A frame lights up around the code.
 4. After about 2 seconds the phone vibrates and says "✓ You are registered for the lesson. This is your course page.", and the site moves to his **course page**: the course's name, his attendance in every lesson, the lessons with their recordings, summaries and transcripts, and the assignments. On "The lesson now" the status says "✓ You are registered", with the lesson's name and the time; the scan button is gone.
-5. His name appears on the lecturer's screen. Under his attendance he sees one line of what was checked: "✓ your Google account · ✓ the live code on the board (a photo would not work) · ✓ one phone, one student".
+5. His name appears on the lecturer's screen. Under his attendance he sees his **live ticket** for this lesson (its colour and shape, for example "Yellow star · live ticket", a clock that runs, stripes that move) and one line of what was checked: "✓ your Google account · ✓ the live code on the board (a photo would not work) · ✓ one phone, one student".
 6. He is done and may close the site. When the class photo is up, his course page says so in one line with one button: "The class photo is waiting for you" → use case 3.
 
 **Otherwise**
@@ -70,6 +70,7 @@ are explained in the [SRS](03_SRS.md), section 1. Names in "quotes" are the butt
 - 2a. The network drops for a moment: the code on the board stays and is replaced when the network is back.
 - 2b. A student asks "can't I just send a photo to a friend?". He presses "What does a photo of the code show?" under the code: one frame and ten frames joined appear, and under each "✗ A normal QR reader found no code".
 - 2c. He chose the gentle flicker and after a minute fewer than a third registered: under the code a button says so and brings back the strong (black and white) code in one tap.
+- 7a. In the middle of the lesson he wants to see who is really here: he presses "Ticket check" among the shortcuts. The lesson's ticket appears big on the board ("Yellow star", a clock that runs) and he asks the class to hold up their phones. Every registered phone shows the same colour and shape, and its clock runs; a clock that stands still (a screenshot), another colour (another lesson) or one student with two phones is seen at once. Nothing is saved. He presses "Close".
 - 8a. He forgot to end the lesson. When he opens the site later and the lesson is open for more than 20 minutes, the page asks: "The lesson ... is open since 10:00. Is this the same lesson?" with "Yes, go on" and "No. End it and start a new lesson". A lesson that is open for 6 hours is closed by itself.
 - 1a. A lesson is already open when he opens the site: he sees it, not the "A new lesson" page. Two lessons are never open together; starting a lesson ends the one before it.
 

@@ -563,6 +563,24 @@ table.att thead th { position: sticky; inset-block-start: 0; z-index: 1; }
 .pt-verdict { color: var(--error); font-weight: 700; }
 .pt-verdict.read { color: var(--warn); }
 .trust { margin: 6px 0 0; padding: 6px 10px; border-radius: var(--radius); background: var(--ok-soft); color: var(--ok); font-size: .9rem; font-weight: 600; }
+/* the live ticket (decision 62): the lesson's colour behind stripes that move, its shape, a clock that runs.
+   The colours come from core/ticket.js (each with its own writing colour, contrast 4.5:1 at least).
+   The clock is an inline block: its digits run left to right, and it stands on the side of the page's language. */
+.live-pass { display: flex; align-items: center; gap: 14px; margin: 8px 0 0; padding: 12px 16px; border-radius: var(--radius-card);
+    background-color: var(--pass, #212121); color: var(--pass-ink, #fff);
+    background-image: repeating-linear-gradient(45deg, var(--pass-stripe, rgba(255, 255, 255, .22)) 0 12px, transparent 12px 24px);
+    animation: pass-move 1.6s linear infinite; box-shadow: 0 10px 24px -16px rgba(0, 0, 0, .6); }
+.live-pass .pass-mark { width: 46px; height: 46px; flex: none; fill: var(--pass-ink, #fff); }
+.live-pass .pass-clock { display: inline-block; font-size: 1.7rem; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.live-pass small { display: block; font-size: .88rem; font-weight: 600; }
+/* one stripe and its gap are 24px across the stripes, 33.94px along a row: the stripes move one step and repeat */
+@keyframes pass-move { from { background-position: 0 0; } to { background-position: 33.94px 0; } }
+@media (prefers-reduced-motion: reduce) { .live-pass { animation: none; } }
+/* on the board: the same ticket, big, for the class to compare with their phones */
+.live-pass.big { flex-direction: column; justify-content: center; text-align: center; gap: 8px; margin: 12px 0; padding: 28px 16px; }
+.live-pass.big .pass-mark { width: min(132px, 30vw); height: min(132px, 30vw); }
+.live-pass.big .pass-clock { font-size: clamp(2.4rem, 8vw, 4.4rem); }
+.live-pass.big small { font-size: 1.15rem; }
 
 /* ------------------------------------------------- the student's course page (29 Nov 2026) */
 .course-head { margin: 4px 0 12px; }

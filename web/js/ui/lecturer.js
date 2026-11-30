@@ -34,6 +34,7 @@ import { FACES, claimsOf, photoStats, compareWithScans, storedSize, keptCount, r
 import { HW, dueMs, dueFromInputs, dueInputs, lateBy, span, timeLeft, titleFromFile, bytesToBase64, notSubmitted } from '../core/assignments.js';
 import { openPdf, openSubmissionPdf } from './pdf-open.js';
 import { cleanCourseName, cleanRecordingUrl } from '../core/course.js';
+import { showTicket } from './ticket-view.js';
 
 // ---------------------------------------------------------------------
 //  CONSTANTS & FIELDS
@@ -350,6 +351,7 @@ function showHeroFor(s)
     $('fullscreen').hidden = !isOpen;
     $('close-view').hidden = isOpen;
     $('qr-wrap').closest('.qr-card').hidden = !isOpen;
+    $('act-ticket').hidden = !isOpen;
     $('demo-class').hidden = !(DEMO && isOpen);
 }
 
@@ -500,6 +502,37 @@ $('qr-photo-test').onclick = async () =>
     $('qr-photo-test').disabled = false;
 };
 $('photo-test-close').onclick = () => $('photo-test').close();
+
+// ------------------------------------------------- the ticket check (decision 62)
+// The open lesson's live ticket, big on the board: the class holds up its phones and the lecturer
+// compares their colour and shape with this one, and sees their clocks run (a screenshot stands
+// still). Nothing is stored; the check is by eye.
+let stopTicketClock = null;     // stops the clock of the ticket on the board
+
+$('act-ticket').onclick = () =>
+{
+    if (current === null || current.endedAt !== null)
+    {
+        toast(t('ticketCheckNoLesson'), 'warn');
+        return;
+    }
+    if (stopTicketClock)
+    {
+        stopTicketClock();
+    }
+    stopTicketClock = showTicket({ box: $('tc-pass'), mark: $('tc-pass-mark'), clock: $('tc-pass-clock'), name: $('tc-pass-name') },
+        current.id, t('ticketCheckLine'));
+    $('ticket-check').showModal();
+};
+$('ticket-check-close').onclick = () => $('ticket-check').close();
+$('ticket-check').addEventListener('close', () =>
+{
+    if (stopTicketClock)
+    {
+        stopTicketClock();
+        stopTicketClock = null;
+    }
+});
 
 let gentleOnAt = null;          // when the gentle look was turned on (null: it is off)
 let codeShownAt = null;         // when the open lesson's code started to show (null: no code)
