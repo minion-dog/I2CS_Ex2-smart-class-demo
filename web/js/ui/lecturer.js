@@ -22,6 +22,8 @@ import { lessonNotes, waitingFirst, withPersonalDue, suggestedDue } from '../cor
 import { bindComments } from './comments.js';
 import { LectureRecorder, transcribeRecording } from './recorder.js';
 import { clock } from '../core/transcript.js';
+import { REACTIONS, tally } from '../core/reactions.js';
+import { lessonTimeline, busiestStretch, timelineLines } from '../core/timeline.js';
 import { encodePayload, newToken, CODE } from '../core/payload.js';
 import { buildAttendanceSheet, lowAttendance, attendanceChange, LOW, STATUS, CHECK } from '../core/sheet.js';
 import { parseCsv, rosterFromRows, importPlan, mergeImport } from '../core/classlist.js';
@@ -92,7 +94,8 @@ const watchQuizzes = setupQuizHost(store, () => current,
 const lessonReport = setupLessonReport(store, () => sumLesson(), () => sessions, {
     upload: $('tr-upload'), sample: $('tr-sample'), status: $('rec-status'), make: $('make-coach'),
     talk: $('talk-box'), minutes: $('talk-minutes'), wpm: $('talk-wpm'), fillers: $('talk-fillers'), repeats: $('talk-repeats'),
-    tips: $('talk-tips'), card: $('coach-card'), box: $('coach-box'), trendBox: $('coach-trend-box'), trend: $('coach-trend')
+    tips: $('talk-tips'), card: $('coach-card'), box: $('coach-box'), trendBox: $('coach-trend-box'), trend: $('coach-trend'),
+    asked: () => timelineLines(askedRows())
 });
 // Demo mode has no real class: a made-up recorded lesson, sample students and a sample photo,
 // so one person can see every part of the page work.
@@ -1427,6 +1430,19 @@ function showSumLesson(sid)
         return;
     }
     sumStops.push(store.watchTranscript(s.id, renderTranscript));
+    // what the class asked, by the minute (decision 84): the lesson's comments and their reactions
+    sumAsked = { comments: [], reactions: [] };
+    drawTimeline();
+    sumStops.push(store.watchComments(s.id, (list) =>
+    {
+        sumAsked.comments = list;
+        drawTimeline();
+    }));
+    sumStops.push(store.watchReactions(s.id, (list) =>
+    {
+        sumAsked.reactions = list;
+        drawTimeline();
+    }));
     lessonReport.load(s.id);
     showSummary(s.summary);
     $('rec-link').value = s.recordingUrl || '';
@@ -1437,6 +1453,32 @@ function showSumLesson(sid)
 }
 
 let sumPicked = '';              // what the picker was drawn from (it is drawn again only when the lessons change)
+let sumAsked = { comments: [], reactions: [] };     // the summary tab's lesson: its comments and their reactions
+
+/**
+ * The summary tab's lesson: what the class asked, at its minute, with the class's reactions.
+ * @returns {object[]} rows of core/timeline.js lessonTimeline
+ */
+function askedRows()
+{
+    const s = sumLesson();
+    return s === null ? [] : lessonTimeline(s.startedAt, sumAsked.comments, tally(sumAsked.reactions, user.uid));
+}
+
+/** Draws "what the class asked, by the minute" and its busiest five minutes. */
+function drawTimeline()
+{
+    const rows = askedRows();
+    const busy = busiestStretch(rows);
+    $('timeline-busy').textContent = busy === null ? t('timelineNone')
+        : t('timelineBusy').replace('{from}', clock(busy.from)).replace('{to}', clock(busy.to))
+            .replace('{q}', busy.questions).replace('{r}', busy.reactions);
+    fill($('timeline-list'), ...rows.map((r) => el('li', { class: r.total > 0 ? 'hot' : '' }, [
+        el('span', { class: 'mono', dir: 'ltr', text: r.clock }),
+        el('span', { class: 'grow', dir: 'auto', text: r.text }),
+        el('span', { class: 'marks', text: REACTIONS.filter((x) => r.counts[x.key]).map((x) => x.emoji + ' ' + r.counts[x.key]).join('  ') })
+    ])));
+}
 
 /** The picker and the card of the summary tab. */
 function drawSummaryTab()

@@ -95,6 +95,7 @@ a summary and report of the recorded lesson, and a homework check before submitt
 | C-5 | give the lecturer the lesson's comments as an **Excel** file: time, from, who sees, text. | I | TC-SH-3; browser |
 | C-6 | keep a comment written with no internet on the phone and send it when the connection returns. | M | by hand, local server stopped and started again |
 | C-7 | let students add an emoji (👍 "me too") to a public comment; show counts only. Let the lecturer show the comments with the most 👍 first. | N | TC-RX-1..4; TC-SRV-17 |
+| C-8 | let the author **edit** his own comment (its text only, marked "edited") or **delete** it (asked first); nobody else's; the lecturer may delete any (decision 85). | I | the real store's story (emulator: another's comment, no time of change, public from private, the lecturer's mark, an empty text, another's delete are refused); browser (comments) |
 
 ### 3.3 Polls
 
@@ -124,6 +125,7 @@ a summary and report of the recorded lesson, and a homework check before submitt
 | R-11 | show the student, on his **course page**, every lesson of the course with his attendance in it (present, by hand, absent), its recording link, its summary, its transcript and its questions, and his attendance on top (lessons he came to, of the lessons that count). | C | TC-CRS-3, 4; browser (course page suite) |
 | R-12 | keep the recorded lesson on its **own tab**, in three numbered steps (link, transcript, summary and report), for any lesson; say before a press that the summary and the report need the transcript. | I | browser (course page suite: the button waits and says why) |
 | R-13 | send the AI the transcript without ID numbers, e-mails and phone numbers (summary, report and quiz). | I | TC-AI-10 |
+| R-14 | show **what the class asked, by the minute**: each public question of a student at its time from the lesson's start, with the class's reactions, and the busiest five minutes; give it to the lecturer's report without names or personal details (decision 84). | I | TC-TL-1..3; TC-AI-11; browser (recorded lesson) |
 
 ### 3.5 Homework
 

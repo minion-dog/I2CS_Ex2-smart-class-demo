@@ -135,7 +135,9 @@ export function setupLessonReport(store, getCurrent, getSessions, n)
         {
             try
             {
-                report = parseCoach(await chat(coachPrompt(current.title, text, stats, lang()), { json: true }));
+                // what the class asked, by the minute (decision 84), next to the transcript
+                const asked = typeof n.asked === 'function' ? n.asked() : [];
+                report = parseCoach(await chat(coachPrompt(current.title, text, stats, lang(), asked), { json: true }));
             }
             catch (e)
             {

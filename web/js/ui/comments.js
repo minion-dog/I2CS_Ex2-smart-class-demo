@@ -5,8 +5,10 @@
 // security rules enforce it); anonymous comments store no name at all.
 // Public comments get emoji reactions (👍 "me too" and a few more): everyone,
 // the lecturer too, sees how many of each, never who.
+// The author edits or deletes his own comment (Maor, 30 Nov 2026: "if people made a mistake
+// they can change it"); an edited comment says so. The local server has no edit.
 
-import { el, fill, when, toast } from './dom.js';
+import { el, fill, when, toast, ask } from './dom.js';
 import { t } from './i18n.js';
 import { REACTIONS, toggleEmoji, tally, byLikes } from '../core/reactions.js';
 
@@ -22,9 +24,14 @@ import { REACTIONS, toggleEmoji, tally, byLikes } from '../core/reactions.js';
  */
 export function bindComments(store, user, sid, ui)
 {
-    const view = { comments: [], reactions: [], shown: 0 };
+    const view = { comments: [], reactions: [], shown: 0, editing: null };
+    const canEdit = typeof store.editComment === 'function';
     const draw = () =>
     {
+        if (view.editing !== null)
+        {
+            return;                            // a comment is being edited: the feed waits, so nothing typed is lost
+        }
         const grew = view.comments.length !== view.shown;
         view.shown = view.comments.length;
         const tallies = tally(view.reactions, user.uid);
@@ -32,7 +39,84 @@ export function bindComments(store, user, sid, ui)
         render(ui.feed, top ? byLikes(view.comments, tallies) : view.comments, user, tallies, (cid, mine, key) =>
         {
             store.react(sid, cid, toggleEmoji(mine, key)).catch((e) => toast(t('error') + ': ' + e.message, 'error'));
-        }, grew && !top);
+        }, grew && !top, canEdit ? { edit: startEdit, remove: remove } : null);
+    };
+    const stopEdit = () =>
+    {
+        view.editing = null;
+        draw();
+    };
+    /**
+     * Turns my comment's text into a box with "Save" and "Cancel" (Esc cancels, Ctrl+Enter saves).
+     * @param {object} c - the comment
+     * @param {Element} p - its text on the page
+     */
+    const startEdit = (c, p) =>
+    {
+        if (view.editing !== null)
+        {
+            return;
+        }
+        view.editing = c.id;
+        const box = el('textarea', { class: 'comment-edit', maxlength: '2000', dir: 'auto', rows: '3', 'aria-label': t('commentEdit') });
+        box.value = c.text;
+        const save = el('button', { class: 'small', type: 'button', text: t('commentSave') });
+        save.onclick = async () =>
+        {
+            const text = box.value.trim();
+            if (text === '')
+            {
+                box.focus();
+                return;
+            }
+            save.disabled = true;
+            try
+            {
+                if (text !== c.text)
+                {
+                    await store.editComment(sid, c.id, text.slice(0, 2000));
+                }
+                stopEdit();
+            }
+            catch (e)
+            {
+                save.disabled = false;
+                toast(t('error') + ': ' + e.message, 'error');
+            }
+        };
+        const cancel = el('button', { class: 'secondary small', type: 'button', text: t('cancel'), onclick: stopEdit });
+        box.onkeydown = (ev) =>
+        {
+            if (ev.key === 'Escape')
+            {
+                stopEdit();
+            }
+            else if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey))
+            {
+                save.click();
+            }
+        };
+        p.replaceWith(el('div', { class: 'comment-editor' }, [box, el('div', { class: 'row' }, [save, cancel])]));
+        box.focus();
+    };
+    /**
+     * Deletes my comment, after asking.
+     * @param {object} c - the comment
+     */
+    const remove = async (c) =>
+    {
+        if (!await ask(t('commentDeleteAsk'), t('commentDelete'), t('cancel'), true))
+        {
+            return;
+        }
+        try
+        {
+            await store.deleteComment(sid, c.id);
+        }
+        catch (e)
+        {
+            toast(t('error') + ': ' + e.message, 'error');
+        }
     };
     if (ui.top)
     {
@@ -117,8 +201,9 @@ export function bindComments(store, user, sid, ui)
  * @param {Map<string, {counts:object, mine:string[]}>} reactions - by comment id
  * @param {function(string, string[], string):void} onReact - (comment id, my emojis, tapped key)
  * @param {boolean} scroll - scroll to the newest
+ * @param {?{edit:function(object, Element):void, remove:function(object):void}} mine - edit and delete my own (null: not here)
  */
-function render(feed, list, user, reactions, onReact, scroll)
+function render(feed, list, user, reactions, onReact, scroll, mine)
 {
     const items = [];
     for (const c of list)
@@ -146,14 +231,27 @@ function render(feed, list, user, reactions, onReact, scroll)
         {
             meta.push(el('span', { class: 'badge pending', text: '⏳' }));
         }
-        if (c.authorUid === user.uid)
+        if (c.editedAt)
+        {
+            meta.push(el('span', { class: 'edited', text: '(' + t('commentEdited') + ')' }));
+        }
+        const text = el('p', { text: c.text, dir: 'auto' });
+        if (c.authorUid === user.uid && mine && !c.pending)
+        {
+            const short = c.text.length > 40 ? c.text.slice(0, 40) + '…' : c.text;
+            meta.push(el('span', { class: 'mine-actions' }, [
+                el('button', { class: 'secondary small c-edit', type: 'button', text: t('commentEdit'), 'aria-label': t('commentEdit') + ': ' + short, onclick: () => mine.edit(c, text) }),
+                el('button', { class: 'secondary small c-delete', type: 'button', text: t('commentDelete'), 'aria-label': t('commentDelete') + ': ' + short, onclick: () => mine.remove(c) })
+            ]));
+        }
+        else if (c.authorUid === user.uid)
         {
             meta.push(el('span', { text: '·' }));
         }
         // a private note is hidden while the lecturer's page is in projector mode (on the board): this line takes its place
         items.push(el('div', { class: classes.join(' '), 'data-hidden': c.visibility === 'private' ? t('projectorHiddenNote') : null }, [
             el('div', { class: 'meta' }, meta),
-            el('p', { text: c.text, dir: 'auto' }),
+            text,
             c.visibility === 'public' && !c.pending ? reactionRow(c.id, reactions.get(c.id), onReact) : null
         ]));
     }

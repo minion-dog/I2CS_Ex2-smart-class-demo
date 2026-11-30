@@ -648,6 +648,24 @@ async function main()
     await S.click('#comment-send');
     await L.waitForFunction(() => document.querySelector('#comment-feed').textContent.includes('did not understand'));
     check('the lecturer sees the comment, with no name', !(await L.textContent('#comment-feed')).includes(emails[0]));
+    // Maor, 30 Nov 2026: the author fixes or deletes his own comment; nobody else has the buttons
+    check('only the author has "Edit" and "Delete" on his comment (not the other student, not the lecturer)',
+        await S.locator('#comment-feed .comment .c-edit').count() === 1 && await S.locator('#comment-feed .comment .c-delete').count() === 1
+        && await S2.locator('#comment-feed .comment .c-edit').count() === 0 && await L.locator('#comment-feed .comment .c-edit').count() === 0);
+    await S.click('#comment-feed .comment .c-edit');
+    await S.fill('#comment-feed .comment-edit', 'I did not understand the last part (the inner loop)');
+    await S.click('#comment-feed .comment-editor button:not(.secondary)');
+    await L.waitForFunction(() => document.querySelector('#comment-feed').textContent.includes('(the inner loop)'));
+    const edited = await L.evaluate(() => (document.documentElement.lang === 'en' ? 'edited' : 'נערך'));
+    check('he fixes it: the lecturer sees the new text, marked as edited', (await L.textContent('#comment-feed')).includes('(' + edited + ')')
+        && !(await L.textContent('#comment-feed')).includes('last part\n'));
+    await S.fill('#comment-text', 'a comment sent by mistake');
+    await S.click('#comment-send');
+    await L.waitForFunction(() => document.querySelector('#comment-feed').textContent.includes('sent by mistake'));
+    await S.locator('#comment-feed .comment', { hasText: 'sent by mistake' }).locator('.c-delete').click();
+    await L.waitForFunction(() => !document.querySelector('#comment-feed').textContent.includes('sent by mistake'));
+    check('he deletes a comment sent by mistake (the page asks first): it is gone from the lecturer\'s page too',
+        (await L.textContent('#comment-feed')).includes('(the inner loop)'));
     await L.uncheck('#comments-live');
     await S.waitForFunction(() => document.querySelector('#comment-text').disabled);
     check('"after the lesson only" closes the student\'s comment box', await S.isVisible('#comments-later'));
@@ -680,9 +698,18 @@ async function main()
     check('the numbers appear without AI (3 minutes, 87 words a minute)', await L.textContent('#talk-minutes') === '3'
         && await L.textContent('#talk-wpm') === '87');
     check('a tip is given for many filler words', await L.locator('#talk-tips li').count() >= 1);
+    // what the class asked, by the minute (decision 84): the student's public question, its time, no name
+    await L.waitForFunction(() => document.querySelectorAll('#timeline-list li').length === 1);
+    check('"What the class asked" shows the student\'s public question at its minute, and the busiest five minutes',
+        (await L.textContent('#timeline-list')).includes('(the inner loop)') && /\d+:\d\d/.test(await L.textContent('#timeline-list li .mono'))
+        && /\d+:\d\d/.test(await L.textContent('#timeline-busy')));
+    const coachFrom = aiCalls.length;
     await L.click('#make-coach');
     await L.waitForSelector('#coach-card:not([hidden])');
     check('the report is still shown when the AI answer is unusable', await L.isVisible('#coach-box'));
+    const coachAsk = aiCalls.slice(coachFrom).find((a) => a.includes('public questions during the lesson')) || '';
+    check('the lecturer\'s report reads what the class asked, each question with its time, and no name or e-mail',
+        /\[\d+:\d\d\] I did not understand the last part \(the inner loop\)/.test(coachAsk) && !emails.some((e) => coachAsk.includes(e)));
     // the summary is asked with the lesson's public comment, and no name (decision 58)
     const asksBefore = aiCalls.length;
     await L.click('#make-summary');

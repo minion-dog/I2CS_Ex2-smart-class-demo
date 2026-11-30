@@ -90,6 +90,8 @@ BUGS = [
      "PIECE_S: 300,", "PIECE_S: 900,", "js"),
     ("a student who registered without opening the lesson first is not counted as joined", "web/js/core/course.js",
      "if (r.status === 'present' && r.scannedAt && (!at.has(r.email) || r.scannedAt < at.get(r.email)))", "if (false)", "js"),
+    ("a private note reaches the lesson's timeline and the lecturer's AI report", "web/js/core/timeline.js",
+     ".filter((c) => c && c.visibility === 'public' && c.fromLecturer !== true", ".filter((c) => c && c.fromLecturer !== true", "js"),
 ]
 
 
