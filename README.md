@@ -32,7 +32,7 @@ One website. It opens from a link on any phone or computer; nothing is installed
 | 1 | **Attendance** (the main feature) | Three checkpoints for every student: he **joined** (opened the lesson on his phone), he **registered** with a code on the board that a photo cannot copy, and he **marked himself in the class photo**, which also counts the people. The lecturer sees the whole class: "joined 39/44 · registered 38/44 · in the photo 32". In the attendance sheet a click on a student's lesson changes it: "was there" or "was not there". |
 | 2 | **Comments** | A student writes a short note during or after the lesson, with a name or without; he can fix or delete his own. In the lesson summary, "what the class asked, by the minute" puts each question, with its 👍, at its minute. |
 | 3 | **A question for the class** | One tap on "Did you understand?"; it opens on every phone and closes by itself after two minutes. After the lesson every question keeps its results (who understood what), and the AI says in one sentence what to explain again. |
-| 4 | **Recorded lesson** | Its own tab, in three steps: the recording's link for the students; the transcript, **made from the lesson's recording itself** (a video or audio file of a whole lesson: the browser takes out the sound, cuts it into five-minute pieces and the AI transcribes each one with its time), from the text file Zoom saves, or from recording on the page; then a short summary for the students and a one-screen report for the lecturer. The student finds every lesson's recording, summary and transcript on his home page. |
+| 4 | **Recorded lesson** | Its own tab, in three steps: the recording's link for the students; the transcript, **made from the lesson's recording itself** (a video or audio file of a whole lesson: the browser takes out the sound, cuts it into five-minute pieces and the AI transcribes each one with its time), from the text file Zoom saves, or from recording on the page; then a short summary for the students and a one-screen report for the lecturer. The student finds every lesson's recording, summary and transcript on his home page. The AI's summary is a draft that the lecturer reads, fixes and publishes before the students see it. |
 | 5 | **Homework review** | Every submission gets the AI's review: what is met and what is missing, compared with the class. It is kept for the student only, and his ID number, e-mail, phone and name are taken out of the work before the AI reads it (an idea of Maayan Cohen, a classmate). No grade. The lecturer can **change an assignment after it is published**: its deadline (the class is told it moved), files, and notes to the class. |
 
 A lesson has two steps: a plain **join code** lets the class in from the start (questions, quizzes), and
@@ -141,6 +141,7 @@ what was checked: his Google account, the live code, one phone per student.
 | 10 | The web application | `web/` (the live link above), `server/`, `worker/` |
 | 11 | Demo in class | [docs/10_DEMO_SCRIPT.md](docs/10_DEMO_SCRIPT.md); the five slides: [page](https://minion-dog.github.io/I2CS_Ex2-smart-class-demo/docs/slides/), [PDF](docs/slides/SmartClass_slides.pdf) |
 | 12 | Conclusion | [docs/09_CONCLUSION.md](docs/09_CONCLUSION.md) |
+| | **Traceability:** every need of the sheet to its requirements, decisions, code, tests and minute of the demo | [docs/12_TRACEABILITY.md](docs/12_TRACEABILITY.md) |
 | | Decision log: what we decided, why, and what it costs | [docs/11_DECISIONS.md](docs/11_DECISIONS.md) |
 | | Teacher's manual, with pictures (Hebrew) | [docs/MANUAL_HE.md](docs/MANUAL_HE.md) |
 | | Setup guide (Hebrew) | [docs/SETUP_HE.md](docs/SETUP_HE.md) |
@@ -176,17 +177,17 @@ More: [components](docs/05_COMPONENTS.md), [decisions](docs/11_DECISIONS.md).
 
 | Suite | Command | Result (30 Nov 2026) |
 |---|---|---|
-| Logic, with a simulated phone camera and photo attacks | `npm test` | 167 of 167 |
-| Rules of the local server, with 40 automatic students at once | `cd server && python -m unittest` | 23 of 23 |
-| **The real store and Firebase's rules:** a whole lesson with ten Google accounts, and every cheat straight against the database (since 30 Nov also requests with a note, a second course, who joined a lesson, and editing a comment), on Google's own Firestore emulator (GitHub runs it on every push) | `npm run test:rules` (here without the emulator: `npm run test:real`, 153 checks) | 282 checks on GitHub |
-| Automatic lessons in a real browser (a lecturer and students; the join code and who joined, "Take attendance", the camera is a moving picture of the board; a lesson's video transcribed in pieces; the real sign-in page) | `npm run test:browser` | 98 of 98 checks |
+| Logic, with a simulated phone camera and photo attacks | `npm test` | 172 of 172 |
+| Rules of the local server, with 40 automatic students at once | `cd server && python -m unittest` | 25 of 25 |
+| **The real store and Firebase's rules:** a whole lesson with ten Google accounts, and every cheat straight against the database (since 30 Nov also requests with a note, a second course, who joined a lesson, and editing a comment), on Google's own Firestore emulator (GitHub runs it on every push) | `npm run test:rules` (here without the emulator: `npm run test:real`, 166 checks) | 301 checks on GitHub |
+| Automatic lessons in a real browser (a lecturer and students; the join code and who joined, "Take attendance", the camera is a moving picture of the board; a lesson's video transcribed in pieces; the real sign-in page) | `npm run test:browser` | 105 of 105 checks |
 | One day with two lessons on separate devices and the real local server | `npm run test:devices` | 19 of 19 checks |
 | **The live site's real mode on four devices** (Google's sign-in and database replaced by stand-ins): sign-in, a request to join, a scan, one phone one student, the lesson's end | `npm run test:real-browser` | 19 of 19 checks |
-| **The class photo pop-up, the student's home page, the AI's review** (no ID, e-mail or phone reaches the AI), **requests with a note, more time, several courses, a notification, the home tab, the summary tab, the sheet** | `npm run test:course` | 71 of 71 checks |
+| **The class photo pop-up, the student's home page, the AI's review** (no ID, e-mail or phone reaches the AI), **requests with a note, more time, several courses, a notification, the home tab, the summary tab, the sheet** | `npm run test:course` | 83 of 83 checks |
 | Phone-size screens: every control that is shown can be reached | `npm run test:reach` | 33 of 33 checks |
 | An update: a browser that holds the old version gets the new one | `npm run test:update` | 4 of 4 checks |
-| Planted bugs: a test must catch each | `python tools/planted_bugs.py` | 36 of 36 caught |
-| Accessibility: 20 screens in the light and the dark look, WCAG 2.2 A and AA rules (axe-core) | `node tools/a11y_check.cjs` | 40 screens, 0 violations |
+| Planted bugs: a test must catch each | `python tools/planted_bugs.py` | 38 of 38 caught |
+| Accessibility: 22 screens in the light and the dark look, WCAG 2.2 A and AA rules (axe-core) | `node tools/a11y_check.cjs` | 44 screens, 0 violations |
 
 **One command runs them and keeps a short report:** `npm run report` (add `-- --all` for the planted bugs).
 It measures the time of each suite, names the tests that failed, and adds a row to
@@ -221,7 +222,7 @@ Branches: `main` is the work. `android-app` holds an Android app we started and 
 ## Limits, said openly
 
 - **The real system is new (29 Nov).** It runs on Firebase with Google sign-in. Firebase's rules run on
-  Google's emulator on every push (282 checks); a full class of real phones on it was not tried yet.
+  Google's emulator on every push (301 checks); a full class of real phones on it was not tried yet.
   After every change of `firestore.rules` they must be published by hand in the Firebase console (the
   rules of 30 Nov evening, for who joined a lesson and editing a comment, were published at 18:04 that
   day, checked against the file on GitHub). Since 30 Nov (afternoon) the AI runs through our

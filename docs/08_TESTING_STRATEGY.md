@@ -40,10 +40,10 @@ The design stands on a few promises. Each has tests that fail if the promise bre
 
 | Level | What runs | How to run | Size |
 |---|---|---|---|
-| **Logic** | The pure functions of `web/js/core`, the prompts, the AI Worker. No browser, no network, no packages. | `npm test` | 167 tests, about 2 minutes (the colour camera films the yellow, the blue and the dark grey code, and the frame) |
+| **Logic** | The pure functions of `web/js/core`, the prompts, the AI Worker. No browser, no network, no packages. | `npm test` | 172 tests, about 2 minutes (the colour camera films the yellow, the blue and the dark grey code, and the frame) |
 | **Camera simulation** | Inside the logic tests: the code is "filmed" by a simulated phone at 30 pictures a second, with sensor noise, a shaking hand and a small far code. Attacks: one photo, joined photos (3 to 90), a burst of 3, a frozen picture. The gentle codes (yellow, blue, dark grey) and the frame are filmed by a camera that sees colour (light adds up, a phone that over-exposes the screen, colour at half the resolution, a hand that turns) and attacked in red, green, blue and brightness. | `npm test` | 24 of the 151 |
 | **Rules** | The local server's rules, one action at a time: who may do what, and what each user is sent. The same checks as `firestore.rules`. | `python -m unittest server/test_server.py` | 23 tests, about 1 s |
-| **The real store and Firebase's rules** | A whole lesson with ten Google accounts (two lecturers, four students, a visitor, an address that is not verified, two who ask to join) through the real store's own methods: the lecturers list, the class list, asking to join the class, the code and the scan, one phone per student, the class photo, comments and emojis, a question, the recorded lesson, homework with a PDF in pieces and five AI checks, the course page (the course's name, a recording link, a submission with a PDF, the AI's review kept for the student), the end of the lesson, a request to be marked and a request for more time, each with a note, and a second course (its own lessons and lecture times; a student reads his own class-list entry only). Then what a cheater tries straight against the database. On GitHub it runs on **Google's own Firestore emulator with our `firestore.rules`**; on our computers on a pretend database in memory (`pretend-firestore.mjs`: Firestore's own limits, no rules), so the store's code runs on every commit. | `npm run test:real` (here); `npm run test:rules` (with the emulator: Java 21 and `firebase-tools`) | 153 checks here; 282 with the emulator |
+| **The real store and Firebase's rules** | A whole lesson with ten Google accounts (two lecturers, four students, a visitor, an address that is not verified, two who ask to join) through the real store's own methods: the lecturers list, the class list, asking to join the class, the code and the scan, one phone per student, the class photo, comments and emojis, a question, the recorded lesson, homework with a PDF in pieces and five AI checks, the course page (the course's name, a recording link, a submission with a PDF, the AI's review kept for the student), the end of the lesson, a request to be marked and a request for more time, each with a note, an assignment changed after it is published (notes, a file in pieces), and a second course (its own lessons and lecture times; a student reads his own class-list entry only). Then what a cheater tries straight against the database. On GitHub it runs on **Google's own Firestore emulator with our `firestore.rules`**; on our computers on a pretend database in memory (`pretend-firestore.mjs`: Firestore's own limits, no rules), so the store's code runs on every commit. | `npm run test:real` (here); `npm run test:rules` (with the emulator: Java 21 and `firebase-tools`) | 166 checks here; 301 with the emulator |
 | **Automatic class** | 40 automatic students over real HTTP, all at once: sign in, register, mark themselves in the photo, comment, vote. Checks that everything is right and how long it took. | part of the rules tests (TC-SRV-23) | 240 requests in about 0.5 s |
 | **Automatic lesson in a browser** | A lecturer and students in a real browser go through whole lessons on the real pages: attendance, the big code, adding by hand, a new student who is not on the class list (added and taken out again), the photo (uploaded, taken by a computer camera, and the phone camera button), challenge, end of lesson, the appeal week, sheet and Excel, a second lesson on the same day (with the gentle flicker, read by the browser's real video path), the join code from the start of a lesson and "Take attendance" (the photo step, then the attendance code), the "You are registered" pop-up, comment, poll, recorded lesson, homework, a lesson left open, the demo alone, and the real sign-in page (Google's code is replaced by a few lines that act like it: the window closed, blocked, no connection, inside another app). The phone's camera is replaced by a moving picture of the board. | `npm run test:browser` (needs Playwright once) | 84 checks, about 1 minute |
 | **Real mode in browsers** | The live site's real mode (the real store) on four devices: two lecturers' computers and a phone that two students use. Google's sign-in and database are replaced by stand-ins (`web/test/browser/fake-firebase/`); one pretend database in the test is shared by every device. The lecturer signs in, adds a lecturer by e-mail; a student who is not on the class list asks to join and is added with one press (his page goes on by itself); he scans the flickering code; a second account on the same phone is refused; removing the first frees the phone; a new student is added by hand; the lesson ends through the page's own question box. A planted broken lock makes two checks fail. | `npm run test:real-browser` | 19 checks, about 40 s |
@@ -52,7 +52,7 @@ The design stands on a few promises. Each has tests that fail if the promise bre
 | **Phone screen** | On screens 360 and 390 px wide, through the sign-in page, the lecturer's lesson with a full class, the photo, a question, every tab, and the student's pages: every control that is shown is whole on the screen with no sideways scroll, a tap in its middle reaches it, and a button is at least 30 px high. | `npm run test:reach` | 33 checks, about 1 minute |
 | **Update** | One browser profile uses version A of the site; the server (https, "keep 10 minutes", like GitHub) switches to version B; the visitor refreshes. Three visitors: no service worker, yesterday's, today's. The page must work again by itself. | `npm run test:update` | 4 checks, about 20 s |
 | **Accessibility** | axe-core (the open checker that browsers' own tools use) tests 20 screens, in the light and in the dark look, against the WCAG 2.0, 2.1 and 2.2 rules of levels A and AA that a program can check: the contrast of every text, the names of buttons and fields, roles, the page's language. The mouse stays where the last click left it, as a person's does. | `node tools/a11y_check.cjs` (needs axe-core once) | 34 screens, 0 violations |
-| **Planted bugs** | Thirty-six bugs are planted one at a time in a copy of the project; a test must catch each. | `python tools/planted_bugs.py` | 36 of 36 caught |
+| **Planted bugs** | Thirty-eight bugs are planted one at a time in a copy of the project; a test must catch each. | `python tools/planted_bugs.py` | 38 of 38 caught |
 | **Real phones** | The lecturer's computer and board, several phones, front and back rows. | By hand, checklist in section 6 | |
 | **Real AI** | The real service with our private key, through our own pages. | By hand | |
 
@@ -123,6 +123,8 @@ phone films is the one the PC really published to the server.
 | The two-device day, 29 Nov (after the course page) | When the lecturer started the second lesson of the day, a student's phone moved to the course page as if he were registered. The demo store and the local server called a page's queries from a list taken before the pass, so a query that the page had just stopped (the old lesson's, stopped from inside another query) was called once more, and its answer was taken for the new lesson. Before the course page it only flashed "registered" for a moment. | A stopped query is never called again (`FakeStore.notify`), as with Firebase; and every answer of the photo step checks that it belongs to the lesson followed now. |
 | The course page suite, 29 Nov | A demo e-mail with no ".com" (`dana@demo`) reached the faked AI: the e-mail pattern needs a domain ending. | The student's own address is taken out whatever its shape (TC-PRV-6). |
 | The phone-screen suite, 29 Nov | Its rule skipped what is folded away in a closed `<details>`, but not the line of a `<details>` folded inside another closed one, so it reported them as covered. | The rule follows every closed `<details>` up the page. |
+
+Every requirement with the tests that check it: the SRS's "Tested by" column, and, with the code and the demo, the [traceability matrix](12_TRACEABILITY.md).
 
 ## 5. Planted bugs
 
@@ -200,19 +202,19 @@ What the tests of the main classes show:
 
 | Suite | Result |
 |---|---|
-| Logic and camera simulation (`npm test`) | 167 of 167 |
-| Rules and the automatic class (`unittest`) | 23 of 23 |
-| The real store (a pretend database here) | 153 of 153 checks |
-| The real store and Firebase's rules (Google's emulator, on GitHub) | 282 of 282 checks on the push of 30 Nov evening (requests with a note 15, a second course 14, who joined a lesson 9, editing and deleting a comment 9) |
-| Automatic lesson in a browser | 98 of 98 checks |
-| The class photo pop-up, the home pages, the AI's review, requests, more time, several courses, a notification, the summary tab, the sheet | 71 of 71 checks (with the course cards) |
+| Logic and camera simulation (`npm test`) | 172 of 172 |
+| Rules and the automatic class (`unittest`) | 25 of 25 |
+| The real store (a pretend database here) | 166 of 166 checks |
+| The real store and Firebase's rules (Google's emulator, on GitHub) | 301 of 301 checks on the last push of 30 Nov (requests with a note 15, a second course 14, who joined a lesson 9, editing and deleting a comment 9, an assignment changed after it is published 19) |
+| Automatic lesson in a browser | 105 of 105 checks |
+| The class photo pop-up, the home pages, the AI's review, requests, more time, several courses, a notification, the summary tab, the sheet, an assignment changed after it is published | 83 of 83 checks |
 | Every control can be reached on a phone-size screen | 33 of 33 checks |
 | Update of the site in a browser that holds the old version | 4 of 4 checks |
 | One day on two devices with the real local server | 19 of 19 checks |
 | The real mode on four devices (Google replaced by stand-ins) | 19 of 19 checks |
-| Planted bugs | 36 of 36 caught |
-| Accessibility (axe-core 4.10.2, WCAG 2.0 to 2.2, A and AA) | 40 screens, 0 violations |
-| Hebrew and English texts | the same 640 keys in both |
+| Planted bugs | 38 of 38 caught |
+| Accessibility (axe-core 4.10.2, WCAG 2.0 to 2.2, A and AA) | 44 screens, 0 violations |
+| Hebrew and English texts | the same 833 keys in both |
 
 Measured:
 

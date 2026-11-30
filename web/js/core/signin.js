@@ -45,3 +45,29 @@ export function inAppBrowser(userAgent)
     const ua = String(userAgent || '');
     return /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|musical_ly|BytedanceWebview|TikTok|Snapchat|; wv\)/.test(ua);
 }
+
+/**
+ * Which way to the camera's setting fits this phone (decision 88; Maor, 30 Nov 2026: "detect if it is an
+ * iPhone or an Android and show only that"). A web page cannot open the settings itself, so the student
+ * is told the way for his own phone only.
+ * @param {string} userAgent - navigator.userAgent
+ * @returns {string} 'app' (another app's browser: open the site in Chrome or Safari), 'iosApp' (Chrome or
+ *          Firefox on an iPhone: the iPhone's own Settings), 'ios' (Safari), 'android', or 'other'
+ */
+export function cameraPath(userAgent)
+{
+    const ua = String(userAgent || '');
+    if (inAppBrowser(ua))
+    {
+        return 'app';
+    }
+    if (/CriOS|FxiOS|EdgiOS/.test(ua))
+    {
+        return 'iosApp';
+    }
+    if (/iPhone|iPad|iPod/.test(ua))
+    {
+        return 'ios';
+    }
+    return /Android/.test(ua) ? 'android' : 'other';
+}

@@ -504,6 +504,8 @@ async function main()
     await press(L, 'tr-sample');
     await L.waitForSelector('#talk-box:not([hidden])');
     await L.click('#make-summary');
+    await L.waitForFunction(() => document.querySelector('#sum-edit').value.includes('מיון בועות'));
+    await L.click('#sum-publish');                  // decision 89: a draft until the lecturer publishes it
     await L.waitForFunction(() => document.querySelector('#summary-box').textContent.includes('מיון בועות'));
     await L.click('#make-coach');
     await L.waitForSelector('#coach-card:not([hidden])');

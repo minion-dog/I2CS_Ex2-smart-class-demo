@@ -334,6 +334,9 @@ table.att button.icon { min-height: 30px; width: 30px; padding: 0; border-radius
 /* an assignment changes after it is published (decision 87): the lecturer's "Update" panel and
    what the student's card shows of it */
 .a-added { margin: 6px 0 0; font-size: .85rem; }
+/* the summary's draft (decision 89) */
+#sum-edit { width: 100%; min-height: 180px; resize: vertical; background: var(--card); margin-block: 6px; }
+#sum-actions { margin-block: 6px 12px; }
 .a-panel { margin-block-start: 12px; padding: 12px 14px; border-radius: 14px; background: var(--card); }
 .a-panel h4 { margin: 14px 0 6px; font-size: .95rem; }
 .a-panel h4:first-of-type { margin-block-start: 4px; }
