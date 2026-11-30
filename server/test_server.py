@@ -20,6 +20,7 @@ LECTURER = {"uid": "lecturer", "email": "lecturer@local", "name": "L", "role": "
 
 
 def student(email):
+    """A signed-in student with this e-mail."""
     return {"uid": "u-" + email, "email": email, "name": email, "role": "student"}
 
 
@@ -27,6 +28,7 @@ class RulesTest(unittest.TestCase):
     """apply_action / view_for / sign_in, without HTTP."""
 
     def setUp(self):
+        """A class list of two students and a lecturer's helper, one lesson and its code."""
         self.s = srv.empty_state()
         srv.apply_action(self.s, LECTURER, {"type": "saveRoster", "entries": [
             {"first": "D", "last": "L", "id": "1", "email": "Dana@demo", "group": "3", "staff": False},
@@ -38,6 +40,7 @@ class RulesTest(unittest.TestCase):
         self.yossi = student("yossi@demo")
 
     def scan(self, who, token="tok"):
+        """A scan of the code by a student."""
         return srv.apply_action(self.s, who, {"type": "markMe", "sid": self.sid, "token": token})
 
     def test_tc_srv_1_a_real_scan_is_in_class(self):
@@ -88,11 +91,13 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(self.scan(self.dana, token="tok2"), "present")
 
     def photo(self, v=1):
+        """The lecturer saves a class photo with three boxes."""
         boxes = [{"id": i, "x": 0.1 * i, "y": 0.5, "w": 0.05, "h": 0.06} for i in (1, 2, 3)]
         srv.apply_action(self.s, LECTURER, {"type": "savePhoto", "sid": self.sid, "v": v, "aspect": 1.6,
                                             "image": "data:image/jpeg;base64,AAAA", "boxes": boxes})
 
     def choose(self, who, face, v=1):
+        """A student taps a face in the class photo."""
         return srv.apply_action(self.s, who, {"type": "chooseFace", "sid": self.sid, "v": v, "face": face})
 
     def test_tc_srv_13_one_student_per_face(self):
@@ -425,6 +430,7 @@ class HttpTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        """A real server on a free port, with its own data files."""
         srv.STATE.clear()
         srv.STATE.update(srv.empty_state())
         srv.DATA_FILE = srv.HERE / "test-data.json"
@@ -435,11 +441,13 @@ class HttpTest(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        """Stops the server and removes its data files."""
         cls.httpd.shutdown()
         srv.DATA_FILE.unlink(missing_ok=True)
         srv.TOKENS_FILE.unlink(missing_ok=True)
 
     def call(self, path, body=None, token=None):
+        """One HTTP request; returns (status, JSON answer)."""
         req = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}",
                                      data=None if body is None else json.dumps(body).encode(),
                                      headers={"Content-Type": "application/json"})

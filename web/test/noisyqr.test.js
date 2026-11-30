@@ -834,13 +834,23 @@ test('TC-QR-20: the plain join code sits in the middle of its square: the same w
     for (const [side, text] of cases)
     {
         const dark = [];
-        const g = { fillStyle: '', fillRect(x, y, w, h)
-        {
-            if (this.fillStyle === '#000')
+        const g = {
+            fillStyle: '',
+            /**
+             * Keeps every black square the QR drawing paints.
+             * @param {number} x - left
+             * @param {number} y - top
+             * @param {number} w - width
+             * @param {number} h - height
+             */
+            fillRect(x, y, w, h)
             {
-                dark.push([x, y, w, h]);
+                if (this.fillStyle === '#000')
+                {
+                    dark.push([x, y, w, h]);
+                }
             }
-        } };
+        };
         drawQr({ width: side, height: side, getContext: () => g }, text);
         const cell = dark[0][2];
         const left = Math.min(...dark.map((d) => d[0]));

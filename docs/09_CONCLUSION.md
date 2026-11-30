@@ -53,7 +53,7 @@ Details: [testing strategy](08_TESTING_STRATEGY.md).
 
 The full list, with dates and costs: [decision log](11_DECISIONS.md).
 
-## 4. Limits, said openly
+## 4. Limits
 
 - **A student in the room can still help a friend cheat** by showing him the code live on a video call that keeps the flicker. The friend then has no box to mark in the class photo, and the lecturer sees "registered 38 · in the photo 37".
 - **The flicker is not pleasant to look at.** It is on the board for the attendance minute only, and the lecturer can switch to a gentler one: black squares on a dark grey ground, a step of 6.5% of white, so by WCAG 2.3.1 it is not a flash (decisions 55 and 56); if few students register with it, the board offers the strong code (decision 57). Before it: grey on white (decision 36), which real phones did not read, then yellow on pale yellow and blue on a softer blue (decisions 51 and 53), which Maor's phone saw as one flat colour: a phone's camera smooths small differences of colour, and sees brightness best. The gentle code was read by the simulated colour camera and by a real browser, not yet by real phones in a real class; until then black is the default. We did not test it with people who are sensitive to flicker; a student who should not look at it tells the lecturer and is added by hand.

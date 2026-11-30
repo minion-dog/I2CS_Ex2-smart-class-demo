@@ -771,9 +771,17 @@ async function main()
         await L.evaluate(() => document.querySelector('#transcript-box').closest('details').open));
     // a recording with no sound: said so, not "✓ transcribed"
     const silentWav = Buffer.alloc(44 + 16000 * 2 * 3);
-    silentWav.write('RIFF', 0); silentWav.writeUInt32LE(silentWav.length - 8, 4); silentWav.write('WAVEfmt ', 8);
-    silentWav.writeUInt32LE(16, 16); silentWav.writeUInt16LE(1, 20); silentWav.writeUInt16LE(1, 22); silentWav.writeUInt32LE(16000, 24);
-    silentWav.writeUInt32LE(32000, 28); silentWav.writeUInt16LE(2, 32); silentWav.writeUInt16LE(16, 34); silentWav.write('data', 36);
+    silentWav.write('RIFF', 0);
+    silentWav.writeUInt32LE(silentWav.length - 8, 4);
+    silentWav.write('WAVEfmt ', 8);
+    silentWav.writeUInt32LE(16, 16);
+    silentWav.writeUInt16LE(1, 20);
+    silentWav.writeUInt16LE(1, 22);
+    silentWav.writeUInt32LE(16000, 24);
+    silentWav.writeUInt32LE(32000, 28);
+    silentWav.writeUInt16LE(2, 32);
+    silentWav.writeUInt16LE(16, 34);
+    silentWav.write('data', 36);
     silentWav.writeUInt32LE(16000 * 2 * 3, 40);
     const soundsBefore = audioAsks.length;
     await L.setInputFiles('#rec-upload', { name: 'silent.wav', mimeType: 'audio/wav', buffer: silentWav });

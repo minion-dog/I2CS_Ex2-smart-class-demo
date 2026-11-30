@@ -39,77 +39,156 @@ function memoryStore(user)
         schedules: {},
         courses: [],
         mainName: 'Intro',
+        /**
+         * The class list (copies).
+         * @returns {Promise<object[]>} entries
+         */
         async listRoster()
         {
             return this.roster.map((e) => Object.assign({}, e));
         },
+        /**
+         * Replaces the class list.
+         * @param {object[]} entries - the new list
+         */
         async saveRoster(entries)
         {
             this.roster = entries.map((e) => Object.assign({}, e));
         },
+        /**
+         * Opens a lesson, newest first.
+         * @param {string} title - its name
+         * @param {string} [course] - its course
+         * @returns {Promise<string>} its id
+         */
         async createSession(title, course = MAIN)
         {
             const id = 's' + this.sessions.length;
             this.sessions.unshift(Object.assign({ id: id, title: title }, course !== MAIN ? { course: course } : {}));
             return id;
         },
+        /**
+         * Gives the lessons once.
+         * @param {function} cb - gets the list
+         * @returns {function} stop (does nothing)
+         */
         watchSessions(cb)
         {
             cb(this.sessions.slice());
             return () => {};
         },
+        /**
+         * Adds an assignment, newest first.
+         * @param {object} a - title and course
+         * @returns {Promise<string>} its id
+         */
         async createAssignment(a)
         {
             const id = 'a' + this.assignments.length;
             this.assignments.unshift(Object.assign({ id: id, title: a.title }, a.course && a.course !== MAIN ? { course: a.course } : {}));
             return id;
         },
+        /**
+         * Gives the assignments once.
+         * @param {function} cb - gets the list
+         * @returns {function} stop (does nothing)
+         */
         watchAssignments(cb)
         {
             cb(this.assignments.slice());
             return () => {};
         },
+        /**
+         * A course's weekly times.
+         * @param {string} [course] - the course
+         * @returns {Promise<object[]>} slots
+         */
         async loadSchedule(course = MAIN)
         {
             return this.schedules[course] || [];
         },
+        /**
+         * Keeps a course's weekly times.
+         * @param {object[]} slots - the times
+         * @param {string} [course] - the course
+         */
         async saveSchedule(slots, course = MAIN)
         {
             this.schedules[course] = slots;
         },
+        /**
+         * Gives the main course's name once.
+         * @param {function} cb - gets {name}
+         * @returns {function} stop (does nothing)
+         */
         watchCourse(cb)
         {
             cb({ name: this.mainName });
             return () => {};
         },
+        /**
+         * Gives the other courses once.
+         * @param {function} cb - gets the list
+         * @returns {function} stop (does nothing)
+         */
         watchCourseList(cb)
         {
             cb(this.courses.slice());
             return () => {};
         },
+        /**
+         * Gives one course's name once.
+         * @param {string} cid - the course
+         * @param {function} cb - gets {name}
+         * @returns {function} stop (does nothing)
+         */
         watchCourseName(cid, cb)
         {
             cb({ name: (this.courses.find((c) => c.id === cid) || { name: '' }).name });
             return () => {};
         },
+        /**
+         * Adds a course.
+         * @param {string} name - its name
+         * @returns {Promise<string>} its id
+         */
         async createCourse(name)
         {
             const id = 'c' + (this.courses.length + 1);
             this.courses.push({ id: id, name: name });
             return id;
         },
+        /**
+         * Renames a course.
+         * @param {string} cid - the course
+         * @param {string} name - the new name
+         */
         async renameCourse(cid, name)
         {
             this.courses.find((c) => c.id === cid).name = name;
         },
+        /**
+         * Renames the main course.
+         * @param {object} c - {name}
+         */
         async saveCourse(c)
         {
             this.mainName = c.name;
         },
+        /**
+         * Keeps the answer, for the test to read.
+         * @param {object} req - the request
+         * @param {boolean} ok - yes or no
+         * @param {string} course - the course
+         */
         async answerJoinRequest(req, ok, course)
         {
             this.answered = { req: req, ok: ok, course: course };
         },
+        /**
+         * A method the course scope does not have: it must reach the store itself.
+         * @returns {string} a greeting
+         */
         hello()
         {
             return 'hi ' + this.user.email;

@@ -46,10 +46,18 @@ export async function findFaces(canvas, jpegBase64, status)
     if (aiReady())
     {
         jobs.push(see(FINDER.PROMPT, jpegBase64, true)
-            .then((text) => { used.push('Gemini'); return parseGeminiBoxes(text); }));
+            .then((text) =>
+            {
+                used.push('Gemini');
+                return parseGeminiBoxes(text);
+            }));
     }
     jobs.push(findLocal(canvas, status)
-        .then((boxes) => { used.push('MediaPipe'); return trustLocal(boxes); }));
+        .then((boxes) =>
+        {
+            used.push('MediaPipe');
+            return trustLocal(boxes);
+        }));
     const results = await Promise.allSettled(jobs);
     const all = results.filter((r) => r.status === 'fulfilled').flatMap((r) => r.value);
     if (used.length === 0)

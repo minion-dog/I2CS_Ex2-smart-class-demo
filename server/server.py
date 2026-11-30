@@ -743,16 +743,19 @@ class Handler(SimpleHTTPRequestHandler):
     """Static files from web/ + the small JSON API under /api/."""
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
+        """Serves the files of web/."""
         super().__init__(*args, directory=str(WEB), **kwargs)
 
     def log_message(self, fmt: str, *args: Any) -> None:  # quiet console
-        pass
+        """Writes nothing: a line per request would hide the server's own messages."""
 
     def end_headers(self) -> None:
+        """Every answer says "no-cache", so a phone always gets the newest page."""
         self.send_header("Cache-Control", "no-cache")
         super().end_headers()
 
     def guess_type(self, path: str) -> str:
+        """JavaScript and the manifest get the types the browsers need (modules are refused otherwise)."""
         if str(path).endswith(".js"):
             return "text/javascript; charset=utf-8"
         if str(path).endswith(".webmanifest"):
@@ -761,6 +764,8 @@ class Handler(SimpleHTTPRequestHandler):
 
     # ----- API
     def do_GET(self) -> None:  # noqa: N802 (http.server naming)
+        """/api/state, an assignment's sheet, file or submitted PDF (signed in), /api/info, else a file of web/
+        (the AI key file only for this PC)."""
         if self.path.startswith("/api/state"):
             user = self.user()
             if user is None:
@@ -812,6 +817,7 @@ class Handler(SimpleHTTPRequestHandler):
         return super().do_GET()
 
     def do_POST(self) -> None:  # noqa: N802
+        """/api/signin and /api/action, with a size limit."""
         length = int(self.headers.get("Content-Length") or 0)
         if length > MAX_BODY:
             return self.reply(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": "too large"})

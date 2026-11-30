@@ -80,6 +80,7 @@ def place(rnd, placed, kind, count, scales, gaps, tries=4000):
 
 
 def main(out):
+    """Places the drawings on one tile and writes it to out."""
     rnd = random.Random(301126)
     placed = []
     # big ones first, then smaller ones in the room left, then small marks in the gaps

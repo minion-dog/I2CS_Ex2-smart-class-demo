@@ -200,6 +200,10 @@ async function main()
                 }
             }
 
+            /**
+             * The pretend clock's "now".
+             * @returns {number} ms
+             */
             static now()
             {
                 return Real.now() + shift;
