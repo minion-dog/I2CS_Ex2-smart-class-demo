@@ -146,6 +146,7 @@ a summary and report of the recorded lesson, and a homework check before submitt
 | G-12 | show on the page, in words, what the server refused or could not do (a phone has no console). | I | browser (the real sign-in page, no connection) |
 | G-13 | ask "are you sure?" in a box of the page, never with the browser's own pop-up, so that a browser that blocks pop-ups still asks (and the action is still possible). | C | browser (a pop-up counts as an error; "Cancel" keeps the lesson) |
 | G-14 | let the lecturer name the course once; show the name on top of every student's course page. | N | TC-CRS-1; TC-SRV-24; the real store's story (emulator); browser |
+| G-15 | pass the WCAG 2.2 rules of levels A and AA that a program can check (the contrast of every text, the names of buttons and fields, roles, the page's language) on the main screens of the lecturer and the student, in the light and in the dark look. | I | `tools/a11y_check.cjs` (24 screens) |
 
 ## 4. What is stored
 
