@@ -27,7 +27,7 @@ One website for a physical lesson, with the five features of the assignment:
 | The class photo pop-up, the home pages, the AI's review (no ID reaches the AI), requests, more time, several courses, the summary tab, the sheet | 71 of 71 checks |
 | Every control on a phone-size screen can be reached | 33 of 33 checks |
 | An update of the site in a browser that still holds the old version | 4 of 4 checks |
-| Thirty planted bugs | 30 of 30 caught |
+| Thirty-six planted bugs | 36 of 36 caught |
 | Accessibility check (axe-core, WCAG 2.2 A and AA), 20 screens in two looks | 40 screens, 0 violations |
 | A photo, joined photos, a film sent to a friend | Never registered |
 | Real phones | The scanner reads the code; a normal camera sees blur |
@@ -60,7 +60,7 @@ The full list, with dates and costs: [decision log](11_DECISIONS.md).
 - **The count of people is not exact.** Faces that look down are missed; the lecturer taps to add them. A difference of up to 3% is not a mismatch.
 - **The real system is one day old.** Since 29 Nov the live site is the real system (Google sign-in, Firebase). Its rules run on Google's emulator on every push; a full class of real phones on it was not tried yet. The AI runs through our Cloudflare Worker since 30 Nov (afternoon): it refuses a request with no sign-in, and it answered a signed-in lecturer from the live site; a whole lesson's summary and a student's check were not yet run there ([setup guide](SETUP_HE.md)).
 - **One phone, one student is a light lock.** A cleared browser or a private window gives a phone a new number; the class photo is the stronger check.
-- **Rules are published by hand.** Every change of `firestore.rules` must be published in the Firebase console (the rules of 30 Nov, for courses and requests, were published that afternoon); the emulator on GitHub tests the file, not what is published.
+- **Rules are published by hand.** Every change of `firestore.rules` must be published in the Firebase console (the rules of 30 Nov were published that afternoon and evening, the last at 18:04, for who joined a lesson and editing a comment); the emulator on GitHub tests the file, not what is published.
 - **The new AI requests of 28 Nov** (summary with chapter times, the lecturer's report, the student's check) were tested with faked answers and not yet with the real AI.
 - **Courses share one site.** All lecturers see all courses, and the rules know a student of the site, not of a course. No groups inside a course.
 - **The checker's batch check** of a whole class's repositories was asked for in a lecture and is not built.

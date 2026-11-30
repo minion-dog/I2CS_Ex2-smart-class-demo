@@ -4,13 +4,14 @@
 // Runs the real pages in demo mode and lets axe-core (the open-source checker that browsers'
 // own tools use) test each screen against the WCAG 2.0, 2.1 and 2.2 rules of levels A and AA
 // that a program can check: contrast, names of buttons and fields, roles, the language of
-// the page, and more. Eighteen screens: the sign-in page on a phone; the lecturer's new lesson,
+// the page, and more. Twenty screens: the sign-in page on a phone; the lecturer's new lesson,
 // a lesson with its join code, taking attendance (the photo as step 1), a live lesson with a
-// full class, the class photo, the
+// full class, the class photo, the lesson summary tab, the
 // sheet, the class list and the assignments; the student's lesson before and after the scan,
 // "You are registered" and his home page; since 30 Nov a student's "I was there" with its note
 // and the request waiting, the lecturer's home with a lit note and the new-course form, the
-// request in the lesson, and the sheet's "was he there?" box. Each in the light and in the dark look.
+// request in the lesson, the sheet's "was he there?" box, and "My courses" with a card per course.
+// Each in the light and in the dark look (40 screens).
 // The mouse stays where the last click left it, as a person's does (that is how the check
 // found dark writing on dark violet under the mouse, 30 Nov 2026).
 //
