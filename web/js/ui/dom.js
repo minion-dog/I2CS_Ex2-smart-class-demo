@@ -75,9 +75,10 @@ export function fill(parent, ...children)
  * @param {string} text - the question (a new line is kept)
  * @param {string} yes - the words of the button that does it, e.g. "End the lesson"
  * @param {string} no - the words of the button that does nothing, e.g. "Cancel"
+ * @param {boolean} [deletes] - "yes" deletes something: it looks like a warning, not like the main button
  * @returns {Promise<boolean>} true when the user chose "yes"
  */
-export function ask(text, yes, no)
+export function ask(text, yes, no, deletes)
 {
     const dialog = document.createElement('dialog');
     if (typeof dialog.showModal !== 'function')
@@ -101,7 +102,7 @@ export function ask(text, yes, no)
             dialog.remove();
             resolve(value);
         };
-        const yesButton = el('button', { class: 'ask-yes', type: 'button', text: yes, onclick: () => answer(true) });
+        const yesButton = el('button', { class: 'ask-yes' + (deletes ? ' danger' : ''), type: 'button', text: yes, onclick: () => answer(true) });
         const noButton = el('button', { class: 'secondary ask-no', type: 'button', text: no, onclick: () => answer(false) });
         dialog.className = 'ask';
         dialog.setAttribute('aria-label', text);
@@ -114,6 +115,58 @@ export function ask(text, yes, no)
         document.body.append(dialog);
         dialog.showModal();
         noButton.focus();                                    // Enter alone never does the action
+    });
+}
+
+/**
+ * Asks the person to pick one of a few answers, in a box of the page (like ask()): a title,
+ * a line that says what is so now, one button per answer (the answer that is so now says
+ * "now" and changes nothing), and a button that closes the box. First used by the sheet:
+ * "was there" / "was not there" (30 Nov 2026).
+ * @param {{title:string, text?:string, options:{value:string, text:string, now?:boolean, danger?:boolean}[], nowWord:string, close:string}} q - the box;
+ *        an answer that deletes something has danger: it looks like a warning, not like the main button
+ * @returns {Promise<?string>} the value of the answer, or null when nothing changes (closed, Esc, the answer of now)
+ */
+export function choose(q)
+{
+    const dialog = document.createElement('dialog');
+    return new Promise((resolve) =>
+    {
+        let done = false;
+        const answer = (value) =>
+        {
+            if (done)
+            {
+                return;
+            }
+            done = true;
+            if (dialog.open)
+            {
+                dialog.close();
+            }
+            dialog.remove();
+            resolve(value);
+        };
+        const options = q.options.map((o) => el('button', {
+            type: 'button', class: 'choose-option' + (o.now ? ' now' : '') + (o.danger && !o.now ? ' danger' : ''), 'aria-pressed': String(Boolean(o.now)),
+            'data-value': o.value, onclick: () => answer(o.now ? null : o.value)
+        }, [o.text, o.now ? el('small', { text: ' · ' + q.nowWord }) : null]));
+        const close = el('button', { type: 'button', class: 'secondary choose-close', text: q.close, onclick: () => answer(null) });
+        dialog.className = 'choose';
+        dialog.setAttribute('aria-label', q.title);
+        dialog.append(
+            el('p', { class: 'choose-title', text: q.title }),
+            q.text ? el('p', { class: 'choose-text', text: q.text }) : null,
+            el('div', { class: 'choose-options' }, options),
+            el('div', { class: 'row choose-foot' }, [close]));
+        dialog.addEventListener('cancel', (ev) =>
+        {
+            ev.preventDefault();
+            answer(null);                                    // Esc
+        });
+        document.body.append(dialog);
+        dialog.showModal();
+        close.focus();                                       // Enter alone changes nothing, as in ask()
     });
 }
 

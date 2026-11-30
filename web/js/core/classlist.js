@@ -127,3 +127,37 @@ function pushRow(rows, row)
         }
     }
 }
+
+/**
+ * What a new class-list file would change (Maor, 30 Nov 2026, after the red-team review: the import
+ * replaced the whole list silently; a student missing from the file disappeared from the sheet).
+ * @param {object[]} old - the class list now (rosterFromRows entries)
+ * @param {object[]} fresh - the file's entries
+ * @returns {{students:number, staff:number, added:object[], kept:object[], missing:object[]}} counts and lists:
+ *          added = new in the file; kept = in both; missing = on the list now and not in the file
+ */
+export function importPlan(old, fresh)
+{
+    const now = new Map(old.map((e) => [e.email, e]));
+    const inFile = new Set(fresh.map((e) => e.email));
+    return {
+        students: fresh.filter((e) => !e.staff).length,
+        staff: fresh.filter((e) => e.staff).length,
+        added: fresh.filter((e) => !now.has(e.email)),
+        kept: fresh.filter((e) => now.has(e.email)),
+        missing: old.filter((e) => !inFile.has(e.email))
+    };
+}
+
+/**
+ * "Add and update": the file's entries (new ones added, known ones updated from the file), and
+ * everyone else on the list stays.
+ * @param {object[]} old - the class list now
+ * @param {object[]} fresh - the file's entries
+ * @returns {object[]} the new list: the file's entries, then the ones the file did not have
+ */
+export function mergeImport(old, fresh)
+{
+    const inFile = new Set(fresh.map((e) => e.email));
+    return fresh.concat(old.filter((e) => !inFile.has(e.email)));
+}

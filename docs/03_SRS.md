@@ -73,6 +73,13 @@ a summary and report of the recorded lesson, and a homework check before submitt
 | A-29 | run a lesson in **two steps**: from its start a plain **join code** (any phone camera opens the site) lets the class in for questions and quizzes without registering; **"Take attendance"**, when the lecturer chooses, opens the class photo as step 1 (it may be skipped) and then the flickering attendance code, until "Close attendance". A scan registers only while attendance is open. | C | TC-CRS-9; browser (lessons: the join code, the student who is in before attendance, the photo step) |
 | A-30 | tell a student that he is registered in a **pop-up** (the lesson and the time) whose button takes him to his home page. | I | browser (lessons, course page suite, two devices) |
 | A-31 | let a student who is not registered in a lesson, and cannot scan into it (the lesson ended, or its attendance was taken and closed), **ask to be marked, with a note**; show the request to the lecturer in that lesson, with yes (marked by hand) or no; light the lesson's card on the lecturer's home page until he answers; tell the student where his request stands. | I | TC-REQ-1, 2, 4; the real store's story (emulator); browser (course page suite) |
+| A-32 | let the lecturer **change any student's attendance in any lesson from the sheet**: a lesson's cell opens a box with what is so now (scanned at what time, marked by hand, or not marked) and "was there" (marked by hand; a waiting request of that student is answered yes in the same write) or "was not there" (the registration is deleted, a scan too, and the box says so before); the answer of now, Esc and "Close" change nothing. | I | TC-SH-7; browser (course page suite, scene 9); accessibility check |
+| A-33 | give the lecturer a **home page of its own** (a tab): a line when a lesson is open, **"Waiting for you"** with the students' requests of the recent lessons and assignments (a request to be marked answered there), "New lesson" and the lesson cards; the tab shows how many requests wait. | I | browser (course page suite: the request in the list, the tab's count, a card opens the lesson's tab) |
+| A-34 | keep **private notes, requests and names in messages off the board** while a lesson is live (projector mode, on by default, one button turns it off). | I | by hand on the demo (decision 71) |
+| A-35 | show a student in several courses **all his courses on his home page**, each lesson and assignment with its course's name, and one course at a time on a chip. | I | browser (course page suite: two courses) |
+| A-36 | before a **class-list file** is saved over a list, show what it adds, keeps and misses, and let the lecturer add and update, or replace. | I | TC-CL-4 |
+| A-37 | on the screen, start the **sheet** with the name and the total, then the lessons newest first; let the lecturer **search** it by name, ID or e-mail; ✅ and ✍️ for the marks (the Excel file keeps its order and V / M). | I | browser (course page suite: the order and the search); TC-SH-1..7 |
+| A-38 | show each course's band in its **own colour** (the same on every device, rarely shared by two courses), with readable text. | I | TC-MCR-4 |
 
 ### 3.2 Comments
 
@@ -112,6 +119,8 @@ a summary and report of the recorded lesson, and a homework check before submitt
 | R-9 | when there is no transcript file: record in the browser, or take a short recording (up to 18 MB), and turn it into text with the AI. | M | live run with the real AI |
 | R-10 | let the lecturer paste the **link of a lesson's recording** (http(s) only; anything else is refused with a reason) and show it to the students with the lesson. | C | TC-CRS-2, 4; TC-SRV-24; the real store's story (emulator); browser |
 | R-11 | show the student, on his **course page**, every lesson of the course with his attendance in it (present, by hand, absent), its recording link, its summary, its transcript and its questions, and his attendance on top (lessons he came to, of the lessons that count). | C | TC-CRS-3, 4; browser (course page suite) |
+| R-12 | keep the recorded lesson on its **own tab**, in three numbered steps (link, transcript, summary and report), for any lesson; say before a press that the summary and the report need the transcript. | I | browser (course page suite: the button waits and says why) |
+| R-13 | send the AI the transcript without ID numbers, e-mails and phone numbers (summary, report and quiz). | I | TC-AI-10 |
 
 ### 3.5 Homework
 
@@ -200,7 +209,7 @@ The reason for every change is in the [decision log](11_DECISIONS.md).
 
 | The sheet asks for | Requirements |
 |---|---|
-| 1. Automatic attendance and evaluation, online/offline spreadsheet | A-1 … A-31 (A-28 was taken out) |
+| 1. Automatic attendance and evaluation, online/offline spreadsheet | A-1 … A-32 (A-28 was taken out) |
 | 2. Comments and suggestions, real time or offline | C-1 … C-7 |
 | 3. On-the-spot polls (KISS) | P-1 … P-6 |
 | 4. ML summary for the class video (Zoom, Meet, Classroom) | R-1 … R-11 |

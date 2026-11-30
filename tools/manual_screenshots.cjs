@@ -309,7 +309,7 @@ async function main()
     await L.setViewportSize(DESKTOP);
 
     // ------------------------------------------- lesson 1: a mismatch (43 registered, 38 in the photo)
-    await L.click('[data-tab="live"]');
+    await L.click('[data-tab="home"]');
     await L.fill('#session-title', 'שיעור 1 · מיון');
     await L.click('#start-session');
     await L.waitForSelector('#live:not([hidden])');
@@ -497,7 +497,8 @@ async function main()
     await show(L, '#quiz-card');
     await shot(L, '17-question-and-comments');
 
-    // the recorded lesson, and the link of its recording for the students
+    // the recorded lesson, and the link of its recording for the students (its own tab since 30 Nov 2026)
+    await L.click('[data-tab="summary"]');
     await L.fill('#rec-link', 'https://ariel-ac-il.zoom.us/rec/share/sorting-2');
     await L.click('#rec-link-save');
     await press(L, 'tr-sample');
@@ -506,10 +507,11 @@ async function main()
     await L.waitForFunction(() => document.querySelector('#summary-box').textContent.includes('מיון בועות'));
     await L.click('#make-coach');
     await L.waitForSelector('#coach-card:not([hidden])');
-    await L.setViewportSize({ width: 1280, height: 1500 });     // the whole card in one picture
+    await L.setViewportSize({ width: 1280, height: 1900 });     // the whole card in one picture
     await show(L, '#rec-card');
     await shot(L, '18-recorded-lesson');
     await L.setViewportSize(DESKTOP);
+    await L.click('[data-tab="live"]');
 
     // homework: the lecturer gives it, a student checks and submits, the lecturer sees
     await top(L);
@@ -609,9 +611,11 @@ async function main()
     await top(L);
     await L.click('#close-view');
     await L.waitForSelector('#past-sessions .feed-card .note-chip.ask.lit');
-    await show(L, '#past-box');
+    await L.waitForSelector('#inbox-card:not([hidden]) .inbox-item');
+    await show(L, '#inbox-card');
     await L.waitForTimeout(600);
-    await shot(L.locator('#past-box'), '24-lecturer-home');     // the feed itself (a page's picture began above it)
+    // the home tab (30 Nov): "Waiting for you" with the request, then "New lesson" and the feed
+    await shot(L.locator('#no-session'), '24-lecturer-home');
     await L.click('#past-sessions .feed-card[data-sid="' + absent.sid + '"]');
     await L.waitForSelector('#asks-card:not([hidden]) #ask-list .ask-item');
     await L.waitForTimeout(400);
@@ -652,10 +656,17 @@ async function main()
     await L.setViewportSize({ width: 1280, height: 800 });
     await L.waitForTimeout(600);
     await shot(L, '25-attendance-sheet');
+    // decision 68: a lesson's cell asks "was he there?" (here a student who scanned: the box says when)
+    await L.click('#sheet-table tbody tr:first-child .sheet-cell');
+    await L.waitForSelector('dialog.choose[open]');
+    await L.waitForTimeout(400);
+    await shot(L, '34-sheet-change');
+    await L.keyboard.press('Escape');
+    await L.waitForSelector('dialog.choose', { state: 'detached' });
     await L.setViewportSize(DESKTOP);
 
     // a lesson that was left open: the question the page asks
-    await L.click('[data-tab="live"]');
+    await L.click('[data-tab="home"]');
     await L.fill('#session-title', 'שיעור 3 · מיון מהיר');
     await L.click('#start-session');
     await L.waitForSelector('#live:not([hidden])');
@@ -665,6 +676,7 @@ async function main()
         const open = Object.values(data.sessions).find((x) => x.endedAt === null);
         open.startedAt = Date.now() - 4 * 3600 * 1000;
         localStorage.setItem('smartclass-demo-v1', JSON.stringify(data));
+        sessionStorage.removeItem('smartclass-same');      // as a new tab: this tab started the lesson, and would not ask
     });
     await L.reload();
     await L.addStyleTag({ content: NO_DEMO });

@@ -56,7 +56,7 @@
     /* the soft tints, one per kind of content */
     --t-violet: #eeebff; --t-green: #e3f6ea; --t-blue: #e6f2fd; --t-sun: #fff2d9; --t-rose: #fde8ee;
     --side: #f6f5fb;
-    --course: #0f7b6c; --course-ink: #ffffff;    /* the course band (teal) */
+    --course: var(--course-base, #0f7b6c); --course-ink: #ffffff;    /* the course band: the course's own colour (teal for the first) */
     --radius: 12px; --radius-card: 22px; --radius-btn: 14px;
     --font: "Heebo", "Rubik", Arial, sans-serif;
     --font-display: "Rubik", "Heebo", Arial, sans-serif;
@@ -71,6 +71,7 @@
     --title-mark-w: 0px;
     --note-tilt: none;
     --tabbar-bg: rgba(255, 255, 255, .94);
+    --doodle: rgba(91, 75, 219, .085);         /* the wallpaper's drawings: faint violet (quiet) */
     color-scheme: light;
 }
 
@@ -86,18 +87,20 @@
     --brand: #9d92ff;
     --brand-ledge: #7f72f5;
     --brand-ink: #15122e;
-    --brand-soft: rgba(157, 146, 255, .16);
+    --brand-soft: color-mix(in srgb, #9d92ff 16%, #12141b);
     --accent: #9d92ff;
-    --ok: #74e0a2; --ok-soft: rgba(116, 224, 162, .14);
-    --warn: #f3c76a; --warn-soft: rgba(243, 199, 106, .14);
-    --error: #ff8c84; --error-soft: rgba(255, 140, 132, .14);
+    --ok: #74e0a2; --ok-soft: color-mix(in srgb, #74e0a2 14%, #12141b);
+    --warn: #f3c76a; --warn-soft: color-mix(in srgb, #f3c76a 14%, #12141b);
+    --error: #ff8c84; --error-soft: color-mix(in srgb, #ff8c84 14%, #12141b);
     --present: #74e0a2; --info: #84bfff;
-    --manual: #f59ac0; --manual-soft: rgba(245, 154, 192, .14);
-    --note: rgba(243, 199, 106, .14);
+    --manual: #f59ac0; --manual-soft: color-mix(in srgb, #f59ac0 14%, #12141b);
+    --note: color-mix(in srgb, #f3c76a 14%, #12141b);
     --chalk: #1c1846;
-    --t-violet: rgba(157, 146, 255, .13); --t-green: rgba(116, 224, 162, .11); --t-blue: rgba(132, 191, 255, .12); --t-sun: rgba(243, 199, 106, .11); --t-rose: rgba(245, 154, 192, .11);
+    /* solid (mixed with the page's colour, not see-through): the wallpaper must not show through a tinted box */
+    --t-violet: color-mix(in srgb, #9d92ff 13%, #12141b); --t-green: color-mix(in srgb, #74e0a2 11%, #12141b); --t-blue: color-mix(in srgb, #84bfff 12%, #12141b);
+    --t-sun: color-mix(in srgb, #f3c76a 11%, #12141b); --t-rose: color-mix(in srgb, #f59ac0 11%, #12141b);
     --side: #161922;
-    --course: #145e54; --course-ink: #eafaf6;
+    --course: color-mix(in srgb, var(--course-base, #0f7b6c) 72%, #000); --course-ink: #eafaf6;    /* the course's colour, darker */
     --radius: 12px; --radius-card: 22px; --radius-btn: 14px;
     --font: "Heebo", "Rubik", Arial, sans-serif;
     --font-display: "Rubik", "Heebo", Arial, sans-serif;
@@ -112,6 +115,7 @@
     --title-mark-w: 0px;
     --note-tilt: none;
     --tabbar-bg: rgba(26, 29, 39, .95);
+    --doodle: rgba(233, 235, 242, .12);        /* the wallpaper's drawings: chalk (Noam: "a bit more bold" in the dark look) */
     color-scheme: dark;
 }
 
@@ -125,7 +129,7 @@ button, .btn { font-weight: 600; transition: transform .12s, background-color .1
 /* the main (violet) buttons darken under the mouse. Not the buttons with a look of their own: the tabs, the strong-code
    offer, the quiz board's buttons, the zoom buttons (30 Nov 2026: an accessibility check found dark writing on the dark
    violet when the mouse was over a tab) */
-button:not(.secondary):not(.danger):not(.act):not(.tile):not(.hero-btn):not(.react):not([role="tab"]):not(.qr-strong):not(.qr-back):not(.qz-go):not(.qz-close):not(.qz-skip):not(.fv-zoom button):not(.zoom-buttons button):not(.course-chip):not(.feed-card):not(.note-chip):hover:not(:disabled) { background: var(--brand-ledge); }
+button:not(.secondary):not(.danger):not(.act):not(.tile):not(.hero-btn):not(.react):not([role="tab"]):not(.qr-strong):not(.qr-back):not(.qz-go):not(.qz-close):not(.qz-skip):not(.fv-zoom button):not(.zoom-buttons button):not(.course-chip):not(.feed-card):not(.note-chip):not(.sheet-cell):not(.choose-option.now):hover:not(:disabled) { background: var(--brand-ledge); }
 .course-chip:hover:not(.on):not(:disabled) { border-color: var(--text); }
 .qr-strong:hover:not(:disabled) { filter: brightness(.96); }
 .qr-back:hover:not(:disabled) { background: #eee; }

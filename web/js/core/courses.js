@@ -109,3 +109,32 @@ export function pickCourse(courses, saved, openCourse = '')
     }
     return ids[0] || MAIN;
 }
+
+/**
+ * The colours of the course band (Maor, 30 Nov 2026: "each class has a different colour, created
+ * once at random, and stays; it could be the same, but rarely"). Twelve dark colours, each with
+ * white text at 5:1 or more (checked by TC-MCR-5); the first course keeps the site's green.
+ */
+export const COURSE_COLORS = Object.freeze(['#0f7b6c', '#1f5fa8', '#6b46c1', '#a8326e', '#a24a17', '#2e7d32',
+    '#0d6e8a', '#8b3f9e', '#9b2c2c', '#4b6420', '#3d5a80', '#7a5200']);
+
+/**
+ * A course's colour: chosen by its id, so it is random for a new course and the same on every
+ * device and every day, with no storage.
+ * @param {string} cid - the course
+ * @returns {string} a colour from COURSE_COLORS
+ */
+export function courseColor(cid)
+{
+    if (!cid || cid === MAIN)
+    {
+        return COURSE_COLORS[0];
+    }
+    let h = 2166136261;                     // FNV-1a over the id's letters
+    for (let i = 0; i < cid.length; i++)
+    {
+        h ^= cid.charCodeAt(i);
+        h = Math.imul(h, 16777619) >>> 0;
+    }
+    return COURSE_COLORS[1 + (h % (COURSE_COLORS.length - 1))];
+}

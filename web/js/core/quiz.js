@@ -94,7 +94,8 @@ export function points(correct, elapsedMs, limitMs)
 /**
  * Checks and cleans a quiz written by the lecturer (or by the AI).
  * @param {{title:string, questions:{q:string, options:string[], correct:number, seconds?:number}[]}} quiz - draft
- * @returns {{ok:boolean, quiz?:object, error?:string}} clean quiz or the first problem
+ * @returns {{ok:boolean, quiz?:object, error?:string, code?:string, n?:number}} clean quiz, or the first problem
+ *          (error in words for the log; code = 'question' | 'options' | 'empty' and n = the question, for the page)
  */
 export function validateQuiz(quiz)
 {
@@ -111,11 +112,11 @@ export function validateQuiz(quiz)
         }
         if (q === '')
         {
-            return { ok: false, error: 'question ' + (i + 1) + ': no question' };
+            return { ok: false, error: 'question ' + (i + 1) + ': no question', code: 'question', n: i + 1 };
         }
         if (kept.length < QUIZ.MIN_OPTIONS || kept.length > QUIZ.MAX_OPTIONS)
         {
-            return { ok: false, error: 'question ' + (i + 1) + ': 2-' + QUIZ.MAX_OPTIONS + ' answers' };
+            return { ok: false, error: 'question ' + (i + 1) + ': 2-' + QUIZ.MAX_OPTIONS + ' answers', code: 'options', n: i + 1 };
         }
         const correctText = Number.isInteger(raw.correct) && raw.correct >= 0 ? options[raw.correct] : '';
         const correct = correctText ? kept.indexOf(correctText) : QUIZ.NO_ANSWER;     // none = a poll question
@@ -124,7 +125,7 @@ export function validateQuiz(quiz)
     }
     if (out.length === 0)
     {
-        return { ok: false, error: 'no questions' };
+        return { ok: false, error: 'no questions', code: 'empty', n: 0 };
     }
     const questions = out.slice(0, QUIZ.MAX_QUESTIONS);
     return { ok: true, quiz: { title: title || questions[0].q, questions: questions } };
@@ -177,6 +178,46 @@ export function splitKey(quiz)
         public: { title: quiz.title, questions: quiz.questions.map((x) => ({ q: x.q, options: x.options, seconds: x.seconds })) },
         key: quiz.questions.map((x) => x.correct)
     };
+}
+
+/**
+ * The results of one question for the lecturer after the lesson (Noam, 30 Nov 2026: "see the
+ * statistics of the previous questions", so a lecturer sees after the class whether question 3
+ * was understood): how many chose each answer, how many answered, and, for a question with a
+ * correct answer, how many got it right. Counts only: no names.
+ * @param {{options:string[]}} q - the question
+ * @param {{index:number, option:number}[]} answers - all answers of its quiz
+ * @param {number} index - the question's place in the quiz
+ * @param {number} correct - the correct option, or QUIZ.NO_ANSWER for a poll
+ * @returns {{counts:number[], total:number, correct:number, right:number, share:?number}} share = right / total;
+ *          null for a poll, or when nobody answered
+ */
+export function questionResults(q, answers, index, correct)
+{
+    const counts = answerCounts(answers, index, q.options.length);
+    const total = counts.reduce((a, b) => a + b, 0);
+    const scored = Number.isInteger(correct) && correct >= 0 && correct < q.options.length;
+    const right = scored ? counts[correct] : 0;
+    return { counts: counts, total: total, correct: scored ? correct : QUIZ.NO_ANSWER, right: right, share: scored && total > 0 ? right / total : null };
+}
+
+/**
+ * The question the class understood least: the lowest share of right answers (the earlier one
+ * on a tie). Polls and questions nobody answered are left out.
+ * @param {{share:?number}[]} results - from questionResults, in the quiz's order
+ * @returns {number} its place, or -1 when no question has a share
+ */
+export function weakestQuestion(results)
+{
+    let at = -1;
+    results.forEach((r, i) =>
+    {
+        if (r.share !== null && (at === -1 || r.share < results[at].share))
+        {
+            at = i;
+        }
+    });
+    return at;
 }
 
 /**

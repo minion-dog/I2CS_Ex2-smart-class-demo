@@ -2,9 +2,9 @@
 // Run: node --test web/test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCsv, rosterFromRows, normaliseEmail } from '../js/core/classlist.js';
+import { importPlan, mergeImport, parseCsv, rosterFromRows, normaliseEmail } from '../js/core/classlist.js';
 import { encodePayload, decodePayload, newToken, newSessionId, isCurrentCode, CODE } from '../js/core/payload.js';
-import { buildAttendanceSheet, commentsSheet, canCommentNow, lowAttendance, STATUS, CHECK, LOW } from '../js/core/sheet.js';
+import { buildAttendanceSheet, commentsSheet, canCommentNow, lowAttendance, attendanceChange, STATUS, CHECK, LOW } from '../js/core/sheet.js';
 import { writeXlsx, readXlsx } from '../js/core/xlsx.js';
 
 // ---------------------------------------------------------- class list
@@ -126,6 +126,23 @@ test('TC-SH-6: "needs attention" lists the students under 70% of the lessons, fe
     assert.equal(LOW.SHARE, 0.7);
 });
 
+test('TC-SH-7: the lecturer changes a student\'s attendance in the sheet: "was there" marks him by hand, "was not there" takes a scan off too, the same answer writes nothing', () =>
+{
+    // Maor, 30 Nov: "as a teacher I should be able to change someone's status if he was there or no"
+    assert.deepEqual(attendanceChange(null, true), { change: true, write: STATUS.MANUAL }, 'absent, "was there": by hand');
+    assert.deepEqual(attendanceChange(undefined, false), { change: false, write: null }, 'absent, "was not there": nothing');
+    assert.deepEqual(attendanceChange({ status: STATUS.PRESENT }, false), { change: true, write: null }, 'scanned, "was not there": taken off');
+    assert.deepEqual(attendanceChange({ status: STATUS.MANUAL }, false), { change: true, write: null }, 'by hand, "was not there": taken off');
+    assert.deepEqual(attendanceChange({ status: STATUS.PRESENT }, true), { change: false, write: null }, 'a scan stays a scan (V), never turned into M');
+    assert.deepEqual(attendanceChange({ status: STATUS.MANUAL }, true), { change: false, write: null });
+    assert.deepEqual(attendanceChange({ status: 'something else' }, true), { change: true, write: STATUS.MANUAL }, 'an unknown status counts as absent, as in the sheet');
+    // the sheet says which lesson each column is, in the columns' order
+    const roster = [{ email: 'a@x', first: 'Dana', last: 'Levi', id: '1', staff: false }];
+    const sheet = buildAttendanceSheet(roster, [{ id: 'late', title: 'B', startedAt: 9 }, { id: 'early', title: 'A', startedAt: 3 }], {});
+    assert.deepEqual(sheet.lessons, ['early', 'late']);
+    assert.deepEqual(sheet.header.slice(4, 6), ['A', 'B']);
+});
+
 test('TC-SH-3: the lesson\'s comments as a sheet: oldest first, anonymous has no name, the lecturer is marked', () =>
 {
     const words = { time: 'time', from: 'from', visibility: 'who sees', text: 'comment', anonymous: 'anonymous', lecturer: 'lecturer' };
@@ -194,3 +211,20 @@ test('TC-XL-2: numeric XML entities (decimal and hex) are decoded', async () =>
     assert.deepEqual(back, [['בועז', '', '7']]);
 });
 
+
+test('TC-CL-4: a new class-list file: what it adds, keeps and misses; "add and update" keeps the missing ones', () =>
+{
+    const e = (email, staff = false) => ({ first: email[0], last: '', id: '', email: email, staff: staff });
+    const old = [e('a@x'), e('b@x'), e('c@x'), e('t@x', true)];
+    const fresh = [Object.assign(e('a@x'), { first: 'Avi' }), e('d@x'), e('t@x', true)];
+    const plan = importPlan(old, fresh);
+    assert.equal(plan.students, 2);
+    assert.equal(plan.staff, 1);
+    assert.deepEqual(plan.added.map((x) => x.email), ['d@x']);
+    assert.deepEqual(plan.kept.map((x) => x.email), ['a@x', 't@x']);
+    assert.deepEqual(plan.missing.map((x) => x.email), ['b@x', 'c@x']);
+    const merged = mergeImport(old, fresh);
+    assert.deepEqual(merged.map((x) => x.email), ['a@x', 'd@x', 't@x', 'b@x', 'c@x']);
+    assert.equal(merged[0].first, 'Avi', 'a known student is updated from the file');
+    assert.deepEqual(importPlan([], fresh).missing, [], 'a first list misses nobody');
+});

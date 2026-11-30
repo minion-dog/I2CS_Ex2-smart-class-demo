@@ -22,7 +22,9 @@
         <button class="secondary small" id="signout" data-i18n="signOut">יציאה</button>
     </header>
     <nav class="tabs" id="tabs" role="tablist">
+        <button data-tab="home" role="tab"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 4l9 6.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-5h4v5"/></svg><span data-i18n="tabHome"></span><span class="tab-count" id="home-count" hidden></span></button>
         <button data-tab="live" role="tab"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span data-i18n="tabLive"></span></button>
+        <button data-tab="summary" role="tab"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg><span data-i18n="tabSummary"></span></button>
         <button data-tab="sheet" role="tab"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg><span data-i18n="tabSheet"></span></button>
         <button data-tab="roster" role="tab"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></svg><span data-i18n="tabRoster"></span></button>
         <button data-tab="assignments" role="tab"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8l4 4v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M8 13l3 3 5-6"/></svg><span data-i18n="tabAssignments"></span></button>
@@ -43,6 +45,9 @@
         <header class="hero" id="hero">
             <div class="hero-text" aria-live="polite"><p class="hero-hi" id="hero-hi"></p><h1 class="hero-title" id="hero-title"></h1><p class="hero-sub" id="hero-sub"></p></div>
             <div class="hero-actions" id="hero-actions" hidden>
+                <!-- projector mode (Maor, 30 Nov 2026): during a live lesson the page is on the board, so
+                     private notes, requests and names in messages stay off it until the lecturer turns it off -->
+                <button class="hero-btn ghost" id="projector-btn" type="button" aria-pressed="true" hidden></button>
                 <button class="hero-btn ghost" id="end-session" data-i18n="endSession"></button>
                 <button class="hero-btn ghost" id="close-view" data-i18n="backToLessons"></button>
             </div>
@@ -56,11 +61,25 @@
             <ul class="list" id="join-list"></ul>
         </section>
 
-        <!-- ============================ LIVE LECTURE ============================ -->
-        <section id="tab-live">
-            <!-- no lesson on the screen: start one, or open an earlier one from the feed below -->
+        <!-- ============================ HOME ============================ -->
+        <!-- The lecturer's home page (Maor, 30 Nov 2026): what waits for him, a new lesson, and the
+             lessons; the live lesson has its own tab, so both are a click apart. -->
+        <section id="tab-home">
+            <!-- a new lesson, and the earlier ones in the feed below -->
             <div id="no-session">
-            <div class="card">
+            <!-- a lesson is open: one line and one button to it (the home page stays reachable during it) -->
+            <p class="banner home-live" id="home-live" hidden>
+                <span class="grow"><span class="live-dot" aria-hidden="true"></span> <span id="home-live-text"></span></span>
+                <button id="home-live-go" class="small" type="button" data-i18n="homeLiveGo"></button>
+            </p>
+            <!-- everything that waits for the lecturer, from every lesson and assignment (Maor, 30 Nov 2026:
+                 "a separate home page to control and see everything, not only in a live class") -->
+            <section class="card inbox-card" id="inbox-card" hidden>
+                <h2><span aria-hidden="true">📥</span> <span data-i18n="inboxTitle"></span></h2>
+                <p class="hint" data-i18n="inboxHint"></p>
+                <ul class="list inbox-list" id="inbox-list"></ul>
+            </section>
+            <div class="card" id="new-lesson-card">
                 <h2 data-i18n="newLesson"></h2>
                 <label for="session-title" data-i18n="sessionTitle"></label>
                 <div class="row">
@@ -97,13 +116,23 @@
             </section>
             </div>
 
+        </section>
+
+        <!-- ============================ LIVE LECTURE ============================ -->
+        <section id="tab-live" hidden>
+            <!-- no lesson on this tab: say so, and the way to start one -->
+            <div class="card no-lesson" id="no-lesson">
+                <h2 data-i18n="noLessonTitle"></h2>
+                <p class="hint" data-i18n="noLessonHint"></p>
+                <p><button id="no-lesson-home" type="button" data-i18n="noLessonGo"></button></p>
+            </div>
             <div id="live" hidden>
                 <span id="live-title" hidden></span><span id="n-head" hidden></span>
                 <!-- the page was opened and found a lesson that is open for a while: the same lesson, or a new one? -->
                 <div id="still-open" class="banner still-open" hidden>
                     <span class="grow" id="still-text"></span>
-                    <button id="still-yes" class="secondary small" data-i18n="stillYes"></button>
-                    <button id="still-new" class="small" data-i18n="stillNew"></button>
+                    <button id="still-yes" class="small" data-i18n="stillYes"></button>
+                    <button id="still-new" class="secondary small" data-i18n="stillNew"></button>
                 </div>
                 <div class="kpis">
                     <div class="stat k-violet"><span data-i18n="kpiPresent"></span><b id="n-present">0</b></div>
@@ -116,7 +145,8 @@
                 <!-- students who missed the code asked to be marked, each with a note (decision 65) -->
                 <div class="card asks-card" id="asks-card" hidden>
                     <h2><span aria-hidden="true">🙋</span> <span data-i18n="asksTitle"></span></h2>
-                    <p class="hint" data-i18n="asksHint"></p>
+                    <p class="hint asks-hint" data-i18n="asksHint"></p>
+                    <p class="hint projector-only" data-i18n="projectorAsks"></p>
                     <ul class="list ask-list" id="ask-list"></ul>
                 </div>
                 <div class="live-main">
@@ -124,6 +154,9 @@
                         <div class="row att-head">
                             <h2 class="grow" data-i18n="whoHere"></h2>
                             <button id="demo-class" class="secondary small" data-i18n="demoClass" hidden></button>
+                            <!-- the class photo, next to the list it is checked against (30 Nov 2026: the
+                                 shortcuts card is gone, everything else is in the side bar or right here) -->
+                            <button class="secondary photo-open" id="act-photo" type="button" aria-haspopup="dialog" aria-controls="photo-dialog"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg><span class="act-text"><b data-i18n="actPhoto"></b><small id="act-photo-sub" data-i18n="actPhotoSub"></small></span><span class="act-badge" id="photo-badge" hidden></span></button>
                             <button id="manual-open" class="secondary small" data-i18n="markByHand" aria-expanded="false" aria-controls="manual-box"></button>
                         </div>
                         <!-- adding a student by hand: his name in a list, one tap -->
@@ -180,17 +213,10 @@
                             <!-- white against grey instead of black: easier on the eyes; off until the lecturer chooses it -->
                             <label class="check qr-gentle" id="qr-gentle-box" hidden><input type="checkbox" id="qr-gentle"> <span data-i18n="qrGentle"></span></label>
                         </div>
-                        <div class="card now-card t-violet">
-                            <h2 data-i18n="nowInLecture"></h2>
-                            <button class="act" id="act-photo" type="button" aria-haspopup="dialog" aria-controls="photo-dialog"><span class="act-ico c-teal"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></span><span class="act-text grow"><b data-i18n="actPhoto"></b><small id="act-photo-sub" data-i18n="actPhotoSub"></small></span><span class="act-badge" id="photo-badge" hidden></span></button>
-                            <button class="act" id="act-quiz" type="button"><span class="act-ico c-violet"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 3 14 9-14 9V3z"/></svg></span><span class="act-text"><b data-i18n="actQuiz"></b><small data-i18n="actQuizSub"></small></span></button>
-                            <button class="act" id="act-record" type="button"><span class="act-ico c-sun"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg></span><span class="act-text"><b data-i18n="actRecord"></b><small data-i18n="actRecordSub"></small></span></button>
-                            <button class="act" id="act-export" type="button"><span class="act-ico c-rose"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg></span><span class="act-text"><b data-i18n="actExport"></b><small data-i18n="actExportSub"></small></span></button>
-                        </div>
                     </div>
                 </div>
                 <div class="grid two live-more">
-                    <!-- the order of a lesson: a question, the comments, the recording (the class photo opens as a pop-up) -->
+                    <!-- the order of a lesson: a question, the comments (the class photo opens as a pop-up; the recorded lesson has its own tab) -->
                     <div class="card" id="quiz-card">
                         <h2 data-i18n="askClass"></h2>
                         <p class="hint" data-i18n="quizPresets"></p>
@@ -233,63 +259,89 @@
                         </div>
                     </div>
 
-                    <div class="card" id="rec-card">
-                        <h2 data-i18n="transcript"></h2>
-                        <p class="hint" data-i18n="transcriptHint"></p>
-                        <p class="banner" id="ai-off" hidden data-i18n="aiOffHere"></p>
-                        <div class="row wrap">
-                            <label class="btn" style="display:inline-flex;align-items:center;margin:0">
-                                <span data-i18n="uploadTranscript"></span>
-                                <input id="tr-upload" type="file" accept=".vtt,.srt,.txt,text/vtt,text/plain" hidden>
-                            </label>
-                            <button id="tr-sample" class="secondary" data-i18n="sampleTranscript"></button>
-                            <button id="rec-start" class="secondary" data-i18n="recordStart"></button>
-                            <button id="rec-stop" class="secondary" data-i18n="recordStop" hidden></button>
-                            <label class="btn secondary" style="display:inline-flex;align-items:center;margin:0">
-                                <span data-i18n="uploadRecording"></span>
-                                <input id="rec-upload" type="file" accept="audio/*,video/*" hidden>
-                            </label>
-                        </div>
-                        <p class="hint" id="rec-status" role="status"></p>
-                        <!-- the lesson's recording for the students (29 Nov 2026): the free plan keeps no
-                             video, so the lecturer pastes the link of the recording (Zoom, YouTube, Drive) -->
-                        <div class="rec-link" id="rec-link-box">
-                            <label for="rec-link" data-i18n="recLinkLabel"></label>
-                            <div class="row">
-                                <input id="rec-link" class="grow" type="url" dir="ltr" autocomplete="off" placeholder="https://…">
-                                <button id="rec-link-save" class="secondary" data-i18n="recLinkSave"></button>
-                            </div>
-                            <p class="hint" id="rec-link-status" role="status" data-i18n="recLinkHint"></p>
-                        </div>
+                </div>
+            </div>
+        </section>
 
-                        <!-- the numbers of the lesson: counted in the browser, no AI -->
-                        <div id="talk-box" hidden>
-                            <h3 data-i18n="talkTitle"></h3>
-                            <div class="stats">
-                                <div class="stat"><b id="talk-minutes">–</b><span data-i18n="talkMinutes"></span></div>
-                                <div class="stat"><b id="talk-wpm">–</b><span data-i18n="talkWpm"></span></div>
-                                <div class="stat"><b id="talk-fillers">–</b><span data-i18n="talkFillers"></span></div>
-                                <div class="stat"><b id="talk-repeats">–</b><span data-i18n="talkRepeats"></span></div>
-                            </div>
-                            <ul class="plain-list" id="talk-tips"></ul>
-                        </div>
+        <!-- ============================ LESSON SUMMARY ============================ -->
+        <!-- The recorded lesson has its own tab (Noam's review, 30 Nov 2026): the live lesson keeps
+             its room, and the lecturer's private report is not on the page that is on the board.
+             Three steps, each says what it needs: the link for the students, the transcript, then
+             the summary and the report (made from the transcript; the AI does not watch the video). -->
+        <section id="tab-summary" hidden>
+            <div class="card sum-head">
+                <label for="sum-lesson" data-i18n="sumLesson"></label>
+                <select id="sum-lesson" class="sum-pick"></select>
+                <p class="hint" id="sum-none" data-i18n="sumNone" hidden></p>
+            </div>
+            <div class="card" id="rec-card" hidden>
+                <h2 data-i18n="transcript"></h2>
+                <p class="hint" data-i18n="transcriptHint"></p>
+                <p class="banner" id="ai-off" hidden data-i18n="aiOffHere"></p>
 
-                        <div class="row wrap">
-                            <button id="make-summary" data-i18n="makeSummary"></button>
-                            <button id="make-coach" class="secondary" data-i18n="makeCoach"></button>
+                <div class="rec-step">
+                    <h3><span class="step-num" aria-hidden="true">1</span> <span data-i18n="recStepLink"></span></h3>
+                    <!-- the lesson's recording for the students (29 Nov 2026): the free plan keeps no
+                         video, so the lecturer pastes the link of the recording (Zoom, YouTube, Drive) -->
+                    <div class="rec-link" id="rec-link-box">
+                        <label for="rec-link" data-i18n="recLinkLabel"></label>
+                        <div class="row">
+                            <input id="rec-link" class="grow" type="url" dir="ltr" autocomplete="off" placeholder="https://…">
+                            <button id="rec-link-save" class="secondary" data-i18n="recLinkSave"></button>
                         </div>
-                        <h3 data-i18n="summary"></h3>
-                        <div id="summary-box" class="comment"><p class="muted" data-i18n="noSummary"></p></div>
-
-                        <!-- the lecturer's own report: only the lecturer gets it -->
-                        <div id="coach-card" hidden>
-                            <h3 data-i18n="coachTitle"></h3>
-                            <p class="hint" data-i18n="coachPrivate"></p>
-                            <div id="coach-box" class="comment private"></div>
-                        </div>
-                        <details id="coach-trend-box"><summary data-i18n="coachTrend"></summary><div id="coach-trend"></div></details>
-                        <details><summary data-i18n="transcriptFull"></summary><div id="transcript-box" class="comment transcript-text"></div></details>
+                        <p class="hint" id="rec-link-status" role="status" data-i18n="recLinkHint"></p>
                     </div>
+                </div>
+
+                <div class="rec-step" id="rec-step-tr">
+                    <h3><span class="step-num" aria-hidden="true">2</span> <span data-i18n="recStepTranscript"></span></h3>
+                    <p class="hint" data-i18n="recStepTranscriptHint"></p>
+                    <div class="row wrap">
+                        <label class="btn" style="display:inline-flex;align-items:center;margin:0">
+                            <span data-i18n="uploadTranscript"></span>
+                            <input id="tr-upload" type="file" accept=".vtt,.srt,.txt,text/vtt,text/plain" hidden>
+                        </label>
+                        <button id="tr-sample" class="secondary" data-i18n="sampleTranscript"></button>
+                        <button id="rec-start" class="secondary" data-i18n="recordStart"></button>
+                        <button id="rec-stop" class="secondary" data-i18n="recordStop" hidden></button>
+                        <label class="btn secondary" id="rec-upload-box" style="display:inline-flex;align-items:center;margin:0">
+                            <span data-i18n="uploadRecording"></span>
+                            <input id="rec-upload" type="file" accept="audio/*,video/*" hidden>
+                        </label>
+                    </div>
+                    <p class="hint" id="rec-status" role="status"></p>
+                    <!-- the numbers of the lesson: counted in the browser, no AI -->
+                    <div id="talk-box" hidden>
+                        <h4 data-i18n="talkTitle"></h4>
+                        <div class="stats">
+                            <div class="stat"><b id="talk-minutes">–</b><span data-i18n="talkMinutes"></span></div>
+                            <div class="stat"><b id="talk-wpm">–</b><span data-i18n="talkWpm"></span></div>
+                            <div class="stat"><b id="talk-fillers">–</b><span data-i18n="talkFillers"></span></div>
+                            <div class="stat"><b id="talk-repeats">–</b><span data-i18n="talkRepeats"></span></div>
+                        </div>
+                        <ul class="plain-list" id="talk-tips"></ul>
+                    </div>
+                    <details><summary data-i18n="transcriptFull"></summary><div id="transcript-box" class="comment transcript-text"></div></details>
+                </div>
+
+                <div class="rec-step">
+                    <h3><span class="step-num" aria-hidden="true">3</span> <span data-i18n="recStepSummary"></span></h3>
+                    <!-- what the two buttons need, before they are pressed (30 Nov 2026: "סיכום" with only
+                         a link said "no summary yet" and nothing about the transcript) -->
+                    <p class="hint" id="sum-need" role="status"></p>
+                    <div class="row wrap">
+                        <button id="make-summary" data-i18n="makeSummary"></button>
+                        <button id="make-coach" class="secondary" data-i18n="makeCoach"></button>
+                    </div>
+                    <h4 data-i18n="summary"></h4>
+                    <div id="summary-box" class="comment"><p class="muted" data-i18n="noSummary"></p></div>
+                    <!-- the lecturer's own report: only the lecturer gets it -->
+                    <div id="coach-card" hidden>
+                        <h4 data-i18n="coachTitle"></h4>
+                        <p class="hint" data-i18n="coachPrivate"></p>
+                        <div id="coach-box" class="comment private"></div>
+                    </div>
+                    <details id="coach-trend-box"><summary data-i18n="coachTrend"></summary><div id="coach-trend"></div></details>
                 </div>
             </div>
         </section>
@@ -302,8 +354,13 @@
                 <button id="sheet-xlsx" class="small" data-i18n="downloadXlsx"></button>
                 <button id="export-zip" class="small" data-i18n="exportZip"></button>
             </div>
-            <p class="hint">V = <span data-i18n="inClass"></span> · M = <span data-i18n="manual"></span> · <span data-i18n="sheetCheckHint"></span></p>
+            <p class="hint">✅ = <span data-i18n="inClass"></span> · ✍️ = <span data-i18n="manual"></span> · <span data-i18n="sheetCheckHint"></span> · <span data-i18n="sheetXlsxMarks"></span></p>
+            <p class="hint sheet-edit-hint" id="sheet-edit-hint">✎ <span data-i18n="sheetEditHint"></span></p>
             <p class="low-attendance" id="sheet-low" hidden></p>
+            <div class="row sheet-find">
+                <input id="sheet-find" type="search" class="grow" autocomplete="off" data-i18n-placeholder="sheetFind">
+                <span class="hint" id="sheet-found" role="status"></span>
+            </div>
             <div class="table-wrap"><table class="sheet" id="sheet-table"></table></div>
         </section>
 
@@ -441,7 +498,7 @@
 
                 <!-- step 1: the lecturer checks the boxes -->
                 <div id="face-edit" hidden>
-                    <p><span class="face-count" id="face-count">0</span><small data-i18n="facesFound"></small></p>
+                    <p><span class="face-count" id="face-count">0</span> <small data-i18n="facesFound"></small></p>
                     <p class="hint" data-i18n="editHint"></p>
                     <div id="face-edit-view"></div>
                     <div class="row wrap">

@@ -22,6 +22,9 @@
 //   7. More time for an assignment: yes gives that student his own deadline.
 //   8. (decision 64) Several courses: a new course has its own lessons; a student of the first
 //      course does not get the new course's lesson.
+//   9. (decision 68) The lecturer changes a student's attendance in the sheet: a lesson's cell
+//      asks "was he there?"; "was there" also answers a waiting "I was there"; "was not there"
+//      takes a scan off; Esc changes nothing. (It runs before scene 8: that one moves to another course.)
 // The AI is faked (no key is used in tests); its requests are kept to see what reached it.
 //
 // Run:  node web/test/browser/course.cjs        (PICTURES=<folder> keeps pictures of the steps)
@@ -227,13 +230,26 @@ async function main()
     scene = 'the class photo is a pop-up';
     await L.click('#start-session');
     await L.waitForSelector('#live:not([hidden])');
+    // a poll before attendance (the red-team review, 30 Nov): with nobody registered yet the first answer
+    // closed it on every phone; the class size is known only once attendance was taken and closed
+    const S = await enter(ctx, site.url, students[0].email, errors);
+    await S.waitForFunction(() => document.querySelector('#scan-title').textContent.trim() !== '');   // his page knows the lesson
+    await L.click('#quiz-presets button');
+    await S.waitForSelector('#quiz-play .qz-btn');
+    await S.locator('#quiz-play .qz-btn').first().click();
+    await L.waitForFunction(() => /1/.test(document.querySelector('#quiz-stage .qz-bars').textContent));
+    await L.waitForTimeout(2500);
+    check('a poll before attendance stays open after the first answer', await L.isVisible('#quiz-stage .qz-skip'));
+    await L.click('#quiz-stage .qz-skip');
+    await L.waitForSelector('#quiz-stage .qz-go');
+    await L.click('#quiz-stage .qz-go');
+    await L.waitForFunction(() => document.querySelector('#quiz-stage').hidden);
     await openAttendance(L);
     check('with the pop-up closed, nothing of the class photo is on the page', await L.isHidden('#photo-now')
         && !(await L.evaluate(() => document.querySelector('#photo-dialog').open)));
     check('the button says what to do: the photo was not taken yet', (await L.textContent('#act-photo-sub')).length > 3);
 
     // a student registers before the photo: he lands on his course page
-    const S = await enter(ctx, site.url, students[0].email, errors);
     await S.waitForSelector('#demo-join:not([hidden])');
     check('during a lesson the student\'s page opens on "The lesson now"', await shownTab(S) === 'scan');
     await picture(S, '01-student-lesson-now');
@@ -297,6 +313,12 @@ async function main()
 
     // ------------------------------------------------------------ 3. the lesson on the course page
     scene = 'a lesson on the course page';
+    // the recorded lesson has its own tab (30 Nov 2026), on the lesson that is open on the lesson tab
+    await L.click('[data-tab="summary"]');
+    check('the summary tab shows the lesson that is open now', await L.evaluate(() =>
+        document.querySelector('#sum-lesson').selectedOptions[0].textContent.includes('●')) && await L.isVisible('#rec-card'));
+    check('with no transcript, the summary button waits and says what it needs (not "no summary yet")',
+        await L.isDisabled('#make-summary') && (await L.textContent('#sum-need')).length > 20);
     await L.fill('#rec-link', 'javascript:alert(1)');
     await L.click('#rec-link-save');
     check('a link that is not a web link is refused, and the lecturer is told why', await L.evaluate(() => document.querySelector('#rec-link-status').className.includes('warn')));
@@ -307,6 +329,8 @@ async function main()
     await L.waitForFunction(() => document.querySelector('#transcript-box').textContent.length > 100);
     await L.click('#make-summary');
     await L.waitForFunction((t) => document.querySelector('#summary-box').textContent.includes(t), SUMMARY);
+    check('the band\'s "End the lesson" is not on the summary tab', await L.isHidden('#end-session'));
+    await L.click('[data-tab="live"]');
     await L.click('#end-session');
     await L.waitForSelector('#close-view:not([hidden])');
     const card = S.locator('#lesson-list details.lesson').first();
@@ -404,17 +428,16 @@ async function main()
     const noticed = await L.waitForFunction(() => (window.shownNotices || []).some((b) => b.includes('🙋')), null, { timeout: 5000 }).then(() => true, () => false);
     check('the lecturer\'s page, behind other apps, showed a notification of the request (decision 67)', noticed);
     await L.evaluate(() => delete document.hidden);
-    await L.click('[data-tab="live"]');
-    if (await L.isVisible('#close-view'))
-    {
-        await L.click('#close-view');
-    }
+    await L.click('[data-tab="home"]');                // the lecturer's home page has its own tab (30 Nov 2026)
     await L.waitForSelector('#past-sessions .feed-card .note-chip.ask.lit');
+    check('the home page\'s "waiting for you" has the request, with its note, and the tab counts it',
+        await L.locator('#inbox-list .inbox-item', { hasText: 'reserve duty' }).count() === 1 && await L.isVisible('#home-count'));
     check('the lecturer\'s home: the lesson\'s card has a lit note for the request', /1/.test(await L.textContent('#past-sessions .feed-card .note-chip.ask')));
     check('the card also shows the question and the summary of the lesson',
         await L.locator('#past-sessions .feed-card .note-chip.q').count() === 1 && await L.locator('#past-sessions .feed-card .note-chip.sum').count() === 1);
     await picture(L, '10-lecturer-home-feed');
     await L.click('#past-sessions .feed-card');
+    check('a lesson\'s card opens the lesson on its own tab', await L.evaluate(() => document.querySelector('#tabs [aria-selected="true"]').dataset.tab) === 'live');
     await L.waitForSelector('#asks-card:not([hidden]) #ask-list .ask-item');
     check('in the lesson: the request with its note, and yes / no', (await L.textContent('#ask-list')).includes('reserve duty'));
     await L.click('#ask-list .ask-actions button:not(.secondary)');
@@ -446,16 +469,83 @@ async function main()
     check('yes: the student has his own new deadline on the card', /מועד אישי|own deadline/.test(await S2.textContent('.hw-card')));
     await picture(S2, '11-student-more-time', true);
 
+    // ------------------------------------------------------------ 9. attendance changed in the sheet (decision 68)
+    scene = 'attendance changed in the sheet';
+    // a third student missed the code and asks to be marked; the lecturer answers from the sheet
+    const S3 = await enter(ctx, site.url, students[2].email, errors);
+    await S3.waitForSelector('#lesson-list details.lesson');
+    const card3 = S3.locator('#lesson-list details.lesson').first();
+    await card3.locator('summary.lesson-head').click();
+    await card3.locator('.ask-box .ask-open').click();
+    await card3.locator('.ask-box textarea').fill('I sat in the back row');
+    await card3.locator('.ask-box .row button:not(.secondary)').click();
+    await S3.waitForSelector('#lesson-list details.lesson[open] .ask-box .ask-state.waiting');
+    await L.click('[data-tab="sheet"]');
+    await L.waitForSelector('#sheet-table tbody .sheet-cell');
+    const lessonCols = await L.$$eval('#sheet-table thead th.lesson', (h) => h.length);
+    const perRow = await L.$$eval('#sheet-table tbody tr', (rows) => rows.map((r) => r.querySelectorAll('.sheet-cell').length));
+    check('every lesson\'s cell of the sheet is a button, and the sheet says what a click does',
+        lessonCols > 0 && perRow.length > 0 && perRow.every((n) => n === lessonCols) && await L.isVisible('#sheet-edit-hint'));
+    const cellOf = (email) => '#sheet-table .sheet-cell[data-email="' + email + '"]';
+    const cellLesson = await L.getAttribute(cellOf(students[2].email), 'data-sid');
+    const registeredInLesson = async () => Number(await L.textContent('#sheet-table tfoot tr:first-child td[data-sid="' + cellLesson + '"]'));
+    const sheetBefore = await registeredInLesson();
+    check('on the screen the sheet starts with the name and the total, then the lessons (newest first); ID and e-mail last',
+        await L.evaluate(() =>
+        {
+            const th = [...document.querySelectorAll('#sheet-table thead th')];
+            const lessons = th.filter((x) => x.classList.contains('lesson'));
+            return th.indexOf(lessons[0]) === 2 && th.length === lessons.length + 4;
+        }));
+    await L.fill('#sheet-find', students[2].email.slice(0, 6));
+    check('the sheet\'s search keeps the matching student and hides the rest',
+        await L.evaluate((e) => [...document.querySelectorAll('#sheet-table tbody tr')].filter((tr) => !tr.hidden).every((tr) => tr.dataset.find.includes(e.slice(0, 6)))
+            && [...document.querySelectorAll('#sheet-table tbody tr')].some((tr) => tr.hidden), students[2].email));
+    await L.fill('#sheet-find', '');
+    await L.click(cellOf(students[2].email));
+    await L.waitForSelector('dialog.choose[open]');
+    check('a click asks "was he there?": what is so now ("not marked"), and two answers; "was not there" is the one of now',
+        /לא סומן נוכח|Not marked present/.test(await L.textContent('dialog.choose .choose-text'))
+        && await L.locator('dialog.choose .choose-option').count() === 2
+        && await L.getAttribute('dialog.choose .choose-option[data-value="absent"]', 'aria-pressed') === 'true');
+    await picture(L, '13-lecturer-sheet-change');
+    await L.click('dialog.choose .choose-option[data-value="present"]');
+    await L.waitForSelector(cellOf(students[2].email) + '[data-state="manual"]');
+    check('"was there": his cell shows ✍️ (by hand), the lesson counts one more, and the cell keeps the keyboard\'s place',
+        (await L.textContent(cellOf(students[2].email))).trim() === '✍️' && await registeredInLesson() === sheetBefore + 1
+        && await L.evaluate((e) => document.activeElement && document.activeElement.dataset.email === e, students[2].email));
+    await S3.waitForSelector('#lesson-list details.lesson[open] .ask-box .ask-state.ok');
+    const toldS3 = await S3.waitForFunction(() => /סימן אותך נוכח|marked you present/.test((document.querySelector('#toast') || {}).textContent || ''),
+        null, { timeout: 5000 }).then(() => true, () => false);
+    check('his waiting "I was there" is answered by the same mark: his phone says yes, and tells him', await card3.locator('summary .badge.manual').count() === 1 && toldS3);
+    await L.click(cellOf(students[0].email));
+    await L.waitForSelector('dialog.choose[open]');
+    check('for a student who scanned, the box says when, and that "was not there" deletes the registration',
+        /סרק את הקוד|Scanned the code/.test(await L.textContent('dialog.choose .choose-text')));
+    await L.keyboard.press('Escape');
+    await L.waitForSelector('dialog.choose', { state: 'detached' });
+    check('Esc closes the box and changes nothing', await L.getAttribute(cellOf(students[0].email), 'data-state') === 'present');
+    await L.click(cellOf(students[0].email));
+    await L.waitForSelector('dialog.choose[open]');
+    await L.click('dialog.choose .choose-option[data-value="absent"]');
+    await L.waitForSelector(cellOf(students[0].email) + '[data-state="absent"]');
+    await S.waitForFunction(() => document.querySelector('#lesson-list details.lesson summary .badge.over') !== null);
+    const toldS = await S.waitForFunction(() => /שלא נכחת|as not there/.test((document.querySelector('#toast') || {}).textContent || ''),
+        null, { timeout: 5000 }).then(() => true, () => false);
+    check('"was not there": his cell is empty, the lesson counts one less, and his own page says he was not there, and tells him',
+        await registeredInLesson() === sheetBefore && toldS);
+    await S3.close();
+
     // ------------------------------------------------------------ 8. several courses (decision 64)
     scene = 'several courses';
-    await L.click('[data-tab="live"]');
+    await L.click('[data-tab="home"]');
     check('the lecturer\'s page says which course it works in', await L.isVisible('#course-bar') && await L.inputValue('#course-pick') === 'main');
     await L.click('#course-new');
     await L.fill('#course-new-name', 'אלגברה ליניארית');
     await Promise.all([L.waitForNavigation(), L.click('#course-new-make')]);
     await L.waitForFunction(() => document.querySelector('#course-pick').value !== 'main' && document.querySelector('#course-pick').options.length === 2);
     check('a new course opens on its own, on its class list', await L.evaluate(() => document.querySelector('#tabs [aria-selected="true"]').dataset.tab) === 'roster');
-    await L.click('[data-tab="live"]');
+    await L.click('[data-tab="home"]');
     check('the new course has no lessons of the first course', await L.isHidden('#past-box'));
     await L.click('#start-session');
     await L.waitForSelector('#live:not([hidden])');
@@ -463,6 +553,33 @@ async function main()
     check('a student of the first course does not get the new course\'s lesson', await S.evaluate(() => document.querySelector('#lesson-dot').hidden));
     await L.click('#end-session');
     await L.waitForSelector('#close-view:not([hidden])');
+    // the student joins the new course too (as if its class list had him): his home collects both courses
+    // (Maor, 30 Nov 2026: a student in two courses was sent to the first one)
+    const newCourse = await L.inputValue('#course-pick');
+    await S.evaluate(([email, cid]) =>
+    {
+        const d = JSON.parse(localStorage.getItem('smartclass-demo-v1'));
+        const me = d.roster[email] || Object.values(d.roster).find((r) => r.email === email);
+        me.courses = (me.courses && me.courses.length > 0 ? me.courses : ['main']).concat([cid]);
+        localStorage.setItem('smartclass-demo-v1', JSON.stringify(d));
+    }, [students[0].email, newCourse]);
+    await S.evaluate(() => sessionStorage.clear());        // he signs in again: his courses are read at sign-in
+    await S.goto(site.url + '/index.html?demo=1');
+    await S.waitForSelector('#demo-student option', { state: 'attached' });
+    await S.selectOption('#demo-student', students[0].email);
+    await S.click('#demo-student-go');
+    await S.waitForURL(/student/);
+    await S.click('#tabs button[data-tab="course"]');
+    await S.waitForFunction(() => document.querySelectorAll('#course-chips .course-chip').length === 3, null, { timeout: 8000 }).catch(() => {});
+    check('a student in two courses lands on "all my courses": a chip for all, one per course',
+        await S.locator('#course-chips .course-chip').count() === 3
+        && await S.evaluate(() => document.querySelector('#course-chips .course-chip.on') === document.querySelector('#course-chips .course-chip')));
+    check('his home has the lessons of both courses, each with its course\'s name',
+        await S.locator('#lesson-list .course-tag', { hasText: 'אלגברה ליניארית' }).count() === 1
+        && await S.locator('#lesson-list details.lesson').count() > 1);
+    await S.locator('#course-chips .course-chip', { hasText: 'אלגברה ליניארית' }).click();
+    check('a course chip shows that course alone', await S.locator('#lesson-list details.lesson').count() === 1
+        && await S.locator('#lesson-list .course-tag').count() === 0);
     await Promise.all([L.waitForNavigation(), L.selectOption('#course-pick', 'main')]);
     await L.waitForSelector('#past-sessions .feed-card');
     check('back in the first course: only its own lesson is on the home page', await L.locator('#past-sessions .feed-card').count() === 1);

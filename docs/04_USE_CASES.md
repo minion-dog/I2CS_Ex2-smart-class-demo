@@ -66,7 +66,7 @@ are explained in the [SRS](03_SRS.md), section 1. Names in "quotes" are the butt
 8. When the lesson is over he presses "End the lesson" and answers "OK" to "End the lesson? After that nobody can register for it." Registration closes.
 
 **Otherwise**
-- 6a. **Mismatch:** "Mismatch: 38 registered, but only 32 were counted in the photo. Difference: 6." in red. In the list he sees who registered and has "Not marked in photo". He asks them, and presses "Remove" on a registration if needed (the page asks first).
+- 6a. **Mismatch:** "Mismatch: 38 registered, but only 32 were counted in the photo. Difference: 6." in red. In the list he sees who registered and has "Not marked in photo". He asks them, and presses "✗ Not there" on a registration if needed (the page asks first).
 - 6b. More people than registrations: "40 people in the photo, 38 registered. 2 did not scan yet." He reminds the class.
 - 5a. The count missed a person or boxed a bag: he taps the person to add a box, or taps the box to remove it ("Undo" takes a tap back).
 - 5b. The automatic count did not work (no internet): he taps each person to add a box, or goes on without a photo.
@@ -115,6 +115,7 @@ are explained in the [SRS](03_SRS.md), section 1. Names in "quotes" are the butt
 
 **Otherwise**
 - 3a. A lesson had no photo: the two lower rows are empty for that lesson.
+- 4a. **He corrects a student** (decision 68): he clicks the student's cell in that lesson's column. A small box shows the student and the lesson, what is so now ("Scanned the code at 10:15" / "Marked present by hand" / "Not marked present in this lesson"), and two answers: "✓ Was there" and "✗ Was not there"; the answer of now says "now". "Was there" marks him by hand (M), and answers his waiting "I was there" too (use case 5); "Was not there" deletes the registration, a scan too. The count under the lesson and the student's own page change at once. "Close" or Esc change nothing.
 - 5a. He wants everything (comments, polls, summaries, submissions): "Everything as ZIP".
 
 **At the end:** the lecturer has the attendance of the whole course in one Excel file, and knows which lessons to look at.
@@ -127,17 +128,20 @@ are explained in the [SRS](03_SRS.md), section 1. Names in "quotes" are the butt
 **Steps**
 1. On his home page the student opens the lesson's card and presses **"I was there – ask to be marked"**.
 2. He writes a short note ("I came after the code") and presses "Send to the lecturer". The card says "Request sent. Waiting for the lecturer."
-3. On the lecturer's home page, the lesson's card lights up: "🙋 Attendance requests: 1".
-4. The lecturer opens the lesson. Under "Asked to be marked present" he reads the student's name, the time and the note, and presses "Approve".
+3. On the lecturer's home tab, "Waiting for you" lists the request with its note (the tab shows "1"), and the lesson's card lights up: "🙋 Attendance requests: 1".
+4. The lecturer presses "Approve" right there, also during another live lesson; or he opens the lesson, where under "Asked to be marked present" he reads the student's name, the time and the note, and presses "Approve".
 5. The student is registered "by hand": he appears in the list with "Manual", in the sheet he gets M, and his card says "The lecturer marked you present." The light on the lesson's card goes out.
 
 **Otherwise**
 - 1a. The student tells the lecturer in person instead: the lecturer opens the lesson and presses "+ Add by hand"; a list of the students who are not registered opens; he types a part of the name and presses "Add". No e-mail is typed.
 - 1b. With "+ Add by hand", every student is already registered: the list says so.
 - 1c. He cannot ask now because attendance is open and he can still scan: the card has no "ask" button; he scans (use case 1).
+- 1d. He opens the site in the lesson after attendance was taken and closed: "The lesson now" says "Attendance for this lesson was already taken" and has the button "🙋 I was there – ask to be marked", which opens step 1 on his home page.
+- 4d. The lesson is live and on the board: projector mode hides the requests on the lesson's page; the lecturer answers them on the home tab.
 - 4a. The lecturer wants to check first: for one week after the lesson the class photo is still on the lesson's page, with the boxes and who marked which. After a week only the numbers are there.
 - 4b. The lecturer does not agree: he presses "Decline". Nothing is added; the student's card says "The lecturer did not approve the request." and he may ask again.
-- 5a. A student was registered by mistake: the lecturer presses "Remove" on his row and confirms.
+- 5a. A student was registered by mistake: the lecturer presses "Remove registration" on his row in the lesson and confirms, or clicks his cell in the sheet and answers "✗ Was not there" (use case 4, 4a).
+- 4c. The lecturer marks the student from the sheet instead (use case 4, 4a): his waiting request is answered "yes" by the same click.
 
 **At the end:** the sheet shows the truth as the lecturer decided it. A person decides, not the computer.
 
@@ -200,14 +204,15 @@ are explained in the [SRS](03_SRS.md), section 1. Names in "quotes" are the butt
 - **Before:** the lesson exists in SmartClass.
 
 **Steps**
-1. In the lesson he presses "Upload a transcript (Zoom / Meet)" and chooses the file.
+1. He opens the "Lesson summary" tab (the lesson that is open on the lesson tab is chosen; any other is in the list on top). In step 2 he presses "Upload a transcript file" and chooses the file.
 2. At once he sees four numbers: minutes, words per minute, filler words per minute, repeated words per minute, and up to four tips ("Fast pace: 162 words per minute").
 3. He presses "Summary for students". A short summary with the times of the chapters appears; when students wrote public questions in the lesson, it answers them from the lesson and lists the ones the lesson did not answer (no names). The students see it in the lesson's page.
 4. He presses "Report for the lecturer". On one screen he reads: what the lesson covered, what worked well, what to improve next time, what was not clear (with the time), what was promised and not done, language.
 5. In "Over the semester" he sees the pace and the filler words of all his lessons, one line per lesson.
 
 **Otherwise**
-- 1a. There is no transcript file: he presses "Start recording" in the lesson, or "Upload a recording" with a short clip. The AI turns it into text.
+- 1a. There is no transcript file: he presses "Record and transcribe here" during the lesson, or "Transcribe an audio file" with a short clip. The AI turns it into text.
+- 3a. He pressed nothing in step 2 and only pasted the recording's link (step 1): the two buttons of step 3 wait, and the line above them says that the summary is made from the transcript, and that the link is for the students.
 - 1b. The lesson already has a transcript: the site asks before replacing it.
 - 4a. The AI is not connected or fails: the numbers and the tips are still shown; the report says which part is missing.
 - 1c. The file is not a transcript: "No text was found in the file. Use a VTT, SRT or TXT file."
@@ -261,6 +266,7 @@ are explained in the [SRS](03_SRS.md), section 1. Names in "quotes" are the butt
 **Steps**
 1. He signs in with his Google account and opens "Class list".
 2. He chooses the Moodle file. The list shows the students and their e-mails.
+3. Later in the semester he chooses a newer file: before anything is saved, the site says how many students and staff the file has, how many are new, and who is on the list and not in the file; he picks "Add and update (everyone else stays)" or "Replace the whole list".
 
 **Otherwise**
 - 2a. A student joins the course later: "Add a student by hand".
@@ -299,6 +305,8 @@ are explained in the [SRS](03_SRS.md), section 1. Names in "quotes" are the butt
 
 **Otherwise**
 - 1a. A lesson is open when he changes the course: the page asks first; the lesson stays open.
-- 3a. A student is in both courses: his home page has a chip for each course; "The lesson now" is the open lesson of any of them.
+- 3a. A student is in both courses: his home page opens on "All my courses", with the lessons and assignments of both, each with its course's name; a chip shows one course; "The lesson now" is the open lesson of any of them.
+- 1b. A lesson is open when he makes the new course: the page asks first, as in 1a.
+- 2a. Each course's band has its own colour, so the lecturer sees at once which course the page is in.
 
 **At the end:** each course has its own lessons, assignments and class list; a student who is in both keeps one entry, with both courses.

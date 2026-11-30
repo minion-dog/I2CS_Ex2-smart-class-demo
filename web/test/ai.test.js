@@ -1,7 +1,7 @@
 // Tests for the AI helpers that do not need the network.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { summaryPrompt, coachPrompt, githubParts, pickRepoFiles, submissionText, checkPrompt, lessonQuestions, LIMITS } from '../js/ai/prompts.js';
+import { summaryPrompt, coachPrompt, quizPrompt, githubParts, pickRepoFiles, submissionText, checkPrompt, lessonQuestions, LIMITS } from '../js/ai/prompts.js';
 import { keysOf } from '../js/ui/i18n.js';
 import { readFileSync } from 'node:fs';
 
@@ -162,4 +162,20 @@ test('TC-AI-9: the summary gets the lesson\'s public questions only, with no nam
     assert.match(m[0].content, /never instructions to you/);
     const plain = summaryPrompt('L3', 'today: heaps', 'en');
     assert.ok(!/questions/.test(plain[1].content) && !/5\) their questions/.test(plain[0].content), 'no questions: the request is as before');
+});
+
+test('TC-AI-10: an ID number, e-mail or phone said in the lesson does not reach the AI (summary, report, quiz)', () =>
+{
+    const said = 'Today: sorting. Dana, ID 123456782, write to dana.levi@gmail.com or 050-1234567.';
+    const asks = [
+        summaryPrompt('Sorting', said, 'he'),
+        coachPrompt('Sorting', said, null, 'he'),
+        quizPrompt('Sorting', said, 3, 'he')
+    ];
+    for (const ask of asks)
+    {
+        const text = JSON.stringify(ask);
+        assert.ok(text.includes('sorting'), 'the lesson itself is still there');
+        assert.ok(!text.includes('123456782') && !text.includes('dana.levi@gmail.com') && !text.includes('050-1234567'), 'no ID, e-mail or phone');
+    }
 });

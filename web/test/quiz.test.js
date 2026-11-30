@@ -1,9 +1,9 @@
 // Tests of the live quiz logic (web/js/core/quiz.js) and the AI quiz prompt.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { QUIZ, PRESETS, presetPoll, points, validateQuiz, splitKey, answerCounts, scoreboard, publishBoard, secondsLeft, parseAiQuiz, toMs, isScored, isQuickPoll, timeKind, timerLabel } from '../js/core/quiz.js';
+import { QUIZ, PRESETS, presetPoll, points, validateQuiz, splitKey, answerCounts, scoreboard, publishBoard, secondsLeft, parseAiQuiz, toMs, isScored, isQuickPoll, timeKind, timerLabel, questionResults, weakestQuestion } from '../js/core/quiz.js';
 import { keysOf } from '../js/ui/i18n.js';
-import { quizPrompt } from '../js/ai/prompts.js';
+import { quizPrompt, quizAdvicePrompt } from '../js/ai/prompts.js';
 
 test('TC-QZ-1: points: correct = 500..1000, faster = more; no time limit = 1000; wrong or too late = 0', () =>
 {
@@ -126,4 +126,42 @@ test('TC-QZ-5: timer, AI quiz reading, prompt, times from Firestore', () =>
     assert.equal(toMs(1234, 0), 1234);
     assert.equal(toMs({ toMillis: () => 99 }, 0), 99);
     assert.equal(toMs(null, 7), 7);
+});
+
+test('TC-QZ-8: the results of earlier questions for the lecturer: counts, answered, right and their share; the weakest question; the AI gets counts, never names', () =>
+{
+    // Noam, 30 Nov: "we could see the statistics of the previous questions", so after the class the
+    // lecturer sees what to work on; Maor: and one sentence of what the AI suggests
+    const q = { q: 'Which sort is stable?', options: ['Merge sort', 'Quick sort', 'Heap sort'] };
+    const answers = [
+        { uid: 'a', name: 'Dana Levi', index: 0, option: 0 }, { uid: 'b', name: 'Avi Cohen', index: 0, option: 1 },
+        { uid: 'c', name: 'Noa Bar', index: 0, option: 0 }, { uid: 'd', name: 'Gil Ron', index: 0, option: 5 },
+        { uid: 'a', name: 'Dana Levi', index: 1, option: 1 }, { uid: 'b', name: 'Avi Cohen', index: 1, option: 1 }
+    ];
+    const first = questionResults(q, answers, 0, 0);
+    assert.deepEqual(first.counts, [2, 1, 0], 'an answer outside the options is not counted');
+    assert.equal(first.total, 3);
+    assert.equal(first.right, 2);
+    assert.ok(Math.abs(first.share - 2 / 3) < 1e-9);
+    const second = questionResults({ q: 'Is it clear?', options: ['No', 'Yes'] }, answers, 1, 0);
+    assert.equal(second.share, 0, 'nobody chose the right answer');
+    const poll = questionResults({ q: 'Did you understand?', options: ['Yes', 'No'] }, answers, 1, QUIZ.NO_ANSWER);
+    assert.equal(poll.share, null, 'a poll has no right answer');
+    assert.equal(poll.correct, QUIZ.NO_ANSWER);
+    assert.equal(questionResults(q, [], 0, 0).share, null, 'nobody answered: no share');
+    assert.equal(weakestQuestion([first, second, poll]), 1);
+    assert.equal(weakestQuestion([poll]), -1);
+    assert.equal(weakestQuestion([second, Object.assign({}, second)]), 0, 'a tie: the earlier question');
+    const msgs = quizAdvicePrompt('Lesson 3', [Object.assign({ q: q.q, options: q.options }, first)], 'he');
+    const all = msgs.map((m) => m.content).join('\n');
+    assert.match(all, /ONE short sentence/);
+    assert.match(all, /Hebrew/);
+    assert.match(all, /\[correct\] Merge sort: 2/);
+    assert.match(all, /answered: 3/);
+    for (const name of ['Dana', 'Avi', 'Noa', 'Gil'])
+    {
+        assert.ok(!all.includes(name), 'no student name reaches the AI: ' + name);
+    }
+    assert.match(quizAdvicePrompt('L', [Object.assign({ q: 'Clear?', options: ['Yes', 'No'] }, poll)], 'en')[0].content, /English/);
+    assert.match(quizAdvicePrompt('L', [Object.assign({ q: 'Clear?', options: ['Yes', 'No'] }, poll)], 'en')[1].content, /a poll, no correct answer/);
 });

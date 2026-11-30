@@ -13,6 +13,7 @@
 
 import { startPage, setHero } from './page.js';
 import { el, fill, toast, when, setupTabs, notify } from './dom.js';
+import { STATUS } from '../core/sheet.js';
 import { lessonRows, attendanceTally, landingPage, cleanRecordingUrl, takingAttendance } from '../core/course.js';
 import { t } from './i18n.js';
 import { AveragingScanner } from './scanner.js';
@@ -24,7 +25,7 @@ import { setupQuizPlay } from './quiz-play.js';
 import { newlyOpened, openLesson, forgotten } from '../core/schedule.js';
 import { setupHomework } from './homework.js';
 import { canCommentNow } from '../core/sheet.js';
-import { MAIN, courseOf, pickCourse } from '../core/courses.js';
+import { MAIN, courseOf, pickCourse, courseColor } from '../core/courses.js';
 import { savedCourse, rememberCourse } from '../data/course-scope.js';
 import { canAskAttendance } from '../core/requests.js';
 import { askBox } from './asks.js';
@@ -36,6 +37,7 @@ import { askBox } from './asks.js';
 const OLD_CHOICE_MS = 5000;     // how long the previous (removed) choice stays shown, dashed
 const FIRST_PAGE_MS = 2500;     // with no answer from the server by then, the course page is shown
 const MAX_LESSONS = 60;         // lessons whose attendance the course page follows (a semester and more)
+const ALL = '*';                // "all my courses" (course ids are letters and digits only)
 const DEMO_CLASSMATES = 8;      // demo practice photo: boxes already chosen by classmates (green)
 const DEMO_ANSWER_MS = 2500;    // demo practice: a box request is answered after this long (there is no lecturer)
 const ZOOM_STEP = 0.5;          // one press on + or - of the scanner
@@ -73,7 +75,8 @@ let pinchStart = null;
 const seenOpen = new Set();
 const seenAttendance = new Set();    // lessons whose "attendance is open" the student was told about (decision 63)
 let myCourses = [];              // the courses this student is in, with their names (decision 64)
-let chosen = MAIN;               // the course his course page shows (with several courses)
+let chosen = MAIN;               // the course his home page shows (with several courses: ALL by default)
+let pickedHere = false;          // he picked a course on this visit (else his home shows all of them)
 let firstSessions = true;
 const followQuiz = setupQuizPlay(store, user, $('quiz-play'), $('quiz-reopen'));
 const pickView = new FaceView($('face-pick-view'), { mode: 'pick', onPick: askIsThisYou, onPlace: placeMyBox });
@@ -481,12 +484,17 @@ function drawScan(newPhoto)
     // decision 63: in an open lesson the scan waits until the lecturer opens attendance
     const taking = open !== null && (practice || takingAttendance(open));
     const waiting = !registered && open !== null && !taking;
+    // attendance was taken and closed while he was not there (late, or his phone died): say so, and
+    // offer the request right here instead of "attendance will open" (red-team review, 30 Nov 2026)
+    const missed = waiting && store.canAsk && canAskAttendance(open, face.sid === open.id ? face.record : null);
 
     // ---- not registered: scan (or nothing to do)
     const canScan = !registered && !scanning && (taking || (open === null && store.kind === 'demo'));
-    $('scan-title').textContent = t(registered ? 'myStateTitle' : waiting ? 'lessonOpenTitle' : 'scanTitle');
-    $('scan-hint').textContent = registered ? '' : t(waiting ? 'lessonOpenHint' : open !== null || store.kind === 'demo' ? 'scanHint' : 'scanNoLesson');
+    $('scan-title').textContent = t(registered ? 'myStateTitle' : missed ? 'attClosedTitle' : waiting ? 'lessonOpenTitle' : 'scanTitle');
+    $('scan-hint').textContent = registered ? '' : t(missed ? 'attClosedHint' : waiting ? 'lessonOpenHint' : open !== null || store.kind === 'demo' ? 'scanHint' : 'scanNoLesson');
     $('scan-hint').hidden = registered;
+    $('scan-ask').hidden = !missed;
+    $('scan-ask').dataset.sid = missed ? open.id : '';
     $('scan-start').hidden = !canScan;
     $('scan-stop').hidden = !scanning;
     $('demo-practice-end').hidden = !practice;
@@ -591,7 +599,10 @@ function choosePage(open, step)
  */
 function showRegistered(lesson)
 {
-    chooseCourse(courseOf(lesson));          // home = the course of the lesson he came to
+    if (chosen !== ALL)
+    {
+        chooseCourse(courseOf(lesson));      // home = the course of the lesson he came to ("all my courses" has it too)
+    }
     const rec = myRows.get(lesson.id) || face.record;
     const at = rec && rec.scannedAt ? when(rec.scannedAt).split(', ').pop() : when(Date.now()).split(', ').pop();
     $('reg-done-line').textContent = t('regDoneLine').replace('{title}', lesson.title).replace('{time}', at);
@@ -604,6 +615,56 @@ function showRegistered(lesson)
     {
         goHome();
     }
+}
+
+/**
+ * "I was there, mark me" from the lesson-now page: opens the lesson's card on the home page,
+ * with its request box open.
+ */
+$('scan-ask').onclick = () =>
+{
+    const sid = $('scan-ask').dataset.sid;
+    showTab('course');
+    const card = lessonCards.get(sid);
+    if (!card)
+    {
+        return;
+    }
+    card.node.open = true;
+    card.node.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    let tries = 0;
+    const press = setInterval(() =>
+    {
+        const go = card.node.querySelector('.ask-open');
+        tries++;
+        if (go || tries > 20)
+        {
+            clearInterval(press);
+            if (go)
+            {
+                go.click();             // the note box opens, its field in focus
+            }
+        }
+    }, 100);
+};
+
+/**
+ * Moves the page by itself (a lesson started, attendance opened), unless the student is typing:
+ * then the message and the dot on the tab are enough (red-team review, 30 Nov 2026: the page
+ * jumped away from a GitHub link being typed).
+ * @param {string} tab - where the page goes
+ */
+function moveTo(tab)
+{
+    const f = document.activeElement;
+    const typing = f && (f.tagName === 'TEXTAREA' || (f.tagName === 'INPUT' && !['button', 'checkbox', 'radio', 'file'].includes(f.type)))
+        && String(f.value || '').trim() !== '';
+    if (typing)
+    {
+        $('lesson-dot').hidden = tab !== 'scan';
+        return;
+    }
+    showTab(tab);
 }
 
 /** From the pop-up to the home page (the course page), at its top. */
@@ -806,6 +867,11 @@ async function choose(id)
             toast(t('changed'), 'ok');
             setTimeout(() => drawScan(false), OLD_CHOICE_MS + 50);
         }
+        else
+        {
+            // the page moves home by itself: say first that it worked (red-team review, 30 Nov 2026)
+            toast(t(id > 0 ? 'markedInPhoto' : 'notInPhotoSent'), 'ok');
+        }
         drawScan(false);
         doneInPhoto();
         if (navigator.vibrate)
@@ -908,12 +974,37 @@ function watchAllAttendance()
         {
             myRecords.set(id, store.watchAttendance(id, (list) =>
             {
-                myRows.set(id, list[0] || null);
+                const before = myRows.has(id) ? myRows.get(id) : undefined;      // undefined: the first answer
+                const now = list[0] || null;
+                myRows.set(id, now);
+                if (before !== undefined)
+                {
+                    announceMark(id, before, now);
+                }
                 drawCourse();
             }));
         }
     }
     drawCourse();
+}
+
+/**
+ * Tells the student when the lecturer changed his attendance in a lesson (decision 68): marked
+ * him present by hand (also a yes to his request), or took his registration off. His own scan
+ * is not announced: the page already says "You are registered".
+ * @param {string} sid - the lesson
+ * @param {?object} before - his record before
+ * @param {?object} now - his record now
+ */
+function announceMark(sid, before, now)
+{
+    const counts = (r) => Boolean(r && (r.status === STATUS.PRESENT || r.status === STATUS.MANUAL));
+    if (counts(before) === counts(now) || (counts(now) && now.status !== STATUS.MANUAL))
+    {
+        return;
+    }
+    const lesson = sessions.find((s) => s.id === sid);
+    notify(t(counts(now) ? 'markedByLecturer' : 'unmarkedByLecturer').replace('{title}', lesson ? lesson.title : ''));
 }
 
 /** Draws the course page: the numbers on top, then a card for every lesson, newest first. */
@@ -1091,7 +1182,9 @@ const ATTENDED = Object.freeze({
  */
 function drawLessonHead(c, r)
 {
-    const key = JSON.stringify(r);
+    const s = sessions.find((x) => x.id === r.id);
+    const course = s ? courseLabel(s) : '';
+    const key = JSON.stringify([r, course]);
     if (key === c.headKey)
     {
         return;
@@ -1101,6 +1194,7 @@ function drawLessonHead(c, r)
     fill(c.head,
         el('span', { class: 'lesson-name grow' }, [el('b', { text: r.title }), el('small', { text: when(r.startedAt) })]),
         el('span', { class: 'lesson-chips' }, [
+            course ? el('span', { class: 'chip course-tag', text: course }) : null,
             r.recording ? el('span', { class: 'chip', text: '▶ ' + t('chipRecording') }) : null,
             r.summary ? el('span', { class: 'chip', text: t('chipSummary') }) : null
         ]),
@@ -1205,7 +1299,22 @@ function drawTicket(tally)
  */
 function inView(item)
 {
-    return myCourses.length < 2 || courseOf(item) === chosen;
+    return myCourses.length < 2 || chosen === ALL || courseOf(item) === chosen;
+}
+
+/**
+ * On "all my courses", the name of a lesson's or an assignment's course (shown on its card).
+ * @param {object} item - a lesson or an assignment
+ * @returns {string} the course's name, or '' when one course is shown
+ */
+function courseLabel(item)
+{
+    if (myCourses.length < 2 || chosen !== ALL)
+    {
+        return '';
+    }
+    const c = myCourses.find((x) => x.id === courseOf(item));
+    return (c && c.name) || t(courseOf(item) === MAIN ? 'courseDefault' : 'courseUnnamed');
 }
 
 /**
@@ -1214,12 +1323,16 @@ function inView(item)
  */
 function chooseCourse(cid)
 {
-    if (cid === chosen || !myCourses.some((c) => c.id === cid))
+    if (cid === chosen || (cid !== ALL && !myCourses.some((c) => c.id === cid)))
     {
         return;
     }
     chosen = cid;
-    rememberCourse(cid);
+    pickedHere = true;
+    if (cid !== ALL)
+    {
+        rememberCourse(cid);
+    }
     drawCourses();
     drawCourse();
     homework.redraw();
@@ -1231,20 +1344,33 @@ function drawCourses()
     const box = $('course-chips');
     box.hidden = myCourses.length < 2;
     box.setAttribute('aria-label', t('courseChipsLabel'));
-    fill(box, ...myCourses.map((c) => el('button', {
+    // the first chip is "all my courses": his home page collects every course (Maor, 30 Nov 2026: a student in
+    // two courses was sent to the first one, "instead of a home page that collects all their courses")
+    const chips = [{ id: ALL, name: t('courseAll') }].concat(myCourses);
+    fill(box, ...chips.map((c) => el('button', {
         type: 'button', class: 'course-chip' + (c.id === chosen ? ' on' : ''), 'aria-pressed': String(c.id === chosen),
         text: c.name || t(c.id === MAIN ? 'courseDefault' : 'courseUnnamed'), onclick: () => chooseCourse(c.id)
     })));
     const mine = myCourses.find((c) => c.id === chosen);
-    $('course-name').textContent = (mine && mine.name) || t('courseDefault');
+    $('course-name').textContent = chosen === ALL && myCourses.length > 1 ? t('courseAllTitle') : (mine && mine.name) || t('courseDefault');
+    // the band in the course's colour, as on the lecturer's page; "all my courses" keeps the site's green
+    document.documentElement.style.setProperty('--course-base', courseColor(chosen === ALL && myCourses.length > 1 ? MAIN : chosen));
 }
 
-const homework = setupHomework(store, user, $('assignment-list'), { shows: (a) => inView(a) });
+const homework = setupHomework(store, user, $('assignment-list'), { shows: (a) => inView(a), label: (a) => courseLabel(a) });
 store.watchCourses((list) =>
 {
     myCourses = list;
     const open = openLesson(sessions, Date.now());
-    chosen = pickCourse(list, myCourses.some((c) => c.id === chosen) && chosen !== MAIN ? chosen : savedCourse(), open ? courseOf(open) : '');
+    if (list.length > 1)
+    {
+        // several courses: all of them, unless he picked one on this visit
+        chosen = pickedHere && (chosen === ALL || list.some((c) => c.id === chosen)) ? chosen : ALL;
+    }
+    else
+    {
+        chosen = pickCourse(list, savedCourse(), open ? courseOf(open) : '');
+    }
     drawCourses();
     drawCourse();
     homework.redraw();
@@ -1275,7 +1401,7 @@ store.watchSessions((list) =>
             if (!started.practice)
             {
                 notify(t('lectureStarted') + ' ' + (started.title || ''));   // from our first SRS
-                showTab('scan');                // a new lesson: the scan is on "The lesson now"
+                moveTo('scan');                 // a new lesson: the scan is on "The lesson now"
             }
             stopFaces();
         }
@@ -1291,7 +1417,7 @@ store.watchSessions((list) =>
         if (!mine)
         {
             notify(t('attNowOpen'));            // decision 63: the scan is open now
-            showTab('scan');
+            moveTo('scan');
         }
     }
     followQuiz(open ? open.id : null);       // a quiz of the open lecture pops up by itself

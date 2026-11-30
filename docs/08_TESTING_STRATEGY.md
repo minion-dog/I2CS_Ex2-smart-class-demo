@@ -28,12 +28,16 @@ The design stands on a few promises. Each has tests that fail if the promise bre
 | 20 | A lesson takes attendance only after "Take attendance": before it the join code lets the class in and nobody can register; "You are registered" pops up and goes home. | TC-CRS-9; lesson.cjs (the join code, the student in before attendance, the photo step, the pop-up) |
 | 21 | A student who missed the code can ask, with a note, and only for himself; the lesson's card on the lecturer's home stays lit until he answers; yes marks him by hand. A yes to more time moves that student's deadline only. | TC-REQ-1 … 4; the real store's story (emulator: a student cannot answer his own request or read a friend's); course.cjs |
 | 22 | A lecturer's course is his page's whole world: its lessons, assignments, class list and lecture times; saving one course's class list never changes another's; a student of one course does not get another course's lesson. | TC-MCR-1 … 3; TC-SCP-1 … 4; the real store's story; course.cjs |
+| 23 | The lecturer can change any student's attendance in any lesson from the sheet; the box says what is so now, "was there" also answers a waiting request, "was not there" deletes a scan only when asked, and Esc changes nothing. | TC-SH-7; course.cjs (scene 9: a request answered from the sheet, a scan taken off, Esc, the student's own page); the accessibility check |
+| 24 | Nothing personal reaches the AI: a submission (PDF, files, repository) and a lesson's transcript go without ID numbers, e-mails and phone numbers. | TC-PRV-1 …; TC-AI-9, 10; course.cjs (the AI's review) |
+| 25 | A poll does not close before the class could answer: "everyone answered" counts only once attendance was taken and closed. | course.cjs (a poll before attendance stays open after the first answer) |
+| 26 | The lecturer reaches every waiting request from the home tab, also during a live lesson; a student in several courses sees all of them on his home page. | course.cjs ("Waiting for you" and its count; two courses) |
 
 ## 2. The levels
 
 | Level | What runs | How to run | Size |
 |---|---|---|---|
-| **Logic** | The pure functions of `web/js/core`, the prompts, the AI Worker. No browser, no network, no packages. | `npm test` | 151 tests, about 2 minutes (the colour camera films the yellow, the blue and the dark grey code, and the frame) |
+| **Logic** | The pure functions of `web/js/core`, the prompts, the AI Worker. No browser, no network, no packages. | `npm test` | 156 tests, about 2 minutes (the colour camera films the yellow, the blue and the dark grey code, and the frame) |
 | **Camera simulation** | Inside the logic tests: the code is "filmed" by a simulated phone at 30 pictures a second, with sensor noise, a shaking hand and a small far code. Attacks: one photo, joined photos (3 to 90), a burst of 3, a frozen picture. The gentle codes (yellow, blue, dark grey) and the frame are filmed by a camera that sees colour (light adds up, a phone that over-exposes the screen, colour at half the resolution, a hand that turns) and attacked in red, green, blue and brightness. | `npm test` | 24 of the 151 |
 | **Rules** | The local server's rules, one action at a time: who may do what, and what each user is sent. The same checks as `firestore.rules`. | `python -m unittest server/test_server.py` | 23 tests, about 1 s |
 | **The real store and Firebase's rules** | A whole lesson with ten Google accounts (two lecturers, four students, a visitor, an address that is not verified, two who ask to join) through the real store's own methods: the lecturers list, the class list, asking to join the class, the code and the scan, one phone per student, the class photo, comments and emojis, a question, the recorded lesson, homework with a PDF in pieces and five AI checks, the course page (the course's name, a recording link, a submission with a PDF, the AI's review kept for the student), the end of the lesson, a request to be marked and a request for more time, each with a note, and a second course (its own lessons and lecture times; a student reads his own class-list entry only). Then what a cheater tries straight against the database. On GitHub it runs on **Google's own Firestore emulator with our `firestore.rules`**; on our computers on a pretend database in memory (`pretend-firestore.mjs`: Firestore's own limits, no rules), so the store's code runs on every commit. | `npm run test:real` (here); `npm run test:rules` (with the emulator: Java 21 and `firebase-tools`) | 146 checks here; 264 with the emulator |
@@ -44,7 +48,7 @@ The design stands on a few promises. Each has tests that fail if the promise bre
 | **Two devices** | The lecturer's PC and two phones are separate browsers that share only the network, with the real local server over HTTPS: one day with two lessons, the class photo in its pop-up, the course page. | `npm run test:devices` | 19 checks, about 25 s |
 | **Phone screen** | On screens 360 and 390 px wide, through the sign-in page, the lecturer's lesson with a full class, the photo, a question, every tab, and the student's pages: every control that is shown is whole on the screen with no sideways scroll, a tap in its middle reaches it, and a button is at least 30 px high. | `npm run test:reach` | 33 checks, about 1 minute |
 | **Update** | One browser profile uses version A of the site; the server (https, "keep 10 minutes", like GitHub) switches to version B; the visitor refreshes. Three visitors: no service worker, yesterday's, today's. The page must work again by itself. | `npm run test:update` | 4 checks, about 20 s |
-| **Accessibility** | axe-core (the open checker that browsers' own tools use) tests 17 screens, in the light and in the dark look, against the WCAG 2.0, 2.1 and 2.2 rules of levels A and AA that a program can check: the contrast of every text, the names of buttons and fields, roles, the page's language. The mouse stays where the last click left it, as a person's does. | `node tools/a11y_check.cjs` (needs axe-core once) | 34 screens, 0 violations |
+| **Accessibility** | axe-core (the open checker that browsers' own tools use) tests 19 screens, in the light and in the dark look, against the WCAG 2.0, 2.1 and 2.2 rules of levels A and AA that a program can check: the contrast of every text, the names of buttons and fields, roles, the page's language. The mouse stays where the last click left it, as a person's does. | `node tools/a11y_check.cjs` (needs axe-core once) | 34 screens, 0 violations |
 | **Planted bugs** | Thirty bugs are planted one at a time in a copy of the project; a test must catch each. | `python tools/planted_bugs.py` | 30 of 30 caught |
 | **Real phones** | The lecturer's computer and board, several phones, front and back rows. | By hand, checklist in section 6 | |
 | **Real AI** | The real service with our private key, through our own pages. | By hand | |
@@ -184,18 +188,18 @@ What the tests of the main classes show:
 
 | Suite | Result |
 |---|---|
-| Logic and camera simulation (`npm test`) | 151 of 151 |
+| Logic and camera simulation (`npm test`) | 156 of 156 |
 | Rules and the automatic class (`unittest`) | 23 of 23 |
 | The real store (a pretend database here) | 146 of 146 checks |
 | The real store and Firebase's rules (Google's emulator, on GitHub) | 264 of 264 checks on the push of 30 Nov afternoon (requests with a note 15, a second course 14) |
-| Automatic lesson in a browser | 84 of 84 checks |
-| The class photo pop-up, the home page, the AI's review, requests, more time, several courses, a notification | 48 of 48 checks |
+| Automatic lesson in a browser | 85 of 85 checks |
+| The class photo pop-up, the home pages, the AI's review, requests, more time, several courses, a notification, the summary tab, the sheet | 66 of 66 checks |
 | Every control can be reached on a phone-size screen | 33 of 33 checks |
 | Update of the site in a browser that holds the old version | 4 of 4 checks |
 | One day on two devices with the real local server | 19 of 19 checks |
 | The real mode on four devices (Google replaced by stand-ins) | 19 of 19 checks |
 | Planted bugs | 30 of 30 caught |
-| Accessibility (axe-core 4.10.2, WCAG 2.0 to 2.2, A and AA) | 34 screens, 0 violations |
+| Accessibility (axe-core 4.10.2, WCAG 2.0 to 2.2, A and AA) | 38 screens, 0 violations |
 | Hebrew and English texts | the same 640 keys in both |
 
 Measured:
@@ -432,7 +436,7 @@ What we took from it:
 **Not covered, said openly:**
 
 - **The new texts for the AI (28 Nov).** The requests for the summary, the lecturer's report and the student's check changed on 28 Nov. Their shape is tested (TC-AI-1, 5, 8) and the pages are tested with faked answers. They were not yet run again with the real AI. This is step 1 of the checklist below.
-- **The rules of 30 Nov (courses, requests) on the real project.** They are tested on Google's emulator on every push, and must be published by hand in the Firebase console; until they are, "+ New course" and sending a request fail with a clear error, and nothing else changes.
+- **The rules of 30 Nov (courses, requests) on the real project.** They are tested on Google's emulator on every push and were published by hand in the Firebase console on 30 Nov at 15:05 (the console's text checked against the file on GitHub by its SHA-256); on the real project they were not yet run by a script, only by using the site.
 - **Google's sign-in window itself, and real phones on Firebase.** The real store and the rules run on Google's emulator on every push; Google's window, the real project's published rules (they must be published by hand after every change of `firestore.rules`) and real phones are tested by us by hand, from 29 Nov.
 - **Time-outs under load.** The two-device day's sign-in on the local server waited 30 s three times: on 29 Nov, on 30 Nov at night while colour-camera measurements ran on the same machine, and on 30 Nov in the morning while an accessibility check and two browser suites ran beside the full report; run again alone, 19 of 19 each time (both rows are in [the test reports](test-reports/README.md)). The local server's code had not changed; we keep watching it in the reports. On 30 Nov the course page's check of the photo button failed once on GitHub, on one of the two runs of the same version: it read the button before the saved photo had arrived. The page now updates the button at once, and the test waits for the count (up to 10 s).
 

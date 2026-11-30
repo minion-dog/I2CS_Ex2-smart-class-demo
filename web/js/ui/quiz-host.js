@@ -12,9 +12,9 @@ import { el, fill, toast } from './dom.js';
 import { t, lang } from './i18n.js';
 import {
     QUIZ, validateQuiz, answerCounts, scoreboard, publishBoard, secondsLeft, timerLabel, parseAiQuiz, toMs,
-    isScored, isQuickPoll, timeKind, PRESETS, presetPoll
+    isScored, isQuickPoll, timeKind, PRESETS, presetPoll, questionResults, weakestQuestion
 } from '../core/quiz.js';
-import { quizPrompt } from '../ai/prompts.js';
+import { quizPrompt, quizAdvicePrompt } from '../ai/prompts.js';
 import { aiReady, chat } from '../ai/ai.js';
 
 /** Builder and stage settings. */
@@ -25,11 +25,21 @@ const HOST = Object.freeze({
 });
 
 /**
+ * "One question" / "3 questions" (red-team review: "1 questions").
+ * @param {number} n - how many
+ * @returns {string} in the page's language
+ */
+function questionCount(n)
+{
+    return n === 1 ? t('quizOneQuestion') : n + ' ' + t('quizQuestions');
+}
+
+/**
  * Sets up the polls & quizzes card of the live lecture.
  * @param {object} store - data layer
  * @param {function():object|null} getSession - the current session {id, title}
  * @param {function():string} getMaterial - transcript / summary text of the lecture
- * @param {function():number} getPlayers - students in class (a timed question ends when all answered)
+ * @param {function():number} getPlayers - students in class, 0 when not known (a timed question ends when all answered)
  * @param {{blocks:Element, title:Element, add:Element, save:Element, now:Element, ai:Element, topic:Element, list:Element,
  *          stage:Element, presets?:Element}} ui - elements
  * @returns {function(string):function():void} watch(sid) -> stop
@@ -51,7 +61,7 @@ export function setupQuizHost(store, getSession, getMaterial, getPlayers, ui)
         const v = validateQuiz(readBuilder(ui));
         if (s === null || !v.ok)
         {
-            toast(t('quizInvalid') + (v.error ? ': ' + v.error : ''), 'warn');
+            toast(s === null ? t('quizInvalid') : t('quizErr_' + v.code).replace('{n}', v.n).replace('{max}', QUIZ.MAX_OPTIONS), 'warn');
             return null;
         }
         const id = await store.createQuiz(s.id, v.quiz);
@@ -122,7 +132,7 @@ export function setupQuizHost(store, getSession, getMaterial, getPlayers, ui)
             {
                 ui.title.value = s.title;
             }
-            toast('✓ ' + qs.length + ' ' + t('quizQuestions'));
+            toast('✓ ' + questionCount(qs.length));
         }
         catch (e)
         {
@@ -134,19 +144,150 @@ export function setupQuizHost(store, getSession, getMaterial, getPlayers, ui)
             ui.ai.textContent = t('quizAi');
         }
     };
+    // the results of the questions asked, kept open across redraws (quiz id -> stop of its answers' watch)
+    const openResults = new Map();
     return (sid) =>
     {
         sidNow = sid;
-        return store.watchQuizzes(sid, (list) =>
+        const stopQuizzes = store.watchQuizzes(sid, (list) =>
         {
             quizzes = list;
-            fill(ui.list, ...list.map((q) => el('li', {}, [
-                el('span', { class: 'grow', dir: 'auto', text: q.title }),
-                el('span', { class: 'muted', text: q.questions.length + ' ' + t('quizQuestions') + (q.state.phase === 'end' ? ' · ' + t('quizDone') : '') }),
-                el('button', { class: 'small', text: q.state.phase === 'end' ? t('quizAgain') : '▶ ' + t('quizRun'),
-                    onclick: () => runStage(store, sid, q, ui.stage, () => quizzes.find((x) => x.id === q.id), getPlayers) })
-            ])));
+            const wasOpen = new Set(openResults.keys());
+            openResults.forEach((stop) => stop());
+            openResults.clear();
+            fill(ui.list, ...list.map((q) =>
+            {
+                const box = el('div', { class: 'qz-results', hidden: true });
+                const toggle = el('button', { type: 'button', class: 'secondary small', 'aria-expanded': 'false', text: t('quizResults') });
+                const show = (open) =>
+                {
+                    box.hidden = !open;
+                    toggle.setAttribute('aria-expanded', String(open));
+                    toggle.textContent = t(open ? 'quizResultsClose' : 'quizResults');
+                    if (open && !openResults.has(q.id))
+                    {
+                        openResults.set(q.id, showResults(store, sid, q, box));
+                    }
+                    else if (!open && openResults.has(q.id))
+                    {
+                        openResults.get(q.id)();
+                        openResults.delete(q.id);
+                    }
+                };
+                toggle.onclick = () => show(box.hidden);
+                if (wasOpen.has(q.id))
+                {
+                    show(true);
+                }
+                return el('li', { class: 'qz-item' }, [
+                    el('div', { class: 'row qz-item-head' }, [
+                        el('span', { class: 'grow', dir: 'auto', text: q.title }),
+                        el('span', { class: 'muted', text: questionCount(q.questions.length) + (q.state.phase === 'end' ? ' · ' + t('quizDone') : '') }),
+                        toggle,
+                        el('button', { class: 'small', text: q.state.phase === 'end' ? t('quizAgain') : '▶ ' + t('quizRun'),
+                            onclick: () => runStage(store, sid, q, ui.stage, () => quizzes.find((x) => x.id === q.id), getPlayers) })
+                    ]),
+                    box
+                ]);
+            }));
         });
+        return () =>
+        {
+            stopQuizzes();
+            openResults.forEach((stop) => stop());
+            openResults.clear();
+        };
+    };
+}
+
+// ---------------------------------------------------------------- results after the lesson
+
+/**
+ * The results of one quiz under its row (Noam, 30 Nov 2026: after the class the lecturer sees
+ * whether question 3 was understood, and what to work on): per question the answers with their
+ * counts, the right answer, how many were right; the question understood least is marked; one
+ * button asks the AI for one sentence of what to explain again (Maor). Live while it is open.
+ * @param {object} store - data layer
+ * @param {string} sid - the lesson
+ * @param {{id:string, title:string, questions:{q:string, options:string[]}[]}} q - the quiz
+ * @param {Element} box - where to draw
+ * @returns {function():void} stop
+ */
+function showResults(store, sid, q, box)
+{
+    let key = q.questions.map(() => QUIZ.NO_ANSWER);
+    let answers = [];
+    let stopped = false;
+    const advice = el('p', { class: 'qz-advice', dir: 'auto', hidden: true });
+    const ask = el('button', { type: 'button', class: 'secondary small', text: '💡 ' + t('quizAdvice') });
+    const rows = () => q.questions.map((x, i) => Object.assign({ q: x.q, options: x.options }, questionResults(x, answers, i, key[i])));
+    const draw = () =>
+    {
+        if (stopped)
+        {
+            return;
+        }
+        const res = rows();
+        const weak = res.length > 1 ? weakestQuestion(res) : -1;
+        fill(box, ...res.map((r, i) => el('div', { class: 'qz-res' + (i === weak ? ' weak' : '') }, [
+            el('p', { class: 'qz-res-q' }, [el('b', { text: (i + 1) + '. ' }), el('span', { dir: 'auto', text: r.q }),
+                i === weak ? el('span', { class: 'badge over', text: t('quizWeakest') }) : null]),
+            ...r.options.map((o, k) =>
+            {
+                const pct = r.total > 0 ? Math.round(r.counts[k] * 100 / r.total) : 0;
+                return el('div', { class: 'qz-res-row' + (k === r.correct ? ' right' : '') }, [
+                    el('span', { class: 'qz-res-opt', dir: 'auto', text: (k === r.correct ? '✓ ' : '') + o }),
+                    el('span', { class: 'qz-res-bar', 'aria-hidden': 'true' }, [el('span', { style: 'width:' + pct + '%' })]),
+                    el('span', { class: 'qz-res-n', text: r.counts[k] + ' · ' + pct + '%' })
+                ]);
+            }),
+            el('p', { class: 'hint', text: r.share === null ? t('quizAnswered').replace('{n}', r.total)
+                : t('quizRightOf').replace('{r}', r.right).replace('{n}', r.total).replace('{p}', Math.round(r.share * 100)) })
+        ])), el('div', { class: 'row' }, [ask]), advice);
+    };
+    ask.onclick = async () =>
+    {
+        if (!aiReady())
+        {
+            toast(t('aiMissing'), 'warn');
+            return;
+        }
+        ask.disabled = true;
+        ask.textContent = t('quizThinking');
+        try
+        {
+            const text = await chat(quizAdvicePrompt(q.title, rows(), lang()));
+            advice.textContent = '💡 ' + String(text || '').trim();
+            advice.hidden = advice.textContent.trim() === '💡';
+        }
+        catch (e)
+        {
+            toast(t('error') + ': ' + e.message, 'error');
+        }
+        finally
+        {
+            ask.disabled = false;
+            ask.textContent = '💡 ' + t('quizAdvice');
+        }
+    };
+    store.loadQuizKey(sid, q.id).then((k) =>
+    {
+        if (Array.isArray(k))
+        {
+            key = k;
+            draw();
+        }
+    }).catch(() => {});                                 // no key: every question is shown as a poll
+    const stop = store.watchQuizAnswers(sid, q.id, (list) =>
+    {
+        answers = list;
+        draw();
+    });
+    draw();
+    return () =>
+    {
+        stopped = true;
+        stop();
     };
 }
 
@@ -182,7 +323,8 @@ async function runStage(store, sid, quiz0, stage, latest, getPlayers)
         {
             drawQuestion();
             const n = answers.filter((a) => a.index === index).length;
-            if (qs[index].seconds > 0 && n > 0 && n >= getPlayers())
+            const players = getPlayers();         // 0 = not known (attendance not taken yet): wait for the time
+            if (qs[index].seconds > 0 && players > 0 && n >= players)
             {
                 reveal();                         // timed and everyone answered: no need to wait
             }
@@ -225,7 +367,7 @@ async function runStage(store, sid, quiz0, stage, latest, getPlayers)
         frame([
             el('div', { class: 'qz-big', dir: 'auto', text: quiz0.title }),
             el('p', { class: 'qz-sub', text: t('quizJoin') }),
-            el('p', { class: 'qz-sub', text: getPlayers() + ' ' + t('quizPlayers') }),
+            getPlayers() > 0 ? el('p', { class: 'qz-sub', text: getPlayers() + ' ' + t('quizPlayers') }) : null,
             el('button', { class: 'qz-go', text: '▶ ' + t('quizStart'), onclick: next })
         ]);
     };

@@ -437,7 +437,7 @@ async function main()
         check('a second lecturer is added by e-mail, and the list shows him with a "remove" (and me without one)',
             await L.locator('#staff-list li:has-text("noam.ohayon@gmail.com") button').count() === 1
             && await L.locator('#staff-list li').first().locator('button').count() === 0);
-        await L.evaluate(() => document.querySelector('#tabs [data-tab="live"]').click());
+        await L.evaluate(() => document.querySelector('#tabs [data-tab="home"]').click());     // the home tab: a new lesson starts there
 
         scene = 'the second lecturer';
         const noamPc = await device(browser, db, PC, NOAM, errors);
