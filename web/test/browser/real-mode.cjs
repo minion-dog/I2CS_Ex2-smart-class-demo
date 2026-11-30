@@ -489,7 +489,7 @@ async function main()
         }
         const first = await scan(D);
         check('the student films the flickering code with the phone and is registered', first === 'registered');
-        await L.waitForFunction(() => document.querySelector('#attendance-list').textContent.includes('Dana'), null, { timeout: WAIT_MS });
+        await L.waitForFunction(() => [...document.querySelectorAll('#attendance-list tr.att-row')].some((tr) => tr.textContent.includes('Dana')), null, { timeout: WAIT_MS });
         check('the lecturer sees her in the list', (await L.textContent('#n-present')).startsWith('1/'));
 
         // ------------------------------------------------------------ one phone, one student
@@ -499,11 +499,11 @@ async function main()
         await L.fill('#ns-name', 'Yossi Cohen');
         await L.fill('#ns-email', 'yossi.cohen@gmail.com');
         await L.click('#ns-add');
-        await L.waitForFunction(() => document.querySelector('#attendance-list').textContent.includes('Yossi'), null, { timeout: WAIT_MS });
+        await L.waitForFunction(() => [...document.querySelectorAll('#attendance-list tr.att-row')].some((tr) => tr.textContent.includes('Yossi')), null, { timeout: WAIT_MS });
         check('a new student is put on the class list and marked present from the lesson', (await L.textContent('#n-present')).startsWith('2/'));
         // he is marked by hand; to try the phone lock, the lecturer takes him out of the lesson again
-        await L.click('#attendance-list tr:has-text("Yossi") button');
-        await L.waitForFunction(() => !document.querySelector('#attendance-list').textContent.includes('Yossi'), null, { timeout: WAIT_MS });
+        await L.click('#attendance-list tr.att-row:has-text("Yossi") button');
+        await L.waitForFunction(() => ![...document.querySelectorAll('#attendance-list tr.att-row')].some((tr) => tr.textContent.includes('Yossi')), null, { timeout: WAIT_MS });
         await L.click('#manual-open');
         // on Dana's phone: sign out, Yossi signs in, and scans
         await D.click('#signout');
@@ -521,10 +521,10 @@ async function main()
         await picture(D, '5-phone-second-account-refused');
         check('another account that scans from the same phone in the same lesson is refused, with words',
             second !== 'registered' && /טלפון|phone/.test(second));
-        check('and he was not registered', !(await L.textContent('#attendance-list')).includes('Yossi'));
+        check('and he was not registered', !(await L.evaluate(() => [...document.querySelectorAll('#attendance-list tr.att-row')].some((tr) => tr.textContent.includes('Yossi')))));
         // the lecturer removes Dana from the lesson (the page asks in its own box): her phone is free
-        await L.click('#attendance-list tr:has-text("Dana") button');
-        await L.waitForFunction(() => !document.querySelector('#attendance-list').textContent.includes('Dana'), null, { timeout: WAIT_MS });
+        await L.click('#attendance-list tr.att-row:has-text("Dana") button');
+        await L.waitForFunction(() => ![...document.querySelectorAll('#attendance-list tr.att-row')].some((tr) => tr.textContent.includes('Dana')), null, { timeout: WAIT_MS });
         await D.click('#scan-start').catch(() => {});
         const third = await (async () =>
         {
@@ -534,7 +534,7 @@ async function main()
         })();
         check('after the lecturer removed her, the phone is free: he scans and is registered', third === 'registered');
         await popupHome(D);                         // "You are registered": its button goes home
-        await L.waitForFunction(() => document.querySelector('#attendance-list').textContent.includes('Yossi'), null, { timeout: WAIT_MS });
+        await L.waitForFunction(() => [...document.querySelectorAll('#attendance-list tr.att-row')].some((tr) => tr.textContent.includes('Yossi')), null, { timeout: WAIT_MS });
 
         // ------------------------------------------------------------ the end
         scene = 'the end of the lesson';

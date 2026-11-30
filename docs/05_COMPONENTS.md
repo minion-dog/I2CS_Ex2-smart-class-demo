@@ -47,6 +47,7 @@ flowchart TB
 | **Sheet + Excel** | The attendance table, the check rows, the comments table; what the lecturer's "was there / was not there" in a cell writes (decision 68); writing `.xlsx` and `.zip` with no library. | class list, lessons, registrations | rows; file bytes | `core/sheet.js`, `core/xlsx.js`, `core/archive.js`, `core/classlist.js` |
 | **Polls** | A question, 2 to 6 answers, optional correct answer and time, points, bars; each question's results after the lesson and the question understood least (decision 74). | answers with times | counts, scores, results | `core/quiz.js` |
 | **Transcript numbers** | Reads a transcript file, counts pace and filler words, gives tips from fixed limits, removes names. | file text | cues, numbers, tips, text with "Speaker 1" | `core/transcript.js` |
+| **A recording in pieces** | Cuts a whole lesson's sound into pieces of about five minutes, each cut in the quietest moment near its place, mixes the channels into one and writes each piece as a WAV (decision 81). The browser opens the file and the AI transcribes each piece (`ui/recorder.js`). | the sound's samples | cut points, one channel, a WAV file | `core/audio-pieces.js` |
 | **Homework rules** | Deadline, on time or late, 5 checks a day, reading the AI's check safely. | dates, the AI's answer | time left, late by, the check as a table | `core/assignments.js` |
 | **The course page** | A student's attendance in every lesson and the numbers on top, which page he lands on, a recording link that can only be a web link, what is still to submit, a review that is kept only when it is one. | lessons, my records, assignments | the rows of the course page, the page to show | `core/course.js` |
 | **Courses** | Which course a lesson, an assignment or a student is in (none = the first course); saving one course's class list without touching the others; the course a page opens in (decision 64). | lessons, assignments, class-list entries | the course of each, what to write | `core/courses.js` |
@@ -70,7 +71,7 @@ flowchart TB
 | Courses (since 30 Nov) | `watchCourses`, `watchCourse`, `saveCourse`, `createCourse`; `course`, `canCourses` |
 | Class list, timetable | `saveRoster`, `listRoster`, `saveSchedule`, `loadSchedule` (of the page's course) |
 | Lesson | `createSession`, `updateSession`, `endSession`, `forgetPhoto`, `watchSessions` |
-| Attendance | `publishCode`, `markMe`, `setAttendance`, `watchAttendance`, `loadAttendance` |
+| Attendance | `publishCode`, `markMe`, `setAttendance`, `watchAttendance`, `loadAttendance`, `joinLesson`, `watchJoins` (decision 80; not on the local server) |
 | Class photo | `savePhoto`, `watchPhoto`, `chooseFace`, `watchTakenFaces`, `requestBox`, `resolveBoxRequest`, `freeFace` |
 | Comments | `addComment`, `watchComments`, `react`, `watchReactions` |
 | Polls | `createQuiz`, `setQuizState`, `answerQuiz`, `watchQuizzes`, `watchQuizAnswers`, `loadQuizKey` |

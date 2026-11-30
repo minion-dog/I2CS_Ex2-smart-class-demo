@@ -332,7 +332,7 @@ async function main()
         await A.click('#scan-start');
         await isRegistered(A, SCAN_MS);
         await L.waitForFunction(() => document.querySelector('#n-present').textContent.startsWith('1/'));
-        check('the phone films the code on the PC and the student is registered on the PC', await L.locator('#attendance-list tr').count() === 1);
+        check('the phone films the code on the PC and the student is registered on the PC', await L.locator('#attendance-list tr.att-row').count() === 1);
         check('the phone says "registered", moves to the course page and has no scan button any more',
             await A.isVisible('#lesson-list') && await A.evaluate(() => document.querySelector('#scan-start').hidden && document.querySelector('#scanner').hidden));
 

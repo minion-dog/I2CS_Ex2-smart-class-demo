@@ -539,7 +539,9 @@ async function runStage(store, sid, quiz0, stage, latest, getPlayers)
      */
     function frame(nodes)
     {
-        fill(stage, el('button', { class: 'qz-close', text: t('close') + ' ✕', onclick: close }), ...nodes);
+        // the corner's way out has its own words: it is not the screen's main "close" (red-team review, 30 Nov
+        // 2026: two "close" buttons; the corner one ended a poll on every phone with no results)
+        fill(stage, el('button', { class: 'qz-close', text: t(phase === 'question' ? 'quizExitNow' : 'quizExit') + ' ✕', onclick: close }), ...nodes);
     }
 
     if (isQuickPoll(quiz0, key))

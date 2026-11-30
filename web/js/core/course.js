@@ -172,3 +172,34 @@ export function takingAttendance(s)
 {
     return Boolean(s) && s.endedAt === null && s.attendanceOpen === true;
 }
+
+/**
+ * When each student joined a lesson (decision 80, Maor, 30 Nov 2026): the first of the three
+ * checkpoints (joined, registered, in the photo). Joined = the first time he opened the open lesson
+ * on his phone, by the join code or from the site. A student who registered with the attendance
+ * code without opening the lesson first joined at that moment; one marked by hand did not join by
+ * himself, so the hand alone does not make him "joined".
+ * @param {{email:string, at:number}[]} joins - who opened the lesson
+ * @param {{email:string, status:string, scannedAt:?number}[]} attendance - the lesson's records
+ * @returns {Map<string, number>} e-mail -> the time he joined
+ */
+export function joinTimes(joins, attendance)
+{
+    const at = new Map();
+    for (const j of joins || [])
+    {
+        const ms = Number(j.at) || 0;
+        if (j.email && ms > 0 && (!at.has(j.email) || ms < at.get(j.email)))
+        {
+            at.set(j.email, ms);
+        }
+    }
+    for (const r of attendance || [])
+    {
+        if (r.status === 'present' && r.scannedAt && (!at.has(r.email) || r.scannedAt < at.get(r.email)))
+        {
+            at.set(r.email, r.scannedAt);
+        }
+    }
+    return at;
+}

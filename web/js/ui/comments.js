@@ -57,6 +57,21 @@ export function bindComments(store, user, sid, ui)
         stopComments();
         stopReactions();
     };
+    // The student's button says who will read it, at the moment he sends (red-team review, 30 Nov 2026:
+    // the choice sat in a list under the field and stayed as last used, so a question went private by mistake).
+    const sayWho = () =>
+    {
+        if (ui.visibility)
+        {
+            ui.send.textContent = t(ui.visibility.value === 'private' ? 'sendPrivate' : 'sendPublic');
+        }
+    };
+    if (ui.visibility)
+    {
+        ui.visibility.setAttribute('aria-label', t('whoSees'));
+        ui.visibility.addEventListener('change', sayWho);
+        sayWho();
+    }
     const send = async () =>
     {
         const text = ui.input.value.trim();
@@ -75,6 +90,10 @@ export function bindComments(store, user, sid, ui)
         }
         catch (e)
         {
+            if (ui.input.value === '')
+            {
+                ui.input.value = text;              // nothing is lost: the text is back in the field
+            }
             toast(t('error') + ': ' + e.message, 'error');
         }
     };

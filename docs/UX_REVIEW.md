@@ -30,7 +30,7 @@ the bigger ideas went to Maor as a numbered list, and he chose. What happened to
 | 1 | A poll before attendance closed on every phone after the first answer ("everyone answered" counted the registered students, 0 until attendance is taken at the end) | high | ✅ the class size counts only once attendance was taken and closed; the lobby shows no "0 students" (decision 78) |
 | 2 | A late student was told "attendance will open" after it was taken and closed, with nothing to press | high | ✅ "attendance was already taken" and the request button on the same page (decision 78) |
 | 3 | While attendance is open, nothing on the board leads a newcomer into the site | high | 🗳 "a code that any camera opens": Maor, "it kills the point" (the code must not be a link) |
-| 4 | "Take attendance" is below the fold; "End the lesson" is the most visible button | high | ⏳ the band now has projector mode and "End the lesson" only on the lesson tab; moving "Take attendance" up is left |
+| 4 | "Take attendance" is below the fold; "End the lesson" is the most visible button | high | ✅ "Take attendance" is also the band's first button, in white (until attendance is open); the band's buttons only on the lesson tab |
 | 5 | After a language switch, "the same lesson?" came back with "end it" as its main button, and no question | high | ✅ the tab remembers its answer; "Yes, go on" is the main button; ending asks first (decision 78) |
 | 6 | After the photo step the message says "the code is on the board", while it is small | med | ✅ the message says to press "Big code for the projector", and the button scrolls into view |
 | 7 | The "Shortcuts" card repeats what is right below it | med | ✅ the card is gone (also Maor's own note); the photo button moved next to the list (decision 69) |
@@ -54,7 +54,7 @@ the bigger ideas went to Maor as a numbered list, and he chose. What happened to
 |---|---|---|---|
 | 21 | A private note shows on the board with the student's name; so do requests and their notes, and messages with names | high | ✅ projector mode, on by default during a live lesson (decision 71) |
 | 22 | The lecturer's private report sits on the live page | med | ✅ the recorded lesson has its own tab (decision 69) |
-| 23 | Who sees a comment is chosen after typing, and stays chosen | med | ⏳ |
+| 23 | Who sees a comment is chosen after typing, and stays chosen | med | ✅ the send button says who reads it ("Send to everyone" / "Send to the lecturer only"); "Anonymous (the lecturer does not see who wrote it either)"; a failed send puts the text back |
 
 ## The class photo
 
@@ -78,9 +78,9 @@ the bigger ideas went to Maor as a numbered list, and he chose. What happened to
 
 | # | The point | Sev. | What we did |
 |---|---|---|---|
-| 32 | Two "close" buttons on the poll screen | med | ⏳ |
+| 32 | Two "close" buttons on the poll screen | med | ✅ the corner's button says "Exit without results" during a question and "Exit" after it |
 | 33 | The quiz builder's errors in English; "1 questions" | med | ✅ Hebrew errors; "one question" |
-| 34 | "Sent" shows before the answer is sent | low | ⏳ |
+| 34 | "Sent" shows before the answer is sent | low | ✅ "Sending…" until it arrived; with no connection it says so and the answer can be sent again |
 
 ## The recorded lesson and the AI
 
@@ -111,7 +111,7 @@ the bigger ideas went to Maor as a numbered list, and he chose. What happened to
 | 47 | Messages cover the phone's tab bar | low | ✅ they sit above it |
 | 48 | The course bar takes two rows on a phone | low | ⏳ |
 | 49 | The demo's reset deletes with no question | low | ✅ it asks first |
-| 50 | Real sign-in texts ("the phone's Google account" on a PC) | low | ⏳ |
+| 50 | Real sign-in texts ("the phone's Google account" on a PC) | low | ✅ "Sign in to SmartClass", "your Google account"; the domain error is plain words for users |
 | 51 | The gentle flicker is still offered | med | — kept as an option, off by default (decisions 55–57); Maor decides after a real class |
 
 ## The bigger ideas, and Maor's answers
@@ -121,7 +121,7 @@ the bigger ideas went to Maor as a numbered list, and he chose. What happened to
 | 1 | Projector mode | ✅ built (decision 71), and "hide the IDs from the AI": already built (decision 50), now also for the transcript |
 | 2 | The lecturer's phone as a remote | "ok": after the deadline |
 | 3 | A code that any camera opens | "no, it kills the point" |
-| 4 | "In the lesson now: N" | "sure": needs a Firestore rules change, after the deadline |
+| 4 | "In the lesson now: N" | ✅ widened by Maor into three checkpoints and the whole class (decision 80): "joined" is the first; its rules block is published by hand |
 | 5 | One requests inbox | ✅ "Waiting for you" on the home tab (decision 70) |
 | 6 | A class-list import with a preview | ✅ (decision 76) |
 | 7 | Versions of a resubmission | ✅ as a question and a flag (decision 77) |
@@ -135,3 +135,13 @@ the bigger ideas went to Maor as a numbered list, and he chose. What happened to
 Maor's own idea from the same talk, for later: "find me": the student's camera looks for his face in
 the class photo and points him to his box, with nothing saved. Not built: it is face recognition
 (biometric), and the faces in a class photo are small.
+
+## Maor's notes on the evening of 30 Nov
+
+| Note | What we did |
+|---|---|
+| "Projector mode doesn't change much; it should be beside the user mail" | The switch is in the top bar, next to the e-mail it hides (decision 82) |
+| "Full screen" and "Take attendance" side by side "seem to do similar jobs" | "Full screen" is in the code card's top corner; under the code only the lesson's step (decision 82) |
+| Those who scanned the first QR and did not register should be seen; "3 checkpoints so it is harder to cheat" | Joined, registered, in the photo, for the whole class list (decision 80) |
+| "The class size needs to be based on the database" | The class list; a poll ends by itself only when the whole class answered (decision 80) |
+| An AI's comparison of the course's repositories: the summary relied on a transcript; a real recording could not be used | A whole lesson's video or audio is transcribed in five-minute pieces of sound (decision 81) |

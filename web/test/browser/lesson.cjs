@@ -42,6 +42,8 @@ const path = require('path');
 const WEB = path.join(__dirname, '..', '..');
 const PHOTO = path.join(__dirname, '..', 'assets', 'class-sample.jpg');
 const SHEET_PDF = path.join(__dirname, '..', 'assets', 'assignment-sample.pdf');
+// a lesson's video (made with ffmpeg: 5:40 of tone, a pause at 4:57-4:58.5, VP8 + Opus, 360 KB)
+const LESSON_VIDEO = path.join(__dirname, '..', 'assets', 'lesson-sample.webm');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml',
     '.jpg': 'image/jpeg', '.png': 'image/png', '.vtt': 'text/vtt', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2' };
 const PHONE = { width: 390, height: 844 };
@@ -309,6 +311,7 @@ async function main()
     await answerQuestions(ctx);
     const errors = [];
     const aiCalls = [];
+    const audioAsks = [];                // the pieces of sound sent to be transcribed
     // No outside service is called: the face finder's model and the AI are cut off or faked.
     await ctx.route(/jsdelivr|storage\.googleapis/, (r) => r.abort());
     await ctx.route('**/js/ai-key.local.js', (r) => r.fulfill({ contentType: 'text/javascript', body: "export const GEMINI_KEY = 'TEST-KEY';" }));
@@ -319,7 +322,13 @@ async function main()
         aiCalls.push(asked);
         // a homework check gets a real-looking answer; every other request (the photo, the
         // lesson report) gets an unusable one on purpose: the pages must cope with that
-        const text = asked.includes('THE ASSIGNMENT SHEET') ? JSON.stringify(FAKE_CHECK) : 'not json';
+        let text = asked.includes('THE ASSIGNMENT SHEET') ? JSON.stringify(FAKE_CHECK) : 'not json';
+        const sound = (body.contents[0].parts || []).find((part) => part.inline_data && /^audio\//.test(part.inline_data.mime_type));
+        if (sound)
+        {
+            audioAsks.push({ type: sound.inline_data.mime_type, bytes: Math.floor(sound.inline_data.data.length * 3 / 4) });
+            text = 'שלום לכולם, היום נדבר על רשימות מקושרות.';
+        }
         await r.fulfill({ contentType: 'application/json', body: JSON.stringify({ candidates: [{ content: { parts: [{ text: text }] } }] }) });
     });
     await ctx.route(/api\.github\.com/, (r) => r.fulfill({ contentType: 'application/json',
@@ -345,11 +354,36 @@ async function main()
     scene = 'attendance';
     await L.click('#start-session');
     await L.waitForSelector('#live:not([hidden])');
-    check('the lesson starts with its join code (a plain QR that opens the site), "Big code" and "Take attendance" right under it, no attendance code yet',
-        await L.isVisible('#join-code') && await L.isHidden('#qr') && await L.isVisible('#fullscreen') && await L.isVisible('#att-open') && await L.isHidden('#att-close'));
+    check('the lesson starts with its join code (a plain QR that opens the site), "Take attendance" under it, no attendance code yet',
+        await L.isVisible('#join-code') && await L.isHidden('#qr') && await L.isVisible('#att-open') && await L.isHidden('#att-close'));
+    // Maor, 30 Nov 2026: "full screen" in the card's corner, apart from the lesson's step under the code;
+    // projector mode by the e-mail in the top bar, as a setting of the page
+    check('"full screen" is in the top corner of the code card, above the code, and not next to "Take attendance"',
+        await L.isVisible('#fullscreen') && await L.evaluate(() => document.querySelector('#fullscreen').closest('.qr-head') !== null
+            && document.querySelector('#fullscreen').getBoundingClientRect().bottom <= document.querySelector('#join-code').getBoundingClientRect().top
+            && document.querySelector('#att-open').parentElement.querySelector('#fullscreen') === null));
+    check('projector mode is switched in the top bar, next to the e-mail',
+        await L.isVisible('#projector-btn') && await L.evaluate(() => document.querySelector('#projector-btn').closest('.topbar') !== null
+            && document.querySelector('#projector-btn').previousElementSibling.classList.contains('who')));
     const waiter = await enter(ctx, site.url, emails[2], errors);
     check('a student who opens the site before attendance is in the lesson (questions), with no scan button yet',
         await shownTab(waiter) === 'scan' && await waiter.isVisible('#live-card') && await waiter.isHidden('#scan-start'));
+    // ① joined (Maor, 30 Nov 2026): opening the lesson on the phone, by the join code or from the site,
+    // puts him on the lecturer's list with the time he came in, before any attendance
+    await L.waitForFunction(() => document.querySelectorAll('#attendance-list tr.joined-row').length === 1);
+    check('a student who opens the lesson on his phone is on the lecturer\'s list as "joined, not registered", with the time he came in',
+        await L.locator('#attendance-list tr.joined-row .badge.joined').count() === 1
+        && /\d:\d\d/.test(await L.textContent('#attendance-list tr.joined-row td:nth-child(2)'))
+        && (await L.textContent('#n-joined')).startsWith('1/') && (await L.textContent('#n-present')).startsWith('0'));
+    check('the rest of the class is one press away, with how many they are',
+        (await L.textContent('#class-rest')).includes(String(students.length - 1)));
+    await L.click('#class-rest');
+    check('the press shows the whole class list: each one "did not join", with "mark present"',
+        await L.locator('#attendance-list tr.rest-row').count() === students.length - 1
+        && await L.locator('#attendance-list tr.rest-row .badge.absent').count() === students.length - 1
+        && await L.locator('#attendance-list tr.rest-row button').count() === students.length - 1);
+    await L.click('#class-rest');
+    check('and a second press hides them again', await L.locator('#attendance-list tr.rest-row').count() === 0);
     await waiter.close();
     await L.click('#att-open');
     await L.waitForSelector('#photo-dialog[open]');
@@ -384,6 +418,10 @@ async function main()
     await registered(filmer, 25000);
     await L.waitForFunction(() => document.querySelector('#n-present').textContent.startsWith('1/'));
     check('a student who films the live code is registered as in class', await L.locator('#attendance-list .badge.present').count() === 1);
+    check('his row now has two times, when he came in and when he registered, and he is no longer "joined, not registered"',
+        await L.locator('#attendance-list tr.joined-row').count() === 0
+        && /\d:\d\d/.test(await L.textContent('#attendance-list tr.att-row td:nth-child(2)'))
+        && /\d:\d\d/.test(await L.textContent('#attendance-list tr.att-row td:nth-child(3)')));
     check('once registered the student is done: he is on his course page, no scan button, the camera is off',
         await shownTab(filmer) === 'course' && await filmer.evaluate(() => document.querySelector('#scan-start').hidden
             && document.querySelector('#scanner').hidden && document.querySelector('#face-step').hidden));
@@ -393,7 +431,10 @@ async function main()
     await cheater.click('#scan-start');
     await cheater.waitForTimeout(8000);
     check('a photo of the code registers nobody', await cheater.isHidden('#me-state')
-        && await L.locator('#attendance-list tr').count() === 1);
+        && await L.locator('#attendance-list tr.att-row').count() === 1);
+    check('he opened the lesson, so he is on the list as "joined, not registered", with "mark present" for the lecturer',
+        await L.locator('#attendance-list tr.joined-row').count() === 1
+        && (await L.textContent('#attendance-list tr.joined-row button')).length > 0);
     await cheater.close();
     const noNet = await enter(ctx, site.url, emails[5], errors);
     await pointCameraAtBoard(noNet, true);
@@ -401,7 +442,7 @@ async function main()
     await noNet.click('#scan-start');
     await noNet.waitForSelector('#scan-result.error', { timeout: 25000 });
     check('with no internet the student is told he is NOT registered', await noNet.isHidden('#me-state')
-        && await L.locator('#attendance-list tr').count() === 1);
+        && await L.locator('#attendance-list tr.att-row').count() === 1);
     await ctx.setOffline(false);
     await noNet.close();
     // three more are added by hand, by name (no e-mail is typed): 4 registered
@@ -658,6 +699,17 @@ async function main()
     await S.waitForFunction(() => document.querySelector('#lesson-list details.lesson .transcript-text').textContent.length > 100);
     const studentPage = await S.content();
     check('students get the transcript but never the lecturer\'s report', !studentPage.includes('coach-box'));
+    // a whole recorded lesson, from its video file (Maor, 30 Nov 2026): the browser takes out the sound,
+    // cuts it in the pause near five minutes, and each piece goes to the AI as a small WAV with its time
+    await L.setInputFiles('#rec-upload', LESSON_VIDEO);
+    await L.waitForFunction(() => document.querySelector('#rec-upload-stop').hidden
+        && document.querySelector('#rec-status').textContent.startsWith('✓'), null, { timeout: 30000 });
+    const fromVideo = await L.textContent('#transcript-box');
+    check('a lesson\'s video is transcribed in pieces: its sound only, cut in the pause near 5:00, each piece with its time',
+        audioAsks.length === 2 && audioAsks.every((a) => a.type === 'audio/wav')
+        && fromVideo.includes('[0:00] שלום לכולם') && /\[4:5[78]\] שלום לכולם/.test(fromVideo));
+    check('every piece fits one request to the AI (a five-minute piece is about 9.6 MB, the limit is 18 MB)',
+        audioAsks.every((a) => a.bytes > 1000000 && a.bytes <= 18 * 1024 * 1024));
 
     await L.click('[data-tab="live"]');
 
@@ -814,12 +866,12 @@ async function main()
     await openAttendance(L);
     await L.click('#demo-class');
     await L.waitForFunction(() => document.querySelector('#n-present').textContent === '43/44');
-    check('one press registers the sample class: 43 of 44', await L.locator('#attendance-list tr').count() === 43);
+    check('one press registers the sample class: 43 of 44', await L.locator('#attendance-list tr.att-row').count() === 43);
     await L.reload();                                 // the lecturer's page is opened again in the middle of the lesson
     await L.waitForSelector('#live:not([hidden])');
     await L.waitForTimeout(500);
     check('a page opened in the middle of a lesson shows the lesson as it is: 43 of 44, the code, the list',
-        await L.textContent('#n-present') === '43/44' && await L.locator('#attendance-list tr').count() === 43 && await L.isVisible('#qr'));
+        await L.textContent('#n-present') === '43/44' && await L.locator('#attendance-list tr.att-row').count() === 43 && await L.isVisible('#qr'));
     await openPhoto(L);
     await L.click('#demo-photo');
     await L.waitForSelector('#face-edit:not([hidden])');
@@ -832,7 +884,8 @@ async function main()
         (await L.getAttribute('#head-compare', 'class')).includes('ok-text')
         && (await L.getAttribute('#head-top', 'class')).includes('ok-text') && /43/.test(await L.textContent('#head-top')));
     await L.waitForFunction(() => document.querySelector('#f-confirmed').textContent === '41', null, { timeout: 10000 });
-    check('the sample students mark themselves in the photo; two do not', await L.textContent('#k-waiting') === '2');
+    check('the sample students mark themselves in the photo; two do not (under the photo\'s number)',
+        await L.textContent('#k-confirmed') === '41' && /(^|\D)2(\D|$)/.test(await L.textContent('#k-waiting')));
     await closePhoto(L);
     await L.click('#quiz-presets button');
     await L.waitForSelector('#quiz-stage:not([hidden]) .qz-bars');
@@ -872,7 +925,7 @@ async function main()
     await L.waitForTimeout(300);
     const place = await L.evaluate(() =>
     {
-        const button = document.querySelector('#attendance-list tr button');
+        const button = document.querySelector('#attendance-list tr.att-row button');
         button.scrollIntoView({ block: 'center' });
         const r = button.getBoundingClientRect();
         return { left: r.left, right: r.right, screen: innerWidth };
@@ -881,7 +934,7 @@ async function main()
     await L.setViewportSize({ width: 1280, height: 900 });
     await L.evaluate(() => window.scrollTo(0, 0));
     await L.click('#demo-class');                     // now it says "remove the sample students"
-    await L.waitForFunction(() => document.querySelectorAll('#attendance-list tr').length === 1);
+    await L.waitForFunction(() => document.querySelectorAll('#attendance-list tr.att-row').length === 1);
     check('one press takes the sample students out of the lesson; the person who signed in stays',
         (await L.textContent('#n-present')).startsWith('1/') && (await L.textContent('#attendance-list')).includes(await L.evaluate((e) =>
         {

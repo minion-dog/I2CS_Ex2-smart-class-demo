@@ -2,7 +2,7 @@
 // pure logic, no browser.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { COURSE, cleanCourseName, cleanRecordingUrl, cleanReview, lessonRows, attendanceTally, landingPage, stillToDo, takingAttendance } from '../js/core/course.js';
+import { COURSE, cleanCourseName, cleanRecordingUrl, cleanReview, lessonRows, attendanceTally, landingPage, stillToDo, takingAttendance, joinTimes } from '../js/core/course.js';
 import { checkPrompt } from '../js/ai/prompts.js';
 
 const H = 3600 * 1000;
@@ -114,4 +114,22 @@ test('TC-CRS-9: a lesson takes attendance only while the lecturer has it open, a
     assert.equal(takingAttendance({ endedAt: 5, attendanceOpen: true }), false, 'the lesson ended');
     assert.equal(takingAttendance({ endedAt: null, attendanceOpen: 'yes' }), false, 'only a real true opens it');
     assert.equal(takingAttendance(null), false);
+});
+
+test('TC-CRS-10: joined is the first time he opened the lesson; registering without opening it joins at that moment; the hand alone does not', () =>
+{
+    const joins = [{ email: 'dana@x.com', at: 1000 }, { email: 'gil@x.com', at: 3000 }, { email: 'dana@x.com', at: 9000 }];
+    const attendance = [
+        { email: 'dana@x.com', status: 'present', scannedAt: 5000 },     // opened at 1000, registered at 5000
+        { email: 'tal@x.com', status: 'present', scannedAt: 6000 },      // registered without opening it first
+        { email: 'avi@x.com', status: 'manual', scannedAt: 7000 }        // marked by hand, never opened it
+    ];
+    const at = joinTimes(joins, attendance);
+    assert.equal(at.get('dana@x.com'), 1000, 'the first time counts');
+    assert.equal(at.get('gil@x.com'), 3000, 'joined and did not register');
+    assert.equal(at.get('tal@x.com'), 6000, 'joined at the moment he registered');
+    assert.equal(at.has('avi@x.com'), false, 'the hand alone is not joining');
+    assert.equal(at.size, 3);
+    assert.equal(joinTimes([], []).size, 0);
+    assert.equal(joinTimes(null, undefined).size, 0);
 });

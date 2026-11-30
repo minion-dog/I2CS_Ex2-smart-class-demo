@@ -106,7 +106,7 @@ Minimum for a pass: items 1 to 3 (attendance is the main feature). Items 4 to 9 
 
 | Risk | How likely | How bad | What we do about it |
 |---|---|---|---|
-| A phone does not read the code in the real room (glare on the board, an old camera, a far seat) | Medium | High: no registration for that student | "Big code for the projector"; + on the phone; and the lecturer adds the student by his name in one tap. A second AI that reviewed our design named this as our weakest point (29 Nov) |
+| A phone does not read the code in the real room (glare on the board, an old camera, a far seat) | Medium | High: no registration for that student | "Full screen" in the code card's corner; + on the phone; and the lecturer adds the student by his name in one tap. A second AI that reviewed our design named this as our weakest point (29 Nov) |
 | No internet in the classroom | Low | High: nothing works | The local server on the lecturer's laptop (plan B), tested with separate devices |
 | The AI service is slow or down in the demo | Medium | Medium: no summary, no check | The numbers and tips of a lesson need no AI; a lesson prepared in advance; the limit of the free tier is 5 checks a student a day |
 | The count of people is wrong (faces looking down, a bag) | High | Low | The lecturer fixes boxes by tapping; a difference of up to 3% is not a mismatch; a person decides |

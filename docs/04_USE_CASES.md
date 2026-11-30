@@ -60,8 +60,8 @@ are explained in the [SRS](03_SRS.md), section 1. Names in "quotes" are the butt
 2. The lesson's **join code** appears: the students open the lesson with their phones' cameras, for questions and quizzes. He teaches.
 3. When he wants attendance (the page suggests the end of the lesson) he presses **"Take attendance"**. Step 1, the class photo, opens: on his phone, in the same page, he presses "Take a photo now" and photographs the class. (On a computer the same button shows the computer's camera in the page; "Upload a photo from this device" takes a picture that was already taken.)
 4. The system counts the people and draws a box on each. He looks, and presses "Save and show to students".
-5. The flickering **attendance code** appears. He presses "Big code for the projector", right under the code: the code fills the screen.
-6. The students register (use case 1). The list "Who registered" fills, and the number "Registered" climbs: "38/40". The screen shows: "✓ Registered 38 · in the photo 38. They match."
+5. The flickering **attendance code** appears. He presses "Full screen", in the top corner of the code card: the code fills the screen.
+6. The students register (use case 1). The list "Who is in the lesson" shows the whole class: who joined (opened the lesson), who registered, who is in the photo; the numbers "Joined" and "Registered" climb: "39/40", "38/40". The screen shows: "✓ Registered 38 · in the photo 38. They match."
 7. He presses "Back" on the big code, and "Close attendance". The students mark themselves in the photo (use case 3). A green box is a student who marked himself; a yellow box is not marked yet.
 8. When the lesson is over he presses "End the lesson" and answers "OK" to "End the lesson? After that nobody can register for it." Registration closes.
 
