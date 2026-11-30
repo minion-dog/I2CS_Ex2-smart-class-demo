@@ -11,8 +11,11 @@ sequenceDiagram
     participant L as Lecturer page
     participant D as Data + rules
     participant S as Student phone
-    L->>D: createSession(title)
-    loop every 5 seconds
+    L->>D: createSession(title, course)
+    Note over L,S: the join code (a plain QR of the site) lets the class in, not registered
+    L->>D: updateSession(lesson, attendanceOpen = true)  [Take attendance, after the photo]
+    D-->>S: attendance is open: "Scan the code"
+    loop every 5 seconds, while attendance is open
         L->>D: publishCode(lesson, new token)
         Note over D: codes are hidden from students
         L->>L: draw the code, 30 pictures a second
@@ -22,7 +25,7 @@ sequenceDiagram
     S->>D: markMe(lesson, token)
     D->>D: on the class list? first time? the token exists and is under 12 s old?
     D-->>S: registered
-    S->>S: "You are registered": the scan button is gone, he may close the site
+    S->>S: "You are registered" pops up, and its button goes to his home page
     D-->>L: the student appears in "Who registered"
     alt a photo of the code
         S->>S: nothing changes between pictures, so nothing is read

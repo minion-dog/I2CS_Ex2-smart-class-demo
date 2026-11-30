@@ -246,4 +246,39 @@ export function notify(text)
     {
         navigator.vibrate([60, 60, 60]);
     }
+    systemNotice(text);
+}
+
+/**
+ * A notification of the phone or the computer (decision 67, 30 Nov 2026: the "notice when the
+ * lesson starts" of our first list). Shown only when the page is not on the screen (the toast is
+ * enough when it is) and the user allowed notifications. It works while the site is open, also
+ * in the background; a site that is closed gets nothing (that needs a push server).
+ * @param {string} text - what happened
+ * @returns {Promise<boolean>} true when a notification was shown
+ */
+export async function systemNotice(text)
+{
+    try
+    {
+        if (!document.hidden || typeof Notification === 'undefined' || Notification.permission !== 'granted')
+        {
+            return false;
+        }
+        const options = { body: text, icon: 'icon.svg', badge: 'icon.svg', tag: 'smartclass', renotify: true, data: { url: location.href } };
+        const reg = navigator.serviceWorker ? await navigator.serviceWorker.getRegistration() : null;
+        if (reg && typeof reg.showNotification === 'function')
+        {
+            await reg.showNotification('SmartClass', options);
+        }
+        else
+        {
+            new Notification('SmartClass', options);       // a browser with no service worker
+        }
+        return true;
+    }
+    catch (e)
+    {
+        return false;                                       // never a reason for the page to fail
+    }
 }

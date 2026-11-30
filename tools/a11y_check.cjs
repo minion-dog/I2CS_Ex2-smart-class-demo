@@ -4,11 +4,13 @@
 // Runs the real pages in demo mode and lets axe-core (the open-source checker that browsers'
 // own tools use) test each screen against the WCAG 2.0, 2.1 and 2.2 rules of levels A and AA
 // that a program can check: contrast, names of buttons and fields, roles, the language of
-// the page, and more. Thirteen screens: the sign-in page on a phone; the lecturer's new lesson,
+// the page, and more. Seventeen screens: the sign-in page on a phone; the lecturer's new lesson,
 // a lesson with its join code, taking attendance (the photo as step 1), a live lesson with a
 // full class, the class photo, the
 // sheet, the class list and the assignments; the student's lesson before and after the scan,
-// "You are registered" and his home page. Each in the light and in the dark look.
+// "You are registered" and his home page; since 30 Nov a student's "I was there" with its note
+// and the request waiting, the lecturer's home with a lit note and the new-course form, and the
+// request in the lesson. Each in the light and in the dark look.
 // The mouse stays where the last click left it, as a person's does (that is how the check
 // found dark writing on dark violet under the mouse, 30 Nov 2026).
 //
@@ -22,6 +24,7 @@ const { chromium } = require('playwright');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { answerQuestions } = require('../web/test/browser/answer.cjs');
 
 const WEB = path.join(__dirname, '..', 'web');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml',
@@ -76,6 +79,10 @@ function serve()
 async function check(page, name, found)
 {
     await page.waitForTimeout(SETTLE_MS);
+    // a toast that fades in or out has, for a moment, any colour between its own and the page's
+    // (found 30 Nov: "1.38" for a toast half gone); as for a person who asked for reduced motion,
+    // the page changes at once while it is checked
+    await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; }' });
     await page.addScriptTag({ path: AXE });
     checked++;
     const violations = await page.evaluate(async (rules) =>
@@ -96,7 +103,7 @@ async function check(page, name, found)
 }
 
 /**
- * Goes through the thirteen screens in one look.
+ * Goes through the seventeen screens in one look.
  * @param {object} browser - Chromium
  * @param {string} base - the site's address
  * @param {'light'|'dark'} look - the phone's light or dark setting (the site follows it)
@@ -106,6 +113,7 @@ async function check(page, name, found)
 async function screens(browser, base, look, found)
 {
     const ctx = await browser.newContext({ viewport: DESKTOP, colorScheme: look });
+    await answerQuestions(ctx);                 // "End the lesson?" is answered yes, as the lecturer would
     const tag = ' (' + look + ')';
     const signIn = await ctx.newPage();
     await signIn.setViewportSize(PHONE);
@@ -160,6 +168,49 @@ async function screens(browser, base, look, found)
     await check(S, 'student: course page, registered' + tag, found);
     await S.click('#tabs button[data-tab="scan"]');
     await check(S, 'student: the lesson now, registered' + tag, found);
+
+    // 30 Nov (decisions 64, 65): a student who missed the code asks; the lecturer's home lights up
+    await L.click('[data-tab="live"]');
+    await L.click('#end-session');
+    await L.waitForSelector('#close-view:not([hidden])');
+    const A = await ctx.newPage();
+    await A.setViewportSize(PHONE);
+    A.on('dialog', (d) => d.accept());
+    await A.goto(base + '/index.html?demo=1');
+    await A.waitForSelector('#demo-student option', { state: 'attached' });
+    const away = await A.evaluate(() =>
+    {
+        const d = JSON.parse(localStorage.getItem('smartclass-demo-v1'));
+        const lessons = Object.values(d.sessions).filter((x) => !x.practice && x.endedAt !== null).sort((a, b) => b.startedAt - a.startedAt);
+        for (const l of lessons)
+        {
+            const came = new Set(Object.keys((d.sub[l.id] || {}).attendance || {}));
+            const r = Object.values(d.roster).find((x) => !x.staff && !came.has(x.email));
+            if (r)
+            {
+                return { email: r.email, sid: l.id };
+            }
+        }
+        return null;
+    });
+    await A.selectOption('#demo-student', away.email);
+    await A.click('#demo-student-go');
+    await A.waitForURL(/student/);
+    await A.click('#lesson-list details.lesson[data-sid="' + away.sid + '"] summary.lesson-head');
+    await A.click('#lesson-list details.lesson[open] .ask-box .ask-open');
+    await check(A, 'student: "I was there" with its note' + tag, found);
+    await A.fill('#lesson-list details.lesson[open] .ask-box textarea', 'I came after the code');
+    await A.click('#lesson-list details.lesson[open] .ask-box .row button:not(.secondary)');
+    await A.waitForSelector('#lesson-list details.lesson[open] .ask-state.waiting');
+    await check(A, 'student: the request waits' + tag, found);
+    await L.click('#close-view');
+    await L.waitForSelector('#past-sessions .feed-card .note-chip.ask.lit');
+    await L.click('#course-new');
+    await check(L, 'lecturer: his home, lit notes, a new course' + tag, found);
+    await L.click('#course-new-cancel');
+    await L.click('#past-sessions .feed-card[data-sid="' + away.sid + '"]');
+    await L.waitForSelector('#asks-card:not([hidden])');
+    await check(L, 'lecturer: a request to be marked, in the lesson' + tag, found);
     await ctx.close();
 }
 

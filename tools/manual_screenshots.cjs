@@ -575,12 +575,76 @@ async function main()
     await S.setViewportSize({ width: 390, height: 1150 });
     await shot(S, '28-student-lesson');
     await S.setViewportSize(PHONE);
+    // decision 65: a student who missed the code asks to be marked, with a note
+    // (a student who is not registered in an ended lesson: the newest such lesson)
+    const absent = await L.evaluate(() =>
+    {
+        const d = JSON.parse(localStorage.getItem('smartclass-demo-v1'));
+        const lessons = Object.values(d.sessions).filter((x) => !x.practice && x.endedAt !== null).sort((a, b) => b.startedAt - a.startedAt);
+        for (const l of lessons)
+        {
+            const came = new Set(Object.keys((d.sub[l.id] || {}).attendance || {}));
+            const r = Object.values(d.roster).find((x) => !x.staff && !came.has(x.email));
+            if (r)
+            {
+                return { email: r.email, sid: l.id };
+            }
+        }
+        return null;
+    });
+    const S3 = await phone(ctx, site.url, absent.email);
+    const card3 = '#lesson-list details.lesson[data-sid="' + absent.sid + '"]';
+    await S3.waitForSelector(card3 + ' summary.lesson-head');
+    await S3.click(card3 + ' summary.lesson-head');
+    await S3.waitForSelector('#lesson-list details.lesson[open] .ask-box .ask-open');
+    await S3.click('#lesson-list details.lesson[open] .ask-box .ask-open');
+    await S3.fill('#lesson-list details.lesson[open] .ask-box textarea', 'הגעתי אחרי שהקוד נסגר, הייתי בכיתה מ-10:20');
+    await S3.click('#lesson-list details.lesson[open] .ask-box .row button:not(.secondary)');
+    await S3.waitForSelector('#lesson-list details.lesson[open] .ask-state.waiting');
+    // in the middle of the screen: at the top, the page's own top bar would cover the card's head
+    await S3.evaluate(() => document.querySelector('#lesson-list details.lesson[open]').scrollIntoView({ block: 'center' }));
+    await S3.waitForTimeout(3500);                      // the "sent" note fades
+    await shot(S3.locator('#lesson-list details.lesson[open]'), '29-student-asks');   // the whole card: its head says "not registered"
+    // the lecturer's home: a card per lesson; the lit note says that a request waits
     await top(L);
     await L.click('#close-view');
-    await L.setViewportSize({ width: 1280, height: 620 });
+    await L.waitForSelector('#past-sessions .feed-card .note-chip.ask.lit');
+    await show(L, '#past-box');
     await L.waitForTimeout(600);
-    await shot(L, '24-earlier-lessons');
-    await L.setViewportSize(DESKTOP);
+    await shot(L.locator('#past-box'), '24-lecturer-home');     // the feed itself (a page's picture began above it)
+    await L.click('#past-sessions .feed-card[data-sid="' + absent.sid + '"]');
+    await L.waitForSelector('#asks-card:not([hidden]) #ask-list .ask-item');
+    await L.waitForTimeout(400);
+    await shot(L.locator('#asks-card'), '30-lecturer-asks');
+    await L.click('#ask-list .ask-actions button:not(.secondary)');
+    await L.waitForSelector('#ask-list .ask-item.done');
+    await top(L);
+    await L.click('#close-view');
+    // more time for an assignment: the student asks, the lecturer gives him his own deadline
+    await S3.click('.hw-card .ask-box .ask-open');
+    await S3.fill('.hw-card .ask-box textarea', 'הייתי במילואים השבוע');
+    await S3.click('.hw-card .ask-box .row button:not(.secondary)');
+    await S3.waitForSelector('.hw-card .ask-state.waiting');
+    await L.click('[data-tab="assignments"]');
+    await L.waitForSelector('#a-list .note-chip.ask.lit');
+    await L.click('#a-list .note-chip.ask');
+    await L.waitForSelector('#ext-box:not([hidden]) #ext-list .ask-item');
+    await L.waitForTimeout(400);
+    await shot(L.locator('#ext-box'), '31-lecturer-more-time');
+    await L.click('#ext-list .ask-actions button:not(.secondary)');
+    await S3.waitForSelector('.hw-card .ask-state.ok');
+    await show(S3, '.hw-card');
+    await S3.waitForTimeout(3500);
+    await shot(S3, '32-student-more-time');
+    await S3.close();
+    // several courses (decision 64): the course bar, with the new course's name typed
+    await top(L);
+    await L.click('[data-tab="live"]');
+    await L.click('#course-new');
+    await L.fill('#course-new-name', 'אלגברה ליניארית 1');
+    await L.waitForTimeout(300);
+    await shot(L.locator('#course-bar'), '33-course-bar');
+    await L.click('#course-new-cancel');
     await L.click('[data-tab="sheet"]');
     await L.waitForSelector('#sheet-table tfoot tr');
     // the picture shows the first 8 students only (the manual says so); the check rows are under them

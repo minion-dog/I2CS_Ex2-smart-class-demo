@@ -43,7 +43,7 @@ a summary and report of the recorded lesson, and a homework check before submitt
 
 | ID | The system shall… | Pri | Tested by |
 |---|---|---|---|
-| A-1 | start a lesson with one button and show the code on the lecturer's screen; with one more button show the code on the whole screen, as high as the screen. | C | browser (attendance: the code's size is measured) |
+| A-1 | start a lesson with one button and show its code on the lecturer's screen; with one more button, right under the code, show the code on the whole screen, as high as the screen, with a "Back" button. | C | browser (attendance: the code's size is measured) |
 | A-2 | change the code every **5 seconds**; accept only the current code and the one before it (about 10 seconds). | C | TC-PL-4, TC-SRV-12 |
 | A-3 | register **nobody** from a photo, a screenshot or a merged photo of the code. | C | TC-QR-2, 3, 4, 7, 8; browser (a photo registers nobody) |
 | A-4 | read the code with the phone's camera within **2 seconds** when the phone is held steady or shaking, and within **3 seconds** from the back of the room with zoom. | C | TC-QR-5, 6, 10, 11; phones |
@@ -64,13 +64,15 @@ a summary and report of the recorded lesson, and a homework check before submitt
 | A-19 | tell a registered student in one line where he stands and what is left, and never hold him: after the scan, and after each action in the photo (marked himself, asked for a box, "I am not in the photo"), the photo closes and he may leave the site. | C | TC-FACE-13; browser; two devices |
 | A-20 | keep **one lesson open** at a time: starting a lesson ends the one before it; a lecturer who opens the site on a lesson that is open for more than **20 minutes** is asked whether it is the same lesson; a lesson open for **6 hours** is closed by itself. | I | TC-SCH-5, 6; browser (a lesson left open) |
 | A-21 | let the lecturer choose a **gentle flicker** for the code (black squares on a dark grey ground instead of black and white: a step of 6.5% of white, so no flash by WCAG 2.3.1, and a dark screen), kept on his computer; black and white unless he chooses. The scanner reads both by itself (the earlier blue and yellow codes too), also when the lecturer switches during a scan. A minute after the gentle code went on the board, if fewer than a third of the class registered, offer the strong code with one button under the code. | N | TC-QR-13, 14, 16, 17, 18; browser |
-| A-27 | show the anti-cheat: under the code, what a registration is, and a button that freezes one frame of the board and ten frames joined and shows that a normal QR reader finds no code in either; the registered student sees one line of what was checked. | I | TC-QR-19; browser |
-| A-28 | show a student who is registered in the open lesson a **live ticket**: the lesson's colour and shape (the same on every phone of the lesson, another in another lesson), their name in words, a clock with seconds that runs, and stripes that move; let the lecturer put the same ticket on the board ("Ticket check"), with the number registered, for the class to hold up its phones. Store nothing new. | N | TC-TK-1..3; browser (lessons) |
+| A-27 | tell the registered student in one line what was checked (his Google account, the live code, one phone per student; "added by the lecturer" when added by hand). (The board's photo test, one frame and ten joined, is shown in the presentation since 30 Nov, decision 60.) | I | TC-QR-19; browser |
 | A-22 | register **one student per phone in a lesson**: refuse a second account that scans from a phone that already registered another student in this lesson, and say why; free the phone when the lecturer removes the student; never refuse a scan because the check could not be made in 1.5 s. | I | TC-STF-4..7; the real store's story (emulator) |
 | A-23 | let the lecturer add, in the lesson, a **new student who is not on the class list** by his name and the e-mail of his Google account: one press puts him on the class list and marks him present; he can be taken out of the lesson and off the list right there. | C | browser (attendance) |
 | A-24 | let an account that is not on the class list **ask to join**; show the request to the lecturer on every tab with the name and e-mail from Google; one press adds the student to the class list, and the student's page goes on by itself; after a refusal the account may ask again. | I | TC-STF-8; the real store's story; real mode in browsers |
 | A-25 | show the class photo to the lecturer as a **pop-up** opened by "The class photo": closing it keeps boxes that were not saved and says so on the button; saving closes it; while it is closed the button says how many in the photo marked themselves and counts the students who wait for a box. | I | browser (course page suite, two devices, phone screen) |
 | A-26 | take a student to his **course page** as soon as he is registered and the lesson needs nothing more from him; open the site on "The lesson now" only while an open lesson still needs him (not registered, or the class photo waits for him); on the course page, say in one line with one button when the class photo waits for him. | C | TC-CRS-5; browser (course page suite, lessons, two devices) |
+| A-29 | run a lesson in **two steps**: from its start a plain **join code** (any phone camera opens the site) lets the class in for questions and quizzes without registering; **"Take attendance"**, when the lecturer chooses, opens the class photo as step 1 (it may be skipped) and then the flickering attendance code, until "Close attendance". A scan registers only while attendance is open. | C | TC-CRS-9; browser (lessons: the join code, the student who is in before attendance, the photo step) |
+| A-30 | tell a student that he is registered in a **pop-up** (the lesson and the time) whose button takes him to his home page. | I | browser (lessons, course page suite, two devices) |
+| A-31 | let a student who is not registered in a lesson, and cannot scan into it (the lesson ended, or its attendance was taken and closed), **ask to be marked, with a note**; show the request to the lecturer in that lesson, with yes (marked by hand) or no; light the lesson's card on the lecturer's home page until he answers; tell the student where his request stands. | I | TC-REQ-1, 2, 4; the real store's story (emulator); browser (course page suite) |
 
 ### 3.2 Comments
 
@@ -102,7 +104,7 @@ a summary and report of the recorded lesson, and a homework check before submitt
 | R-1 | accept the transcript file of a recorded lesson (`.vtt`, `.srt`, `.txt`, up to 3 MB) from Zoom, Meet or Teams. | C | TC-TRN-1..4 |
 | R-2 | show within **1 second**, with no AI: minutes, words per minute, filler words per minute, repeated words per minute, and up to 4 tips from fixed limits (fast: over 150 words a minute; slow: under 80; fillers: over 3 a minute). | C | TC-TRN-5, 6; measured: 3–15 ms on nine real lessons of 76–94 minutes |
 | R-3 | write a **summary for the students** with the times of the chapters, short enough to read in two minutes; when the lesson has public comments, answer the students' questions from the lesson and list the ones it did not answer (no name, no private comment, no ID, e-mail or phone). | C | TC-AI-1, 9; live run with the real AI |
-| R-4 | write a **report for the lecturer** on one screen: summary, what went well, what to improve, unclear moments (with the time), things promised and not done (with the time), language. At most 3 lines in each part. | C | TC-AI-8; TC-TRN-8 |
+| R-4 | write a **report for the lecturer** on one screen, in a warm tone (what went well first; every point to improve as a suggestion, never as a failure): summary, what went well, what to improve, unclear moments (with the time), things promised and not done (with the time), language. At most 3 lines in each part. | C | TC-AI-8; TC-TRN-8 |
 | R-5 | show the report to the lecturer only. | C | TC-SRV-21; rules; browser |
 | R-6 | never store a speaker's name: the stored text says "Speaker 1", "Speaker 2". | I | TC-TRN-7; browser |
 | R-7 | still show the numbers and the tips when the AI is not connected or fails. | I | browser (recorded lesson) |
@@ -127,6 +129,7 @@ a summary and report of the recorded lesson, and a homework check before submitt
 | H-7 | accept a submission (link and/or text files, up to 500 KB and 20 files); take the time from the server's clock; show "on time" or "late by…"; allow submitting again. | C | TC-HW-2, 3; TC-SRV-6, 18 |
 | H-8 | show the lecturer who submitted, when, who did not, and the link. | C | TC-HW-7; browser |
 | H-9 | let the lecturer write a grade and a sentence of feedback that the student sees. | N | TC-SRV-18 |
+| H-13 | let a student **ask for more time, with a note**; light the assignment's row for the lecturer until he answers; a yes gives that student **his own later deadline**, which "on time / late" then follows on the student's card and in the lecturer's list. | I | TC-REQ-3; the real store's story (emulator); browser (course page suite) |
 
 ### 3.6 General
 
@@ -146,7 +149,11 @@ a summary and report of the recorded lesson, and a homework check before submitt
 | G-12 | show on the page, in words, what the server refused or could not do (a phone has no console). | I | browser (the real sign-in page, no connection) |
 | G-13 | ask "are you sure?" in a box of the page, never with the browser's own pop-up, so that a browser that blocks pop-ups still asks (and the action is still possible). | C | browser (a pop-up counts as an error; "Cancel" keeps the lesson) |
 | G-14 | let the lecturer name the course once; show the name on top of every student's course page. | N | TC-CRS-1; TC-SRV-24; the real store's story (emulator); browser |
-| G-15 | pass the WCAG 2.2 rules of levels A and AA that a program can check (the contrast of every text, the names of buttons and fields, roles, the page's language) on the main screens of the lecturer and the student, in the light and in the dark look. | I | `tools/a11y_check.cjs` (24 screens) |
+| G-15 | pass the WCAG 2.2 rules of levels A and AA that a program can check (the contrast of every text, the names of buttons and fields, roles, the page's language) on the main screens of the lecturer and the student, in the light and in the dark look. | I | `tools/a11y_check.cjs` |
+| G-16 | let a lecturer teach **several courses**: his page works in one course at a time (its lessons, assignments, class list, timetable and name), shows which, and makes a new one; saving one course's class list never changes another's; a student in several courses picks the one his home page shows, and gets the open lesson of any of them. Everything from before is the first course. | I | TC-MCR-1..3; TC-SCP-1..4; the real store's story (emulator); browser (course page suite) |
+| G-17 | open the lecturer's page on **one feed of his lessons**: a card per lesson, newest first, with lit notes for requests to answer, new questions and new private notes, and whether the summary is ready; one tap opens the lesson. | I | TC-REQ-4; browser (course page suite) |
+| G-18 | let one account enter as a lecturer or as a student, with a switch in the top bar; a lecturer who is not on the class list is added to it first, after he agrees. | N | by hand on the real site |
+| G-19 | after the user allowed it once (one line on the home page: "Turn on" or "Not now"), show a **notification of the device** when the page is not on the screen: a lesson started, attendance is open, a new class photo, a grade, a quiz; for the lecturer, a new request; a tap brings the site forward. | N | browser (course page suite: the lecturer's hidden page) |
 
 ## 4. What is stored
 
@@ -161,7 +168,9 @@ a summary and report of the recorded lesson, and a homework check before submitt
 | Polls and answers | Lecturer; a student sees his own answer | Kept |
 | Transcript (no names) and summary | Lecturer, students | Kept |
 | A lesson's recording link (no video is kept by the site) | Lecturer, students | Kept |
-| The course's name | Lecturer, students | The lecturer changes it |
+| The course's name, the names of the other courses | Lecturer, students | The lecturer changes it |
+| Which courses a student is in (on his class-list entry) | Lecturer; a student reads his own entry | The lecturer changes the list |
+| A request with a note (to be marked in a lesson; more time for an assignment) and its answer | Lecturer; a student sees his own | Kept |
 | The lecturer's report | Lecturer only | Kept |
 | Assignment PDF, deadline | Lecturer, students | Kept |
 | Submission (link, files, one PDF), grade, feedback | Lecturer; a student sees his own | Kept |
@@ -175,7 +184,7 @@ The reason for every change is in the [decision log](11_DECISIONS.md).
 
 | Our first list said | Now | Requirement / decision |
 |---|---|---|
-| 1. A lesson starts by itself at its time; a notice when it starts | The lesson opens by itself at the time the lecturer typed. No notice is sent: a student's open page moves to the new lesson by itself | A-17 |
+| 1. A lesson starts by itself at its time; a notice when it starts | The lesson opens by itself at the time the lecturer typed. A student's open page moves to the new lesson by itself, and since 30 Nov the device shows a notification when the site is open behind other apps; a closed site gets none | A-17, G-19 |
 | 2. The lecturer signs in with a name and a password; students with the university e-mail, only if on the list | Changed: nobody types a password; everybody signs in with the Google account of the device; only e-mails on the class list enter | A-5; decisions 2, 3 |
 | 3. The lecturer sees the list, the code, comments as they come, who is present; marks a student by hand; adds and removes students | Kept. Marking by hand is by the student's name. "Who joined by Zoom" is out | A-14, A-15, C-1; decision 5 |
 | 4. Comments: for everyone or for the lecturer only, with a name or without, also on past lessons; the lecturer can write too | Kept. Added: "only after the lesson", and an Excel file | C-1 … C-5 |
@@ -191,11 +200,11 @@ The reason for every change is in the [decision log](11_DECISIONS.md).
 
 | The sheet asks for | Requirements |
 |---|---|
-| 1. Automatic attendance and evaluation, online/offline spreadsheet | A-1 … A-28 |
+| 1. Automatic attendance and evaluation, online/offline spreadsheet | A-1 … A-31 (A-28 was taken out) |
 | 2. Comments and suggestions, real time or offline | C-1 … C-7 |
 | 3. On-the-spot polls (KISS) | P-1 … P-6 |
 | 4. ML summary for the class video (Zoom, Meet, Classroom) | R-1 … R-11 |
-| 5. Deep LLM review of homework, with comparison to other students | H-1 … H-12 |
+| 5. Deep LLM review of homework, with comparison to other students | H-1 … H-13 |
 | "It should work in this class, in a real demo" | G-1, G-5, G-7; [demo script](10_DEMO_SCRIPT.md) |
 | "A simple smartphone app (web-based)" | G-1, §2 |
 | "No need to integrate with Moodle, Zoom" | Scope of Work §3; A-15 reads a file, R-1 reads a file |

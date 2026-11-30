@@ -9,20 +9,35 @@ All names are the names in the source.
 ```mermaid
 classDiagram
     direction LR
+    class Course {
+        id
+        name
+    }
     class Student {
         email
         first
         last
         id
+        courses
     }
     class Lesson {
         id
         title
+        course
         startedAt
         endedAt
+        attendanceOpen
         commentsLive
         summary
         headcount: v, count, inPerson, confirmed, notFound
+    }
+    class Request {
+        email
+        name
+        note
+        status: pending, ok or no
+        until
+        at
     }
     class Code {
         token
@@ -67,6 +82,7 @@ classDiagram
     }
     class Assignment {
         title
+        course
         requirements
         dueAt
         pdf
@@ -94,15 +110,21 @@ classDiagram
     Assignment "1" *-- "many" Submission
     Assignment "1" *-- "many" ClassSentence : anonymous
     Student "1" --> "many" Submission
+    Course "1" o-- "many" Lesson
+    Course "1" o-- "many" Assignment
+    Student "many" --> "many" Course
+    Lesson "1" *-- "many" Request : I was there
+    Assignment "1" *-- "many" Request : more time
 ```
 
 - `Registration.face` and `photoV` say which box the student marked on which photo. A week after the lesson the photo is gone, so they only say "he marked himself".
 - `Lesson.headcount` is what stays of the photo: numbers. `Lesson.photoUntil` is the day the photo is deleted (the lesson's end + 7 days).
+- A lesson, an assignment or a student with no `course` belongs to the first course, `main` (everything from before 30 Nov); its name stays in `config/course`. A `Request` is one per student: `asks/{e-mail}` under a lesson, `extensions/{e-mail}` under an assignment; `until` is the student's own deadline when the lecturer gave more time.
 - A student's homework check is not in the diagram: it is kept on his own device.
 
 ## 2. The data layer
 
-One interface, three stores. `store.js` picks one by the address of the page.
+One interface, three stores. `store.js` picks one by the address of the page (Strategy), and wraps it in `scopeToCourse` (Decorator, since 30 Nov): the same methods, seen through one course at a time.
 
 ```mermaid
 classDiagram
@@ -157,15 +179,29 @@ classDiagram
         demoMode()
         lanMode()
     }
+    class CourseScope {
+        <<decorator>>
+        course
+        canCourses
+        canAsk
+        watchCourses(cb)
+        listRoster()
+        saveRoster(entries)
+        createSession(title)
+        watchSessions(cb)
+    }
     Store <|.. FirebaseStore
     Store <|.. FakeStore
     FakeStore <|-- LanStore
-    store_js ..> Store : returns one
+    Store <|.. CourseScope
+    CourseScope o-- Store : wraps one
+    store_js ..> CourseScope : returns
 ```
 
 - `FirebaseStore` talks to Firestore; `firestore.rules` decides what is allowed.
 - `LanStore` sends every change as one action to `server.py`, which checks it and answers with this user's view.
 - `FakeStore` keeps everything in the browser. It makes the same checks, so the pages behave the same.
+- `CourseScope` (data/course-scope.js) is the course a page works in: the lecturer's lessons, assignments, class list and lecture times are his course's; a student's are those of all his courses. Every other call goes to the store unchanged, so no page and no store had to change for several courses.
 - The full list of calls is in [components](05_COMPONENTS.md), section 2.
 
 ## 3. The code on the board
@@ -244,9 +280,11 @@ Plain functions, no screen and no network. Each is tested with no browser.
 | `core/archive.js` | `buildArchive`, `csv`, `safeName` | TC-ZIP-1, 2, 4 |
 | `core/schedule.js` | `cleanSlots`, `dueSlot`, `newlyOpened`, `openLesson`, `lessonsToEnd`, `askIfSame` | TC-SCH-1 … 6 |
 | `core/reactions.js` | `cleanEmojis`, `tally`, `byLikes` | TC-RX-1 … 4 |
-| `core/ticket.js` | `lessonTicket`, `ticketClock` | TC-TK-1 … 3 |
 | `core/staff.js`, `core/signin.js` | `cleanEmail`, `lecturerRows`, `phoneId`, `phoneState`, `joinStep`, `authErrorKey` | TC-STF-1 … 8; TC-SGN-1, 2 |
-| `core/course.js` | `cleanCourseName`, `cleanRecordingUrl`, `cleanReview`, `lessonRows`, `attendanceTally`, `landingPage`, `stillToDo` | TC-CRS-1 … 8 |
+| `core/course.js` | `cleanCourseName`, `cleanRecordingUrl`, `cleanReview`, `lessonRows`, `attendanceTally`, `landingPage`, `stillToDo`, `takingAttendance` | TC-CRS-1 … 9 |
+| `core/courses.js` | `courseOf`, `coursesOf`, `inCourse`, `mergeRoster`, `pickCourse` | TC-MCR-1 … 3 |
+| `data/course-scope.js` | `scopeToCourse` (a Decorator over the store: one course at a time), `savedCourse`, `rememberCourse` | TC-SCP-1 … 4 |
+| `core/requests.js` | `cleanNote`, `askState`, `canAskAttendance`, `withPersonalDue`, `suggestedDue`, `lessonNotes`, `waitingFirst` | TC-REQ-1 … 4 |
 | `core/privacy.js` | `israeliIdValid`, `stripPersonal`, `removedCount`, `addRemoved` (idea: Maayan Cohen) | TC-PRV-1 … 8 |
 | `ai/prompts.js` | `summaryPrompt`, `lessonQuestions`, `coachPrompt`, `checkPrompt`, `pickRepoFiles` | TC-AI-1 … 9 |
 | `worker/src/index.js` | `handle` | TC-WRK-1 … 7 |

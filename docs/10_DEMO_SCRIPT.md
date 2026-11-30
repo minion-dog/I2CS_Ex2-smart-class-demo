@@ -1,7 +1,8 @@
 # Demo in class: 5 minutes
 
 Rule of the demo: **show first, talk while it runs.** One of us operates the computer, the other explains
-what the class is seeing. Four slides only; the rest is the live system.
+what the class is seeing. Five slides only; the rest is the live system.
+The presentation is on 15 Dec 2026 (moved from 8 Dec).
 
 ## 1. Before the lesson
 
@@ -18,30 +19,30 @@ what the class is seeing. Four slides only; the rest is the live system.
 
 | Time | On the screen | What we say while it runs |
 |---|---|---|
-| 0:00 | **Slide 1:** the name, one line, a QR to the site | "SmartClass is one site for the lesson. We start with attendance, with you, now." |
-| 0:15 | "Start lesson" → "Big code for the projector". The volunteers scan. Their phones say "You are registered" and move to their course page by themselves. Names appear in "Who registered". Then "What does a photo of the code show?": one frame and ten joined, "✗ A normal QR reader found no code" under each. | "The code flickers thirty times a second. Every single picture of it is random dots, so a photo sent to a friend at home shows nothing; here is a normal QR reader trying, now. The phone films it for a second and reads what changes. The code itself is replaced every five seconds." |
-| 0:45 | On the phone: "The class photo" opens its pop-up → "Take a photo now" → the boxes → "Save and show to students"; the pop-up closes. The line "Registered 5 · in the photo 5. They match." appears large at the top of the board's page (or the mismatch in red). | "We count people; we do not recognise faces. The lecturer sees two numbers: who registered, and how many are really in the room." |
-| 1:15 | On their course pages: "The class photo is waiting for you" → they tap themselves and are back on the course page. The button on the board counts who marked. | "Each student marks himself, one tap, and he is back on his course page: his attendance, every lesson's recording, summary and transcript, and the assignments. One student per box. The photo is kept one week for appeals and then deleted; only the numbers stay." |
-| 1:35 | "Ticket check" among the shortcuts: the lesson's ticket, big on the board (for example a yellow star and a clock), and "Registered in this lesson: 5". The volunteers hold up their phones. | "And at any moment of the lesson: every registered phone shows today's colour and shape, and its clock runs. A screenshot stands still; one from last week has another colour. Nothing is saved: it is a check by eye." |
-| 1:45 | A volunteer writes "I did not understand anything", anonymous. It appears on the board. | "For the student who will not raise a hand. The lecturer can also ask for comments only after the lesson, and gets them as Excel." |
-| 2:10 | One tap on "Did you understand?". Buttons on the phones, bars on the board. | "One tap. It closes by itself after two minutes." |
-| 2:40 | "Upload a transcript": the file of our 3-minute recording. Four numbers appear at once. Then "Summary for students", then "Report for the lecturer". | "This is the text file Zoom saves next to a recording. Pace and filler words are counted here, with no AI, so they are the same every time. The summary is for the students. The report is for the lecturer only: what was not clear, what he promised and did not do." |
-| 3:30 | A student's course page: the assignment, our repository link, "Submit and get the AI review". The list: met, partly, missing, and the line of what was taken out before the AI read it. | "The lecturer only uploads a PDF and a date, as today. Every submission gets the AI's review, kept for the student only: what is missing, compared with the class with no names. Before the work reaches the AI, the student's ID number, e-mail, phone and name are taken out; that idea is Maayan Cohen's, from our class. Five a day, and never a grade." |
-| 4:20 | "Attendance sheet": the rows, and under them registered / in the photo / mismatch. "Download XLSX". Then "End the lesson". | "This is what the lecturer keeps: an Excel sheet, and the lessons where the numbers did not match." |
-| 4:40 | **Slide 2:** the block diagram. **Slide 3:** the numbers of the tests. **Slide 4:** QR to GitHub. | "One website, logic apart from the pages, three places for the data. 141 and 23 tests, forty automatic students, a whole day on separate devices, and Firebase's own rules run on Google's emulator on every push: 236 checks. Twenty-seven planted bugs caught. Everything is in the repository." |
+| 0:00 | **Slide 1:** the name, one line, a QR to the site | "SmartClass is one site for the lesson. We start a lesson now, with you." |
+| 0:15 | "Start lesson": the lesson's **join code** on the board. The volunteers open it with their phones' own cameras: they are in the lesson, not registered yet. A volunteer writes "I did not understand anything", anonymous: it appears on the board. One tap on "Did you understand?": buttons on the phones, bars on the board. | "A lesson has two steps. First the class joins, for questions and quizzes, with a plain QR any camera opens. The question is for the student who will not raise a hand; the poll is one tap and closes by itself." |
+| 1:05 | "Take attendance": step 1, the class photo. On the phone: "Take a photo now" → the boxes → "Save and show to students". | "We count people; we do not recognise faces. The lecturer takes attendance when he chooses, usually at the end: whoever left early is not in the photo and never sees the code." |
+| 1:30 | The flickering **attendance code**; "Big code for the projector", right under it. The volunteers scan: "You are registered" pops up on each phone, and its button takes them home. "Registered 5 · in the photo 5. They match." stands large on the board. "Back", "Close attendance". | "The code flickers thirty times a second. Every single picture of it is random dots; our scanner reads only what changes between many live pictures." |
+| 2:00 | **Slide 2:** "A photo of the code registers nobody": one photo and ten joined, and a normal QR reader finds no code in either. | "So a photo sent to a friend at home shows nothing, and every registration is a student's own Google account, the live code, and one phone per student." |
+| 2:15 | On their home pages: "The class photo is waiting for you" → they tap themselves. One volunteer, who "came after the code", opens the lesson's card: "I was there – ask to be marked", with a note. On the lecturer's home, the lesson's card lights up: "🙋 Attendance requests: 1" → open → "Approve". | "Each student marks himself, one tap. A student who missed the code asks with a note instead of an e-mail; the lesson's card lights up until the lecturer answers. A person decides." |
+| 2:55 | "Upload a transcript": the file of our 3-minute recording. Four numbers appear at once. Then "Summary for students", then "Report for the lecturer". | "This is the text file Zoom saves next to a recording. Pace and filler words are counted here, with no AI. The summary is for the students; the report is for the lecturer only, and it is gentle: what went well first, then suggestions." |
+| 3:40 | A student's home page: the assignment, our repository link, "Submit and get the AI review". The list: met, partly, missing, and the line of what was taken out before the AI read it. "Ask for more time" is on the same card. | "The lecturer only uploads a PDF and a date. Every submission gets the AI's review, kept for the student only. Before the work reaches the AI, the student's ID number, e-mail, phone and name are taken out; that idea is Maayan Cohen's, from our class. A student who needs more time asks with a note, and gets his own deadline." |
+| 4:20 | "Attendance sheet": the rows, and under them registered / in the photo / mismatch. "Download XLSX". The course bar on top: "+ New course". Then "End the lesson". | "This is what the lecturer keeps: an Excel sheet, and the lessons where the numbers did not match. A lecturer who teaches several courses switches here." |
+| 4:40 | **Slide 3:** the block diagram. **Slide 4:** the numbers of the tests. **Slide 5:** QR to GitHub. | "One website, logic apart from the pages, three places for the data, seen through one course at a time. The tests run in one command, and Firebase's own rules run on Google's emulator on every push. Everything is in the repository." |
 
 Waiting for the AI (about 10 s for the summary, 25 s for the check) is talking time. If it takes longer, open the lesson "backup".
 
-## 3. The four slides
+## 3. The five slides
 
 The slides are one page in the repository: [docs/slides](slides/index.html), in Hebrew. On the live site:
 `https://minion-dog.github.io/I2CS_Ex2-smart-class-demo/docs/slides/` (the keys → and ←, or a presentation remote).
-With no internet: [SmartClass_slides.pdf](slides/SmartClass_slides.pdf), the same four slides.
+With no internet: [SmartClass_slides.pdf](slides/SmartClass_slides.pdf), the same five slides.
 
 1. **SmartClass**: one line ("one site for the lesson: attendance, comments, polls, lesson report, homework check"), our names, a QR to the site.
-2. **How it is built**: the block diagram of [05_COMPONENTS.md](05_COMPONENTS.md).
-3. **How we know it works**: 141 + 23 tests · 40 automatic students · lessons in a real browser (82 checks) · the course page and the AI's review (31 checks) · one day on separate devices (19 checks) · the real store and Firebase's rules on Google's emulator (236 checks) · 27 planted bugs caught · a photo never registers.
-4. **Questions**: a QR to the repository.
+2. **A photo of the code registers nobody**: one photo and ten joined, and a normal QR reader finds no code in either; why the code flickers; what a registration is; the gentle flicker. (Until 30 Nov this was on the board's page; Maor: "add that to the presentation, not to the web itself".)
+3. **How it is built**: the block diagram of [05_COMPONENTS.md](05_COMPONENTS.md).
+4. **How we know it works**: 150 + 23 tests · 40 automatic students · lessons in a real browser (84 checks) · the home pages, the AI's review, requests and courses (48 checks) · one day on separate devices (19 checks) · the real store and Firebase's rules on Google's emulator (264 checks) · 30 planted bugs caught · a photo never registers.
+5. **Questions**: a QR to the repository.
 
 ## 4. If something fails
 
@@ -62,8 +63,10 @@ With no internet: [SmartClass_slides.pdf](slides/SmartClass_slides.pdf), the sam
 | Why does every student mark himself in every lesson? You said only on a mismatch. | A count says how many, not who. One tap while the lecturer teaches, and the lecturer starts nothing. It is our decision; the cost is that tap. |
 | Do you keep our pictures? | For one week only, for appeals ("I was there"); then the photo is deleted by itself and four numbers stay. The lecturer can delete it at once. It is never exported. |
 | Is that face recognition? | No. The finder draws boxes on people so they can be counted. It does not know who anybody is; each student says which box is his. |
-| Can a student hold up a friend's screenshot of a ticket? | Press "Ticket check": every registered phone shows the lesson's colour and shape, and a clock that runs. A screenshot stands still, and one from another lesson has another colour. Nothing is stored; it is a check by eye, like a ticket inspector's. |
-| How do we know a photo does not work? | Press "What does a photo of the code show?" under the code: one frame and ten frames joined, and a normal QR reader finds no code in either, on the screen in front of everyone. |
+| How do we know a photo does not work? | Slide 2: one frame and ten frames joined, made by the site from its own code, and a normal QR reader (trying dark-on-light and light-on-dark) finds no code in either. The same test runs on every push (TC-QR-19). |
+| I came after the code / I was on reserve duty. | Open the lesson's card on your home page: "I was there – ask to be marked", with a note. The lecturer sees it lit on his home page and approves it. |
+| I need more time for an assignment. | "Ask for more time" on the assignment's card, with a note. A yes gives you your own deadline; the rest of the class keeps theirs. |
+| Can a lecturer teach two courses? | Yes: the course bar on top of his page, "+ New course". Each course has its own lessons, assignments and class list; a student in both picks the course with a chip. |
 | The flicker hurts the eyes. | It is on the board for the attendance minute only, and the lecturer has a "gentle flicker" switch: black squares on a dark grey ground instead of black and white. The screen sends 3% of white's light and the step is 6.5% of white, so it is not a flash (WCAG 2.3.1). If few students register with it after a minute, the board offers the strong code in one tap. Our first switch was grey on white: real phones did not read it, because a phone over-exposes a bright screen and the grey turns white. Then two soft colours (yellow, then blue): a real phone saw each pair as one flat colour, because its camera smooths small differences of colour. Brightness is what a phone sees best. A student who should not look at any flicker tells the lecturer and is added by hand. |
 | No internet on my phone? | The phone says at once that the scan was not registered. The student tells the lecturer, who adds him by hand: a list of names, one tap. |
 | Do I have to stay on the site after scanning? | No. "You are registered" is final. Marking yourself in the photo can wait, up to a week. |

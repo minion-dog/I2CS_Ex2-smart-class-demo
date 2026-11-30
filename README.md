@@ -30,15 +30,25 @@ One website. It opens from a link on any phone or computer; nothing is installed
 | 4 | **Recorded lesson** | From the text file that Zoom saves with a recording: a short summary for the students and a one-screen report for the lecturer. The lecturer pastes the recording's link; the student finds every lesson's recording, summary and transcript on his course page. |
 | 5 | **Homework review** | Every submission gets the AI's review: what is met and what is missing, compared with the class. It is kept for the student only, and his ID number, e-mail, phone and name are taken out of the work before the AI reads it (an idea of Maayan Cohen, a classmate). No grade. |
 
-After the scan, the student lands on **his course page**: his attendance in every lesson, the lessons with
-their recordings and summaries, and the assignments. The class photo opens on the lecturer's page as a pop-up.
+A lesson has two steps: a plain **join code** lets the class in from the start (questions, quizzes), and
+**"Take attendance"**, when the lecturer chooses, takes the class photo and then shows the flickering code.
+When a student is registered, **"You are registered" pops up** and takes him to **his home page**: his
+attendance in every lesson, the lessons with their recordings and summaries, and the assignments.
+
+The lecturer's page opens on **one feed of his lessons**: a card per lesson with **notes that light up** when
+something waits there (a student asked to be marked, new questions, new private notes). A student who
+missed the code asks **"I was there – mark me"** with a note, and asks for **more time** on an assignment the
+same way; a yes marks him by hand, or gives him his own deadline. A lecturer may teach **several courses**
+(a course bar on top of his page), and one account can switch between the lecturer's and the student's side.
+After one "Turn on" on the home page, a lesson that starts or a request that waits also shows as a notification
+of the phone or computer while the site is open behind other apps.
 
 The rule of every screen: **one clear next step**. A lecturer starts a lesson with one button and adds a
 student by his name. A student is done after one scan and may close the site, or read his course page.
 
 ## Scope
 
-Who uses it: one lecturer (or teacher) and the students of one course, in a physical lesson.
+Who uses it: a lecturer (or teacher) and the students of his courses, in a physical lesson.
 
 | In (we build it) | Out (we do not build it) |
 |---|---|
@@ -49,7 +59,7 @@ Who uses it: one lecturer (or teacher) and the students of one course, in a phys
 | A summary and a report from a recorded lesson's text file, or a short recording | Working on long video files |
 | A homework review for the **student**, on every submission and kept for him, with no grade, compared with the class; personal details taken out before the AI | A grade from the computer; a grading table (rubric); a batch check of a whole class's repositories for the checker |
 | A link to each lesson's recording | Keeping video or audio files (the free plan has no file storage) |
-| One course; Hebrew with an English switch; free services only | Several courses and lecturers; anything that costs money; notices sent to the phone (an open page updates by itself) |
+| Several courses for a lecturer (a course bar); Hebrew with an English switch; free services only | Groups inside a course; anything that costs money; notices sent to the phone (an open page updates by itself) |
 
 What success means, the steps on the way and the risks: [Scope of Work](docs/02_SOW.md).
 
@@ -69,7 +79,7 @@ his phone, and one class is shared by every phone. To look around **without an a
 | Real phones that scan a real screen | The local server: double-click `Start LAN Server.bat` (needs Python 3). Steps: [setup guide](docs/SETUP_HE.md), part 2 |
 | Your own copy of the real course (your Firebase project, AI) | [Setup guide](docs/SETUP_HE.md), part 3 |
 
-A guided tour with 27 pictures: the [teacher's manual](docs/MANUAL_HE.md) (Hebrew).
+A guided tour with 41 pictures: the [teacher's manual](docs/MANUAL_HE.md) (Hebrew).
 
 <img src="docs/qr/smartclass-site-qr.png" alt="QR code to the SmartClass site" width="160">
 
@@ -95,19 +105,13 @@ the code.
 | From far (a simulated 720p camera, with zoom) | readable at 10% of the picture's height |
 | Through a Zoom call (a real test) | not readable |
 
-**The class can see it.** Under the code, **"What does a photo of the code show?"** freezes one frame of the board
-and ten frames joined like a long exposure, and a normal QR reader tries both in front of the class: it finds no code
-([decision 60](docs/11_DECISIONS.md)). A registered student sees one line of what was checked: his Google account,
-the live code, one phone per student.
+**The class can see it, in the presentation.** One frame of the board and ten frames joined like a long exposure,
+made by the site from its own code, and a normal QR reader (dark-on-light and light-on-dark) finds no code in either
+([decision 60](docs/11_DECISIONS.md); the same test runs on every push, TC-QR-19). Since 30 Nov it is slide 2, not a
+button on the board: the board shows the code and what to do, nothing else. A registered student sees one line of
+what was checked: his Google account, the live code, one phone per student.
 
-**A live ticket.** A registered student's phone also shows the lesson's **live ticket**: its colour and shape (the
-same on every phone of the lesson, another in the next one), a clock that runs and stripes that move. At any
-moment the lecturer presses **"Ticket check"** and the same ticket appears big on the board, with how many registered;
-the class holds up its phones. A screenshot stands still, one from last week has another colour, and two phones in one hand are seen.
-Nothing is stored: the board and the phones work the ticket out from the lesson's id ([decision 62](docs/11_DECISIONS.md)),
-as a ticket inspector checks a phone ticket by its moving picture and the colour of the day.
-
-<img src="docs/manual/07b-ticket-check.png" width="520" alt="The lecturer's ticket check: the lesson's colour and shape and a running clock, big on the board"> <img src="docs/manual/07-student-registered.png" width="170" alt="A registered student's phone: his attendance and the lesson's live ticket under it">
+<img src="docs/slides/photo-test-codes.png" width="520" alt="One photo of the code and ten photos joined: a normal QR reader found no code in either"> <img src="docs/manual/07a-registered-popup.png" width="170" alt="A student's phone: the 'You are registered' pop-up, with the lesson and the time">
 
 ## Documents (the Ex2 list)
 
@@ -122,7 +126,7 @@ as a ticket inspector checks a phone ticket by its moving picture and the colour
 | 8 | Class diagrams and sequence diagrams | [docs/06_CLASS_DIAGRAMS.md](docs/06_CLASS_DIAGRAMS.md), [docs/07_SEQUENCE_DIAGRAMS.md](docs/07_SEQUENCE_DIAGRAMS.md) |
 | 9 | Testing strategy | [docs/08_TESTING_STRATEGY.md](docs/08_TESTING_STRATEGY.md) |
 | 10 | The web application | `web/` (the live link above), `server/`, `worker/` |
-| 11 | Demo in class | [docs/10_DEMO_SCRIPT.md](docs/10_DEMO_SCRIPT.md); the four slides: [page](https://minion-dog.github.io/I2CS_Ex2-smart-class-demo/docs/slides/), [PDF](docs/slides/SmartClass_slides.pdf) |
+| 11 | Demo in class | [docs/10_DEMO_SCRIPT.md](docs/10_DEMO_SCRIPT.md); the five slides: [page](https://minion-dog.github.io/I2CS_Ex2-smart-class-demo/docs/slides/), [PDF](docs/slides/SmartClass_slides.pdf) |
 | 12 | Conclusion | [docs/09_CONCLUSION.md](docs/09_CONCLUSION.md) |
 | | Decision log: what we decided, why, and what it costs | [docs/11_DECISIONS.md](docs/11_DECISIONS.md) |
 | | Teacher's manual, with pictures (Hebrew) | [docs/MANUAL_HE.md](docs/MANUAL_HE.md) |
@@ -136,10 +140,10 @@ as a ticket inspector checks a phone ticket by its moving picture and the colour
  lecturer page ──┐                        ┌── student page (phone)
                  ├──► pages (js/ui)  ◄────┤
                  │         │
-                 │    logic (js/core): the code, the class photo, the sheet, polls,
-                 │         │           transcript numbers, homework rules; no screen, no network
+                 │    logic (js/core): the code, the class photo, the sheet, polls, transcript numbers,
+                 │         │           homework rules, courses, requests; no screen, no network
                  │         ▼
-                 └──► one data interface ──► Firebase + rules  |  local server  |  demo (in the browser)
+                 └──► one data interface, seen through one course ──► Firebase + rules  |  local server  |  demo
 
  AI (Google Gemini, free tier) ◄── AI Worker: holds the key; no browser ever sees it
 ```
@@ -158,17 +162,17 @@ More: [components](docs/05_COMPONENTS.md), [decisions](docs/11_DECISIONS.md).
 
 | Suite | Command | Result (30 Nov 2026) |
 |---|---|---|
-| Logic, with a simulated phone camera and photo attacks | `npm test` | 141 of 141 |
+| Logic, with a simulated phone camera and photo attacks | `npm test` | 150 of 150 |
 | Rules of the local server, with 40 automatic students at once | `cd server && python -m unittest` | 23 of 23 |
-| **The real store and Firebase's rules:** a whole lesson with eight Google accounts, and every cheat straight against the database, on Google's own Firestore emulator (GitHub runs it on every push) | `npm run test:rules` (here without the emulator: `npm run test:real`, 128 checks) | 236 checks on GitHub |
-| Automatic lessons in a real browser (a lecturer and students; the camera is a moving picture of the board; the real sign-in page) | `npm run test:browser` | 82 of 82 checks |
+| **The real store and Firebase's rules:** a whole lesson with ten Google accounts, and every cheat straight against the database (since 30 Nov also requests with a note and a second course), on Google's own Firestore emulator (GitHub runs it on every push) | `npm run test:rules` (here without the emulator: `npm run test:real`, 146 checks) | 264 checks on GitHub |
+| Automatic lessons in a real browser (a lecturer and students; the join code, "Take attendance", the camera is a moving picture of the board; the real sign-in page) | `npm run test:browser` | 84 of 84 checks |
 | One day with two lessons on separate devices and the real local server | `npm run test:devices` | 19 of 19 checks |
-| **The live site's real mode on four devices** (Google's sign-in and database replaced by stand-ins): sign-in, a request to join, a scan, one phone one student, the lesson's end | `npm run test:real-browser` | 18 of 18 checks |
-| **The class photo pop-up, the student's course page, the AI's review** (no ID, e-mail or phone reaches the AI) | `npm run test:course` | 31 of 31 checks |
+| **The live site's real mode on four devices** (Google's sign-in and database replaced by stand-ins): sign-in, a request to join, a scan, one phone one student, the lesson's end | `npm run test:real-browser` | 19 of 19 checks |
+| **The class photo pop-up, the student's home page, the AI's review** (no ID, e-mail or phone reaches the AI), **requests with a note, more time, several courses, a notification** | `npm run test:course` | 48 of 48 checks |
 | Phone-size screens: every control that is shown can be reached | `npm run test:reach` | 33 of 33 checks |
 | An update: a browser that holds the old version gets the new one | `npm run test:update` | 4 of 4 checks |
-| Planted bugs: a test must catch each | `python tools/planted_bugs.py` | 27 of 27 caught |
-| Accessibility: 12 screens in the light and the dark look, WCAG 2.2 A and AA rules (axe-core) | `node tools/a11y_check.cjs` | 24 screens, 0 violations |
+| Planted bugs: a test must catch each | `python tools/planted_bugs.py` | 30 of 30 caught |
+| Accessibility: 17 screens in the light and the dark look, WCAG 2.2 A and AA rules (axe-core) | `node tools/a11y_check.cjs` | 34 screens, 0 violations |
 
 **One command runs them and keeps a short report:** `npm run report` (add `-- --all` for the planted bugs).
 It measures the time of each suite, names the tests that failed, and adds a row to
@@ -191,7 +195,7 @@ tools/      test_report.cjs (runs every suite, keeps the report), planted_bugs.p
             flicker_measure.mjs (in which colours the board can flicker),
             scan_speed.cjs (how long a slow phone needs to read the code), make_qr.cjs
 docs/       the documents above; docs/manual holds the manual's pictures, docs/test-reports the test reports,
-            docs/slides the four slides of the demo, docs/qr the two plain QR pictures
+            docs/slides the five slides of the demo, docs/qr the two plain QR pictures
 .github/    the workflow that runs the tests on every push
 firestore.rules, firebase.json
 Start Demo.bat, Start LAN Server.bat, Setup AI Worker.bat   (double-click, Windows)
@@ -203,9 +207,12 @@ Branches: `main` is the work. `android-app` holds an Android app we started and 
 ## Limits, said openly
 
 - **The real system is new (29 Nov).** It runs on Firebase with Google sign-in. Firebase's rules run on
-  Google's emulator on every push (236 checks); a full class of real phones on it was not tried yet.
-  After every change of `firestore.rules` they must be published by hand in the Firebase console, and the
-  AI needs our one-time Worker step ([setup guide](docs/SETUP_HE.md), part 3).
+  Google's emulator on every push (264 checks); a full class of real phones on it was not tried yet.
+  After every change of `firestore.rules` they must be published by hand in the Firebase console (the
+  rules of 30 Nov, for courses and requests, too), and the AI needs our one-time Worker step
+  ([setup guide](docs/SETUP_HE.md), part 3).
+- **Courses share one site.** All lecturers of the site see all its courses, and the rules know who is a
+  student of the site, not of a course (a student who knows another course's lesson id can read it).
 - **The class list must hold the e-mail of the phone's Google account.** A student whose Moodle e-mail is
   another one presses "Ask to join the class", and the lecturer adds him with one press (or adds him by hand
   in the lesson: "A new student?").

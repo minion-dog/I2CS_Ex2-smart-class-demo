@@ -250,11 +250,13 @@ test('TC-REQ-1: a note is one trimmed text of at most ' + REQUESTS.NOTE_MAX + ' 
 test('TC-REQ-2: "I was there" is offered only to a student who is not registered and cannot scan now', () =>
 {
     const ended = { endedAt: 5, attendanceOpen: false };
-    const scanning = { endedAt: null, attendanceOpen: true };
-    const joinOnly = { endedAt: null, attendanceOpen: false };
+    const scanning = { endedAt: null, attendanceOpen: true, attendanceOpenedAt: 3 };
+    const closedAgain = { endedAt: null, attendanceOpen: false, attendanceOpenedAt: 3 };
+    const notYet = { endedAt: null, attendanceOpen: false };
     assert.equal(canAskAttendance(ended, null), true);
-    assert.equal(canAskAttendance(joinOnly, null), true);           // came after the code was closed
+    assert.equal(canAskAttendance(closedAgain, null), true);        // came after the code was closed
     assert.equal(canAskAttendance(scanning, null), false);          // he can scan himself now
+    assert.equal(canAskAttendance(notYet, null), false);            // attendance was not taken yet: he will scan
     assert.equal(canAskAttendance(ended, { status: 'present' }), false);
     assert.equal(canAskAttendance(ended, { status: 'manual' }), false);
     assert.equal(canAskAttendance(ended, { status: 'absent' }), true);

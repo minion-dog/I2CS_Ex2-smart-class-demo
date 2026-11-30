@@ -5,8 +5,10 @@
 import { getStore, demoMode, lanMode, modeSuffix } from '../data/store.js';
 import { STORE_ERROR } from '../data/firebase-store.js';
 import { applyLanguage, toggleLanguage, t } from './i18n.js';
-import { el, watchConnection, ask } from './dom.js';
+import { el, watchConnection, ask, toast } from './dom.js';
 import { rosterEntry } from '../core/staff.js';
+
+const NOTIFY_LATER = 'smartclass-notify-later';      // "Not now" was pressed on this device
 
 /**
  * Starts a page for one role: language, top bar, offline banner, and a
@@ -80,6 +82,7 @@ export function startPage(role)
             document.querySelector('.who').textContent = user.name + ' · ' + user.email;
             heroUser = user;
             setupSideSwitch(store, user, role, suffix);
+            setupNotifications();
             setHero(null);
             if (!done)
             {
@@ -88,6 +91,57 @@ export function startPage(role)
             }
         });
     });
+}
+
+/**
+ * One line on the home page, while the browser has not been asked yet (decision 67): "a notice
+ * when a lesson starts?" with "Turn on" and "Not now" (kept on this device). After "allow", a
+ * lesson that starts, attendance that opens, a request that waits (and more) also shows as a
+ * notification of the device when the site is open behind other apps.
+ */
+function setupNotifications()
+{
+    const note = document.getElementById('notify-note');
+    let later = false;
+    try
+    {
+        later = localStorage.getItem(NOTIFY_LATER) === '1';
+    }
+    catch (e)
+    {
+        later = false;
+    }
+    if (!note || typeof Notification === 'undefined' || !window.isSecureContext)
+    {
+        return;
+    }
+    note.hidden = later || Notification.permission !== 'default';
+    document.getElementById('notify-on').onclick = async () =>
+    {
+        let answer = 'denied';
+        try
+        {
+            answer = await Notification.requestPermission();
+        }
+        catch (e)
+        {
+            answer = 'denied';
+        }
+        note.hidden = true;
+        toast(t(answer === 'granted' ? 'notifyOnToast' : 'notifyOffToast'), answer === 'granted' ? '' : 'warn');
+    };
+    document.getElementById('notify-later').onclick = () =>
+    {
+        note.hidden = true;
+        try
+        {
+            localStorage.setItem(NOTIFY_LATER, '1');
+        }
+        catch (e)
+        {
+            // a private window: the line comes back next time
+        }
+    };
 }
 
 /**
