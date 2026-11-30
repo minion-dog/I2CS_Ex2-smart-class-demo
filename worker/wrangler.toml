@@ -8,7 +8,7 @@ FIREBASE_PROJECT = "oop-ex2"
 ALLOWED_ORIGINS = "https://minion-dog.github.io,http://localhost:8000,http://127.0.0.1:8000"
 MODEL = "gemini-3.5-flash"
 # When MODEL is busy the Worker asks the next models (decision 90). To change them:
-# FALLBACK_MODELS = "gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite"
+# FALLBACK_MODELS = "gemini-3.5-flash-lite,gemini-3.8-flash,gemini-3.1-flash-lite,gemini-3.6-flash"
 
 # The key is NOT here. Set it once as a secret:
 #   npx wrangler secret put GEMINI_KEY
