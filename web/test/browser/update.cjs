@@ -259,10 +259,11 @@ async function visit(visitor, name)
         await page.waitForSelector('#live:not([hidden])');
         if (visitor !== 1)
         {
+            // the worker first copies every file of the site (about 100): on a slow GitHub machine this took over 20 s once (30 Nov)
             // a second visit: the worker of version A is in charge of the page
-            await page.waitForFunction(() => navigator.serviceWorker.getRegistration().then((r) => Boolean(r && r.active)), null, { timeout: 20000 });
+            await page.waitForFunction(() => navigator.serviceWorker.getRegistration().then((r) => Boolean(r && r.active)), null, { timeout: 60000 });
             await page.reload();
-            await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 20000 });
+            await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 60000 });
             await page.waitForSelector('#live:not([hidden])');
         }
         // ---------------------------------------- the site is updated; the visitor refreshes
