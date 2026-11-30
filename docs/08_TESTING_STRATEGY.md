@@ -41,6 +41,7 @@ The design stands on a few promises. Each has tests that fail if the promise bre
 | **Two devices** | The lecturer's PC and two phones are separate browsers that share only the network, with the real local server over HTTPS: one day with two lessons, the class photo in its pop-up, the course page. | `npm run test:devices` | 19 checks, about 25 s |
 | **Phone screen** | On screens 360 and 390 px wide, through the sign-in page, the lecturer's lesson with a full class, the photo, a question, every tab, and the student's pages: every control that is shown is whole on the screen with no sideways scroll, a tap in its middle reaches it, and a button is at least 30 px high. | `npm run test:reach` | 33 checks, about 1 minute |
 | **Update** | One browser profile uses version A of the site; the server (https, "keep 10 minutes", like GitHub) switches to version B; the visitor refreshes. Three visitors: no service worker, yesterday's, today's. The page must work again by itself. | `npm run test:update` | 4 checks, about 20 s |
+| **Accessibility** | axe-core (the open checker that browsers' own tools use) tests 12 screens, in the light and in the dark look, against the WCAG 2.0, 2.1 and 2.2 rules of levels A and AA that a program can check: the contrast of every text, the names of buttons and fields, roles, the page's language. The mouse stays where the last click left it, as a person's does. | `node tools/a11y_check.cjs` (needs axe-core once) | 24 screens, 0 violations |
 | **Planted bugs** | Twenty-seven bugs are planted one at a time in a copy of the project; a test must catch each. | `python tools/planted_bugs.py` | 27 of 27 caught |
 | **Real phones** | The lecturer's computer and board, several phones, front and back rows. | By hand, checklist in section 6 | |
 | **Real AI** | The real service with our private key, through our own pages. | By hand | |
@@ -91,6 +92,7 @@ phone films is the one the PC really published to the server.
 | Test | What it found | Fix |
 |---|---|---|
 | TC-SRV-23 (40 students) | The 6th phone that connected in the same moment was refused: the server let only 5 connections wait. | A waiting line of 128. |
+| The accessibility check, 30 Nov | With the mouse over a tab, the tab turned dark violet and kept its dark writing (a contrast of 2.1:1; 3.1:1 in the dark look): the rule that darkens the main buttons under the mouse also caught the tabs, and the strong-code offer and the photo's zoom buttons. 8 violations on 24 screens. | That rule skips the tabs and the buttons with a look of their own; those have their own. 0 violations. |
 | Browser lesson | A student's page left open since last week stayed on the old lesson, so a comment went to the wrong lesson. | The page moves to the lesson that just opened. |
 | Use case 1, then the browser lesson | A scan with no internet said "registered, will be sent later" and was refused later. | A scan needs a live connection; the student is told at once. |
 | Nine real lessons | Every real recording has one microphone and one name, so the tip "long time with no other speaker" was given for every lesson. | Speaker numbers only when two speakers are named. |
@@ -185,6 +187,7 @@ What the tests of the main classes show:
 | One day on two devices with the real local server | 19 of 19 checks |
 | The real mode on four devices (Google replaced by stand-ins) | 18 of 18 checks |
 | Planted bugs | 27 of 27 caught |
+| Accessibility (axe-core 4.10.2, WCAG 2.0 to 2.2, A and AA) | 24 screens, 0 violations |
 | Hebrew and English texts | the same 599 keys in both |
 
 Measured:
@@ -436,4 +439,5 @@ What we took from it:
 | 6 | Take the class photo, fix one box, save; mark yourself on a phone | "Registered N · in the photo M"; "marked themselves" grows |
 | 7 | End the lesson; open the sheet; download the Excel | The page says until when the photo is kept; the check rows show; the file opens |
 | 7a | Start a second lesson on the same day; scan again with the same phone | Registered in the second lesson too |
+| 7b | In a lesson: "Ticket check"; the phones are held up | The same colour and shape on every registered phone and on the board; the phones' clocks run |
 | 8 | One-tap poll; an anonymous comment | Opens on the phones; the comment has no name |

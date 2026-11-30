@@ -168,6 +168,7 @@ More: [components](docs/05_COMPONENTS.md), [decisions](docs/11_DECISIONS.md).
 | Phone-size screens: every control that is shown can be reached | `npm run test:reach` | 33 of 33 checks |
 | An update: a browser that holds the old version gets the new one | `npm run test:update` | 4 of 4 checks |
 | Planted bugs: a test must catch each | `python tools/planted_bugs.py` | 27 of 27 caught |
+| Accessibility: 12 screens in the light and the dark look, WCAG 2.2 A and AA rules (axe-core) | `node tools/a11y_check.cjs` | 24 screens, 0 violations |
 
 **One command runs them and keeps a short report:** `npm run report` (add `-- --all` for the planted bugs).
 It measures the time of each suite, names the tests that failed, and adds a row to

@@ -27,6 +27,7 @@ One website for a physical lesson, with the five features of the assignment:
 | Every control on a phone-size screen can be reached | 33 of 33 checks |
 | An update of the site in a browser that still holds the old version | 4 of 4 checks |
 | Twenty-seven planted bugs | 27 of 27 caught |
+| Accessibility check (axe-core, WCAG 2.2 A and AA), 12 screens in two looks | 24 screens, 0 violations |
 | A photo, joined photos, a film sent to a friend | Never registered |
 | Real phones | The scanner reads the code; a normal camera sees blur |
 
