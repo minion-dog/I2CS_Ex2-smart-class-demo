@@ -368,9 +368,20 @@ test('TC-REQ-4: a lesson\'s card lights its notes: requests until answered, ques
     ];
     const asks = [{ status: 'pending', at: 20 }, { status: 'ok', at: 10 }, { status: 'pending', at: 5 }];
     const n = lessonNotes(comments, asks, 200);
-    assert.deepEqual(n, { waiting: 2, questions: 2, notes: 1, newQuestions: true, newNotes: false });
+    const { latest, ...counts } = n;
+    assert.deepEqual(counts, { waiting: 2, questions: 2, notes: 1, newQuestions: true, newNotes: false });
+    assert.equal(latest, null, 'no text: nothing to show on the card');
     assert.equal(lessonNotes(comments, [], 1000).newQuestions, false);           // the lecturer's own comment is not "new"
     assert.deepEqual(waitingFirst(asks).map((r) => r.at), [5, 20]);              // who waited longest is first
+    // the newest thing a student wrote is on the card itself (Maor, 30 Nov 2026), the lecturer's own is not
+    const said = [
+        { visibility: 'public', createdAt: 100, text: 'Why O(n log n)?' },
+        { visibility: 'private', createdAt: 400, text: '  I did not   understand\nthe proof ' },
+        { visibility: 'public', fromLecturer: true, createdAt: 900, text: 'Good question' }
+    ];
+    assert.deepEqual(lessonNotes(said, [], 200).latest, { text: 'I did not understand the proof', question: false, isNew: true });
+    assert.equal(lessonNotes(said, [], 500).latest.isNew, false);
+    assert.equal(lessonNotes([{ visibility: 'public', createdAt: 1, text: 'x'.repeat(300) }], [], 0).latest.text.length, 90);
 });
 
 test('TC-MCR-4: every course has its own colour, the same every time; white text stays readable on each', () =>

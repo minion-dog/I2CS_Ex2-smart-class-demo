@@ -201,6 +201,19 @@ service cloud.firestore {
         && request.resource.data.name.size() <= 120;
       allow delete: if false;
     }
+    // A course's links and syllabus (decision 92): the lecturer writes them, the class reads them.
+    // Links only (no file is kept); the page checks each link, the rule keeps the sizes.
+    match /courseInfo/{c} {
+      allow read: if isLecturer() || isStudent();
+      allow write: if isLecturer()
+        && onlyKeys(['links', 'syllabusUrl', 'syllabusText', 'updatedAt'])
+        && request.resource.data.links is list
+        && request.resource.data.links.size() <= 12
+        && request.resource.data.syllabusUrl is string
+        && request.resource.data.syllabusUrl.size() <= 500
+        && request.resource.data.syllabusText is string
+        && request.resource.data.syllabusText.size() <= 6000;
+    }
     // The weekly lecture times of every course but the first (whose times stay in config/schedule).
     match /schedules/{c} {
       allow read, write: if isLecturer();

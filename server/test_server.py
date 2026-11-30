@@ -425,6 +425,24 @@ class RulesTest(unittest.TestCase):
             srv.sign_in(self.s, {"role": "lecturer", "password": "wrong"})
 
 
+    def test_tc_srv_27_course_links_and_syllabus(self):
+        """TC-SRV-27: the lecturer keeps the course's links and syllabus; every student sees them; a student cannot change them; a bad link is refused."""
+        info = {"links": [{"label": "Zoom recordings", "url": "https://ariel.zoom.us/rec/x"},
+                          {"label": "", "url": "mailto:l@ariel.ac.il"}],
+                "syllabusUrl": "https://moodle.ariel.ac.il/s.pdf", "syllabusText": "Week 1: Git"}
+        srv.apply_action(self.s, LECTURER, {"type": "saveCourseInfo", "info": info})
+        seen = srv.view_for(self.s, self.dana)["courseInfo"]["main"]
+        self.assertEqual([x["url"] for x in seen["links"]], ["https://ariel.zoom.us/rec/x", "mailto:l@ariel.ac.il"])
+        self.assertEqual(seen["syllabusText"], "Week 1: Git")
+        with self.assertRaises(srv.Denied):
+            srv.apply_action(self.s, self.dana, {"type": "saveCourseInfo", "info": {"links": []}})
+        with self.assertRaises(srv.Denied):
+            srv.apply_action(self.s, LECTURER, {"type": "saveCourseInfo", "info": {"links": [{"label": "x", "url": "javascript:alert(1)"}]}})
+        with self.assertRaises(srv.Denied):
+            srv.apply_action(self.s, LECTURER, {"type": "saveCourseInfo",
+                                                "info": {"links": [{"label": "", "url": "https://a.b/" + str(i)} for i in range(13)]}})
+
+
 class HttpTest(unittest.TestCase):
     """The real HTTP API (plain HTTP on a free port)."""
 

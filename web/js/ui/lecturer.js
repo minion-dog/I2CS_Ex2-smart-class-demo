@@ -43,6 +43,7 @@ import { openPdf, openSubmissionPdf, openAssignmentFile } from './pdf-open.js';
 import { UPDATES, assignmentNotes, assignmentFiles, fileProblem } from '../core/assignment-updates.js';
 import { noteItem, sizeWords } from './asg-view.js';
 import { cleanCourseName, cleanRecordingUrl, takingAttendance, joinTimes } from '../core/course.js';
+import { INFO } from '../core/course-info.js';
 
 // ---------------------------------------------------------------------
 //  CONSTANTS & FIELDS
@@ -4065,6 +4066,12 @@ function drawFeed()
                 s.summary ? chip('sum', false, '✨', t('feedSummary')) : null,
                 n.waiting + n.questions + n.notes === 0 && !s.summary ? el('span', { class: 'muted feed-quiet', text: t('feedQuiet') }) : null
             ]),
+            // the newest question or note itself, so a missed one is seen from here (never on the projector)
+            n.latest === null ? null : el('span', { class: 'feed-latest' + (n.latest.isNew ? ' lit' : '') }, [
+                el('span', { 'aria-hidden': 'true', text: n.latest.question ? '💬 ' : '📝 ' }),
+                el('span', { class: 'sr-only', text: t(n.latest.question ? 'feedLatestQ' : 'feedLatestN') + ': ' }),
+                el('bdi', { text: '"' + n.latest.text + '"' })            // its own direction: an English question in a Hebrew page
+            ]),
             el('span', { class: 'feed-go', 'aria-hidden': 'true', text: t('openLesson') + ' ›' })
         ]);
     }));
@@ -4168,6 +4175,106 @@ function defaultTitle()
 {
     return (lang() === 'en' ? 'Lesson ' : 'שיעור ') + new Date().toLocaleDateString(lang() === 'en' ? 'en-GB' : 'he-IL');
 }
+
+// ---------------------------------------------------------------------
+//  THE COURSE'S LINKS AND SYLLABUS (decision 92)
+// ---------------------------------------------------------------------
+// Maor, 30 Nov 2026: "a link to the Zoom recordings, and other links, like WhatsApp, mail etc., and a
+// syllabus spot". A row per link (a name and the link, e-mail or phone), the syllabus's link and its
+// text; "Save" keeps them for the students' course page. A change made on another device fills the
+// form only while this one has no unsaved typing.
+let infoDirty = false;
+
+/**
+ * One row of the links form.
+ * @param {{label:string, url:string}} link - its name and link ('' for a new row)
+ * @returns {HTMLElement} the row
+ */
+function infoRow(link)
+{
+    const row = el('div', { class: 'row info-row' });
+    const label = el('input', { type: 'text', class: 'info-label', maxlength: String(INFO.LABEL_MAX), placeholder: t('infoLabel'), 'aria-label': t('infoLabel') });
+    const url = el('input', { type: 'text', class: 'grow info-url', dir: 'ltr', autocomplete: 'off', placeholder: t('infoUrl'), 'aria-label': t('infoUrl') });
+    label.value = link.label || '';
+    url.value = (link.url || '').replace(/^mailto:/, '');
+    label.oninput = () => (infoDirty = true);
+    url.oninput = () => (infoDirty = true);
+    const remove = el('button', { type: 'button', class: 'secondary small', text: '✕', 'aria-label': t('infoRemove'), title: t('infoRemove'), onclick: () =>
+    {
+        row.remove();
+        infoDirty = true;
+        $('info-add').disabled = $('info-rows').children.length >= INFO.LINKS_MAX;
+    } });
+    fill(row, label, url, remove);
+    return row;
+}
+
+/**
+ * Fills the form from what is kept (unless the lecturer is typing).
+ * @param {{links:object[], syllabusUrl:string, syllabusText:string}} info - the kept information
+ */
+function drawInfo(info)
+{
+    $('info-count').textContent = info.links.length > 0 ? '· ' + t('infoCount').replace('{n}', info.links.length) : '';
+    if (infoDirty)
+    {
+        return;
+    }
+    fill($('info-rows'), ...(info.links.length > 0 ? info.links : [{ label: '', url: '' }]).map(infoRow));
+    $('info-add').disabled = $('info-rows').children.length >= INFO.LINKS_MAX;
+    $('syl-url').value = info.syllabusUrl || '';
+    $('syl-text').value = info.syllabusText || '';
+}
+
+if (typeof store.watchCourseInfo === 'function')
+{
+    store.watchCourseInfo(store.course, drawInfo);
+}
+$('syl-url').oninput = () => (infoDirty = true);
+$('syl-text').oninput = () => (infoDirty = true);
+$('info-add').onclick = () =>
+{
+    $('info-rows').appendChild(infoRow({ label: '', url: '' }));
+    $('info-add').disabled = $('info-rows').children.length >= INFO.LINKS_MAX;
+    $('info-rows').lastChild.querySelector('.info-label').focus();
+};
+$('info-save').onclick = async () =>
+{
+    const rows = [...$('info-rows').querySelectorAll('.info-row')];
+    rows.forEach((r) => r.classList.remove('bad'));
+    $('syl-url').classList.remove('bad');
+    $('info-save').disabled = true;
+    try
+    {
+        await store.saveCourseInfo({
+            links: rows.map((r) => ({ label: r.querySelector('.info-label').value, url: r.querySelector('.info-url').value })),
+            syllabusUrl: $('syl-url').value, syllabusText: $('syl-text').value
+        }, store.course);
+        infoDirty = false;
+        $('info-status').textContent = t('infoSaved');
+        $('info-status').className = 'hint grow ok-text';
+    }
+    catch (e)
+    {
+        if (e.message === 'bad-link')
+        {
+            (e.rows || []).forEach((i) => rows[i] && rows[i].classList.add('bad'));
+            $('syl-url').classList.toggle('bad', e.syllabus === true);
+            $('info-status').textContent = t('infoBad');
+            const first = (e.rows || []).length > 0 ? rows[e.rows[0]].querySelector('.info-url') : $('syl-url');
+            first.focus();
+        }
+        else
+        {
+            $('info-status').textContent = t('error') + ': ' + e.message;
+        }
+        $('info-status').className = 'hint grow warn-text';
+    }
+    finally
+    {
+        $('info-save').disabled = false;
+    }
+};
 
 /**
  * Checks that the built-in AI is set up; otherwise says so (no key to type).

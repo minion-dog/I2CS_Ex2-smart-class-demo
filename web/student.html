@@ -153,6 +153,19 @@
                 <button class="tile t-violet" id="tile-lessons" type="button"><small data-i18n="tileLessons"></small><b id="tile-lessons-n">0</b></button>
                 <button class="tile t-sun" id="tile-tasks" type="button"><small data-i18n="tileTodo"></small><b id="tile-tasks-n">0</b></button>
             </div>
+            <!-- the course's links and syllabus, from the lecturer (decision 92) -->
+            <section class="card course-info" id="course-info" hidden>
+                <h2 data-i18n="infoStudentTitle"></h2>
+                <div class="info-links" id="info-links"></div>
+                <div class="syllabus-box" id="syllabus-box" hidden>
+                    <h3 data-i18n="syllabusTitle"></h3>
+                    <p id="syllabus-link-line" hidden><a id="syllabus-link" class="btn secondary small" target="_blank" rel="noopener noreferrer" data-i18n="syllabusOpen"></a></p>
+                    <details id="syllabus-more" hidden>
+                        <summary data-i18n="syllabusRead"></summary>
+                        <p class="syllabus-text" id="syllabus-text" dir="auto"></p>
+                    </details>
+                </div>
+            </section>
             <h2 class="section-title" id="lessons-title" data-i18n="lessonsTitle"></h2>
             <p class="hint" data-i18n="lessonsHint"></p>
             <div class="lesson-list" id="lesson-list"></div>

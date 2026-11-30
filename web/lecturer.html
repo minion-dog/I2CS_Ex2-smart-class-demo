@@ -125,6 +125,23 @@
                     <ul class="list" id="older-sessions"></ul>
                 </details>
             </section>
+            <!-- the course's links and syllabus for the students (decision 92, Maor, 30 Nov 2026): the Zoom
+                 recordings, the WhatsApp group, an e-mail..., and the syllabus; links only, no file is kept -->
+            <details class="card info-card" id="info-card">
+                <summary><span aria-hidden="true">🔗</span> <span data-i18n="infoTitle"></span> <span class="muted" id="info-count"></span></summary>
+                <p class="hint" data-i18n="infoHint"></p>
+                <div class="info-rows" id="info-rows"></div>
+                <button id="info-add" class="secondary small" type="button" data-i18n="infoAdd"></button>
+                <h3 data-i18n="syllabusTitle"></h3>
+                <label for="syl-url" data-i18n="syllabusUrl"></label>
+                <input id="syl-url" type="url" dir="ltr" autocomplete="off" placeholder="https://…">
+                <label for="syl-text" data-i18n="syllabusTextLabel"></label>
+                <textarea id="syl-text" rows="5" maxlength="6000" dir="auto"></textarea>
+                <div class="row">
+                    <button id="info-save" type="button" data-i18n="save"></button>
+                    <span class="hint grow" id="info-status" role="status"></span>
+                </div>
+            </details>
             </div>
 
         </section>

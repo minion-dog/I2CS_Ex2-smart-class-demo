@@ -68,6 +68,11 @@ PDF_PART_CHARS = 700_000        # base64 characters per piece of an assignment P
 SUB_PDF_PARTS = 6               # a student's PDF: at most this many pieces (about 3 MB)
 MAX_LINK = 500                  # a lesson's recording link
 MAX_COURSE = 120                # the course's name
+# a course's links and syllabus (decision 92; web/js/core/course-info.js)
+MAX_INFO_LINKS = 12
+MAX_INFO_LABEL = 60
+MAX_INFO_URL = 500
+MAX_INFO_TEXT = 6000
 REVIEW_KINDS = ("submitted", "draft")
 MAX_PDF_PARTS = 12              # a 5 MB PDF is 10 pieces
 # an assignment changes after it is published (decision 87; web/js/core/assignment-updates.js)
@@ -192,6 +197,23 @@ def clean_link(url: Any) -> str:
     return s
 
 
+def clean_info(info: Any) -> dict[str, Any]:
+    """A course's links and syllabus as they are kept (the page cleans them first; this is the server's check)."""
+    i = info if isinstance(info, dict) else {}
+    links = i.get("links") if isinstance(i.get("links"), list) else []
+    require(len(links) <= MAX_INFO_LINKS, "too-many-links")
+    out = []
+    for link in links:
+        require(isinstance(link, dict), "bad-link")
+        url = str(link.get("url", "")).strip()
+        require(0 < len(url) <= MAX_INFO_URL and " " not in url
+                and url.lower().startswith(("https://", "http://", "mailto:", "tel:")), "bad-link")
+        out.append({"label": str(link.get("label", "")).strip()[:MAX_INFO_LABEL], "url": url})
+    syl = str(i.get("syllabusUrl", "")).strip()
+    require(syl == "" or (len(syl) <= MAX_INFO_URL and " " not in syl and syl.lower().startswith(("https://", "http://"))), "bad-link")
+    return {"links": out, "syllabusUrl": syl, "syllabusText": str(i.get("syllabusText", "")).strip()[:MAX_INFO_TEXT]}
+
+
 def pdf_parts(state: dict[str, Any], aid: str) -> list[str] | None:
     """Returns the pieces of an assignment's PDF in order, or None when it is missing or incomplete."""
     asg = state["assignments"].get(aid)
@@ -292,6 +314,11 @@ def apply_action(state: dict[str, Any], user: dict[str, Any], a: dict[str, Any])
         # the course's name: every student of the class sees it on his course page
         require(lecturer, "lecturer only")
         state["course"] = {"name": " ".join(str(a.get("name", "")).split())[:MAX_COURSE]}
+        return None
+    if kind == "saveCourseInfo":
+        # the course's links and syllabus (decision 92): every student of the class sees them
+        require(lecturer, "lecturer only")
+        state["courseInfo"] = {"main": clean_info(a.get("info"))}
         return None
     if kind == "endSession":
         # Scanning closes. The class photo stays until photoUntil (the appeal time).
@@ -694,7 +721,8 @@ def view_for(state: dict[str, Any], user: dict[str, Any]) -> dict[str, Any]:
         return v
     me, uid = user["email"], user["uid"]
     out: dict[str, Any] = {"version": state["version"], "roster": {}, "sessions": state["sessions"],
-                           "sub": {}, "assignments": {}, "course": state.get("course", {"name": ""})}
+                           "sub": {}, "assignments": {}, "course": state.get("course", {"name": ""}),
+                           "courseInfo": state.get("courseInfo", {})}
     for sid, sub in state["sub"].items():
         out["sub"][sid] = {
             "codes": {},

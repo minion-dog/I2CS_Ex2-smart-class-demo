@@ -102,13 +102,17 @@ export function suggestedDue(a, now)
     return base + REQUESTS.EXTEND_DAYS * REQUESTS.DAY_MS;
 }
 
+/** The letters of the newest note shown on a lesson's card on the lecturer's home page. */
+const LATEST_CHARS = 90;
+
 /**
  * The lit notes of a lesson's card on the lecturer's home page.
  * @param {object[]} comments - the lesson's comments (watchComments)
  * @param {object[]} asks - its attendance requests (watchAsks)
  * @param {number} seenAt - when the lecturer last opened the lesson (ms; 0 = never)
- * @returns {{waiting:number, questions:number, notes:number, newQuestions:boolean, newNotes:boolean}}
- *          waiting = requests to answer; questions = public comments of students; notes = private ones
+ * @returns {{waiting:number, questions:number, notes:number, newQuestions:boolean, newNotes:boolean,
+ *          latest:?{text:string, question:boolean, isNew:boolean}}} waiting = requests to answer; questions = public
+ *          comments of students; notes = private ones; latest = the newest one a student wrote (null when none)
  */
 export function lessonNotes(comments, asks, seenAt)
 {
@@ -116,12 +120,21 @@ export function lessonNotes(comments, asks, seenAt)
     const pub = students.filter((c) => c.visibility === 'public');
     const priv = students.filter((c) => c.visibility !== 'public');
     const newer = (list) => list.some((c) => (Number(c.createdAt) || 0) > seenAt);
+    // the newest thing a student wrote, shown on the card itself (Maor, 30 Nov 2026: "if someone asked
+    // something the teacher sees it from the home page too, if he missed it")
+    const last = students.filter((c) => String(c.text || '').trim() !== '')
+        .reduce((a, c) => (a === null || (Number(c.createdAt) || 0) > (Number(a.createdAt) || 0) ? c : a), null);
     return {
         waiting: asks.filter((r) => r && r.status === 'pending').length,
         questions: pub.length,
         notes: priv.length,
         newQuestions: newer(pub),
-        newNotes: newer(priv)
+        newNotes: newer(priv),
+        latest: last === null ? null : {
+            text: String(last.text).trim().replace(/\s+/g, ' ').slice(0, LATEST_CHARS),
+            question: last.visibility === 'public',
+            isNew: (Number(last.createdAt) || 0) > seenAt
+        }
     };
 }
 
