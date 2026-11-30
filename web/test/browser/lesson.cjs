@@ -1082,6 +1082,12 @@ async function main()
     await R.tap('#google');
     await R.waitForFunction(() => /חסם|blocked/.test(document.querySelector('#error').textContent));
     check('the browser blocked the window: the page says what to do', /אפשר|Allow/.test(await R.textContent('#error')));
+    check('under the button: "by signing in you agree to the terms of use and privacy policy", one tap away (decision 93)',
+        await R.isVisible('#terms-link') && await R.getAttribute('#terms-link', 'href') === 'terms.html');
+    await R.tap('#terms-link');
+    await R.waitForURL(/terms\.html/);
+    check('the terms page says what is kept, that the class photo is deleted after a week, and that there are no tracking cookies',
+        /שבוע אחרי השיעור/.test(await R.textContent('main')) && /עוגיות של פרסום או מעקב/.test(await R.textContent('main')));
     await R.goto(site.url + '/index.html?demo=1');
     await R.waitForSelector('#demo-login:not([hidden])');
     check('trying it without an account has its own link, and its words say so, not "demo"', await R.isVisible('#demo-lecturer')

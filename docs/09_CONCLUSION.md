@@ -22,7 +22,7 @@ One website for a physical lesson, with the five features of the assignment:
 | Rules tests, including 40 automatic students at once | 26 of 26 |
 | The real store and Firebase's rules on Google's own emulator (a whole lesson with ten accounts, every cheat, requests, a second course, who joined, editing a comment) | 308 checks on GitHub |
 | The live site's real mode on four devices, Google replaced by stand-ins | 19 of 19 checks |
-| Automatic lessons in a real browser (a lecturer and students, the camera replaced by a picture of the board) | 107 of 107 checks |
+| Automatic lessons in a real browser (a lecturer and students, the camera replaced by a picture of the board) | 109 of 109 checks |
 | One day with two lessons on separate devices and the real local server | 19 of 19 checks |
 | The class photo pop-up, the home pages, the AI's review (no ID reaches the AI), requests, more time, several courses, the summary tab, the sheet | 88 of 88 checks |
 | Every control on a phone-size screen can be reached | 33 of 33 checks |
