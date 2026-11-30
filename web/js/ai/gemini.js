@@ -81,18 +81,37 @@ export async function geminiTranscribe(key, audio, language)
         throw new Error('file-too-large');
     }
     const data = await base64Of(audio);
+    return textOf(await call(key, transcribeBody(data, (audio.type || 'audio/webm').split(';')[0], language)));
+}
+
+/**
+ * The request for one recording or piece. A speech-to-text job, not a conversation: the live test of
+ * 30 Nov 2026 (35 minutes of unclear, machine-made speech) got invented sentences and a chatty "sorry,
+ * could you ask again?" from a light model, so the model is told to write only what is said, to mark
+ * what it cannot hear, and to write nothing when there is no clear speech.
+ * @param {string} data - the sound, base64
+ * @param {string} mime - its type, such as audio/wav
+ * @param {string} language - ISO code, 'he' for Hebrew
+ * @returns {object} the request body
+ */
+export function transcribeBody(data, mime, language)
+{
     const lang = language === 'he' ? 'Hebrew' : 'the spoken language';
-    const body = {
+    const unclear = language === 'he' ? '[לא ברור]' : '[unclear]';
+    return {
+        systemInstruction: { parts: [{ text: 'You are a speech-to-text engine, not a chat assistant. Write only the words that are ' +
+            'actually spoken in the recording, in their order. Where the speech cannot be understood, write ' + unclear +
+            ' instead of guessing. Never invent, complete, summarise, translate, answer, greet or comment. ' +
+            'If there is no clear speech at all, output nothing.' }] },
         contents: [{
             role: 'user',
             parts: [
-                { text: 'Transcribe this lecture recording word by word in ' + lang + '. Output only the transcript, no comments.' },
-                { inline_data: { mime_type: (audio.type || 'audio/webm').split(';')[0], data: data } }
+                { text: 'Transcribe this lecture recording word by word in ' + lang + '. Output only the transcript.' },
+                { inline_data: { mime_type: mime, data: data } }
             ]
         }],
         generationConfig: { temperature: 0 }
     };
-    return textOf(await call(key, body));
 }
 
 /**

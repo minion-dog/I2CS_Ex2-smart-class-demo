@@ -198,3 +198,18 @@ test('TC-AI-12: the summary reaches the students as plain text: no "###", "**" o
     assert.equal(plainText('no marks at all'), 'no marks at all');
     assert.match(summaryPrompt('L', '[0:00] x', 'he')[0].content, /no Markdown/);
 });
+
+test('TC-AI-13: a recording is a speech-to-text job: only what is said, "[לא ברור]" instead of a guess, nothing when there is no speech', async () =>
+{
+    const { transcribeBody } = await import('../js/ai/gemini.js');
+    const he = transcribeBody('AAAA', 'audio/wav', 'he');
+    const rule = he.systemInstruction.parts[0].text;
+    assert.match(rule, /not a chat assistant/);
+    assert.match(rule, /\[לא ברור\]/);
+    assert.match(rule, /Never invent/);
+    assert.match(rule, /output nothing/);
+    assert.deepEqual(he.contents[0].parts[1], { inline_data: { mime_type: 'audio/wav', data: 'AAAA' } });
+    assert.match(he.contents[0].parts[0].text, /Hebrew/, 'the Worker gives Groq\'s Whisper the language from these words');
+    assert.equal(he.generationConfig.temperature, 0);
+    assert.match(transcribeBody('A', 'audio/webm', 'en').systemInstruction.parts[0].text, /\[unclear\]/);
+});
