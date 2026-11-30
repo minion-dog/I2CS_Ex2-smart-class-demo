@@ -4,6 +4,8 @@
 
 **Live site:** https://minion-dog.github.io/I2CS_Ex2-smart-class-demo/ (real: sign in with Google; or the button "try it without an account") · **Repository:** https://github.com/minion-dog/I2CS_Ex2-smart-class-demo
 
+[![tests](https://github.com/minion-dog/I2CS_Ex2-smart-class-demo/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/minion-dog/I2CS_Ex2-smart-class-demo/actions/workflows/tests.yml) every push runs all the test suites (Firebase's rules on Google's emulator included); the report of each run is on its page.
+
 <img src="docs/manual/14b-count-at-top.png" width="640" alt="The lecturer's page in a lesson: four numbers, the line 'registered 44 · in the photo 43. They match', the list of who registered, the attendance code"> <img src="docs/manual/13-student-done.png" width="200" alt="A student's phone: you are registered, you may close the site">
 
 ## The problem
