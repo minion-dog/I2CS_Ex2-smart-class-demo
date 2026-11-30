@@ -328,7 +328,14 @@ async function main()
     await L.click('#tr-sample');
     await L.waitForFunction(() => document.querySelector('#transcript-box').textContent.length > 100);
     await L.click('#make-summary');
-    await L.waitForFunction((t) => document.querySelector('#summary-box').textContent.includes(t), SUMMARY);
+    await L.waitForFunction((t) => document.querySelector('#sum-edit').value.includes(t), SUMMARY);
+    check('the AI\'s summary comes back as a draft in a box, and the students do not see it yet (decision 89)',
+        await L.isVisible('#sum-edit') && await L.isVisible('#sum-publish') && !(await S.content()).includes(SUMMARY));
+    await L.fill('#sum-edit', SUMMARY + ' (checked by the lecturer)');
+    await L.click('#sum-publish');
+    await L.waitForFunction((t) => document.querySelector('#summary-box').textContent.includes(t), SUMMARY + ' (checked by the lecturer)');
+    check('"Publish to students": the summary as the lecturer fixed it, and "Edit" / "Hide from students" for later',
+        await L.isHidden('#sum-edit') && await L.isVisible('#sum-hide'));
     check('the band\'s "End the lesson" is not on the summary tab', await L.isHidden('#end-session'));
     await L.click('[data-tab="live"]');
     await L.click('#end-session');
@@ -342,7 +349,7 @@ async function main()
     check('opened: the recording opens the lecturer\'s link in a new tab, safely',
         await card.locator('a.rec-open').getAttribute('href') === ZOOM && await card.locator('a.rec-open').getAttribute('target') === '_blank'
         && (await card.locator('a.rec-open').getAttribute('rel')).includes('noopener'));
-    check('the AI summary of the lesson is there', (await card.textContent()).includes(SUMMARY));
+    check('the summary is there, as the lecturer published it', (await card.textContent()).includes(SUMMARY + ' (checked by the lecturer)'));
     await card.locator('details.lesson-more').first().locator('summary').click();
     await S.waitForFunction(() => document.querySelector('#lesson-list details.lesson .transcript-text').textContent.length > 100);
     check('and the transcript, when opened', true);

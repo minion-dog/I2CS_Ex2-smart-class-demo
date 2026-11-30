@@ -9,7 +9,7 @@ One website for a physical lesson, with the five features of the assignment:
 | Attendance | A lesson in two steps: a plain join code from the start, and "Take attendance" when the lecturer chooses (one class photo, then a flickering code that a photo cannot copy); "registered 38 · in the photo 32"; "You are registered" pops up and takes the student home; each student marks himself and is never held by the site; the lecturer adds a student by his name, and a student who missed the code asks to be marked, with a note; an Excel sheet with a mismatch mark per lesson and "needs attention" under 70%, where a click on a student's lesson changes his attendance ("was there" / "was not there"); a phone that does not give its camera is told how to allow it and may ask the lecturer to mark it |
 | Comments | With a name or without, for everyone or for the lecturer, during the lesson or only after it; 👍 "me too", and the lecturer can show the most 👍 first; an Excel file |
 | Polls | One tap on a ready question; closes after two minutes; live counts on the board; after the lesson each question keeps its results, and the AI says in one sentence what to explain again |
-| Recorded lesson | Zoom's text file in; a short summary for students that also answers the questions they wrote in the lesson, and a one-screen report for the lecturer out; pace and filler words counted with no AI; the recording's link on the students' course page |
+| Recorded lesson | Zoom's text file in; a short summary for students that also answers the questions they wrote in the lesson, and a one-screen report for the lecturer out; pace and filler words counted with no AI; the recording's link on the students' course page; the lecturer reads and fixes the AI's summary before publishing it to the students |
 | Homework | The lecturer gives a PDF and a date; every submission gets the AI's review, kept for the student only, with no grade, compared with the class without names; the student's ID, e-mail, phone and name are taken out before the AI reads the work; a student asks for more time with a note, and a yes gives him his own deadline; after publishing, the lecturer changes the name and the deadline (the class is told it moved), adds and removes files, and publishes notes to the class |
 | The student's home page | Where he lands after the scan: his attendance in every lesson, each lesson's recording, summary, transcript and questions, and the assignments; all his courses together when he is in several (a chip shows one) |
 | The lecturer's home page | A tab of its own: "Waiting for you" (every request, answered there), a new lesson, and one feed of his lessons, a card each, with notes that light up when something waits; a course bar for a lecturer of several courses; projector mode keeps private notes and requests off the board during a live lesson |
@@ -18,17 +18,17 @@ One website for a physical lesson, with the five features of the assignment:
 
 | Check | Result |
 |---|---|
-| Logic tests | 167 of 167 |
-| Rules tests, including 40 automatic students at once | 23 of 23 |
-| The real store and Firebase's rules on Google's own emulator (a whole lesson with ten accounts, every cheat, requests, a second course, who joined, editing a comment) | 282 checks on GitHub |
+| Logic tests | 172 of 172 |
+| Rules tests, including 40 automatic students at once | 25 of 25 |
+| The real store and Firebase's rules on Google's own emulator (a whole lesson with ten accounts, every cheat, requests, a second course, who joined, editing a comment) | 301 checks on GitHub |
 | The live site's real mode on four devices, Google replaced by stand-ins | 19 of 19 checks |
-| Automatic lessons in a real browser (a lecturer and students, the camera replaced by a picture of the board) | 98 of 98 checks |
+| Automatic lessons in a real browser (a lecturer and students, the camera replaced by a picture of the board) | 105 of 105 checks |
 | One day with two lessons on separate devices and the real local server | 19 of 19 checks |
-| The class photo pop-up, the home pages, the AI's review (no ID reaches the AI), requests, more time, several courses, the summary tab, the sheet | 71 of 71 checks |
+| The class photo pop-up, the home pages, the AI's review (no ID reaches the AI), requests, more time, several courses, the summary tab, the sheet | 83 of 83 checks |
 | Every control on a phone-size screen can be reached | 33 of 33 checks |
 | An update of the site in a browser that still holds the old version | 4 of 4 checks |
-| Thirty-six planted bugs | 36 of 36 caught |
-| Accessibility check (axe-core, WCAG 2.2 A and AA), 20 screens in two looks | 40 screens, 0 violations |
+| Thirty-eight planted bugs | 38 of 38 caught |
+| Accessibility check (axe-core, WCAG 2.2 A and AA), 22 screens in two looks | 44 screens, 0 violations |
 | A photo, joined photos, a film sent to a friend | Never registered |
 | Real phones | The scanner reads the code; a normal camera sees blur |
 

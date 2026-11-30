@@ -28,7 +28,7 @@ import { canCommentNow } from '../core/sheet.js';
 import { MAIN, courseOf, pickCourse, courseColor } from '../core/courses.js';
 import { savedCourse, rememberCourse } from '../data/course-scope.js';
 import { canAskAttendance } from '../core/requests.js';
-import { inAppBrowser } from '../core/signin.js';
+import { cameraPath } from '../core/signin.js';
 import { askBox } from './asks.js';
 
 // ---------------------------------------------------------------------
@@ -160,10 +160,16 @@ $('scan-start').onclick = async () =>
  */
 function cameraHelp(none, state)
 {
-    const ua = navigator.userAgent;
-    const how = none ? 'camNoneHere' : inAppBrowser(ua) ? 'camBlockedApp' : state === 'prompt' ? 'camAskAgain'
-        : /iPhone|iPad|iPod/.test(ua) ? 'camBlockedIos' : /Android/.test(ua) ? 'camBlockedAndroid' : 'camBlockedOther';
-    return t(how).replace('{scan}', t('startCamera')) + ' ' + t('camOrAsk');
+    const kind = cameraPath(navigator.userAgent);
+    if (none || kind === 'app')
+    {
+        return t(none ? 'camNoneHere' : 'camBlockedApp') + ' ' + t('camOrAsk');
+    }
+    // the way to the camera's setting, for this phone only (Maor, 30 Nov 2026: "detect if it is an
+    // iPhone or an Android and show only that"); a web page cannot open the settings by itself
+    const path = { iosApp: 'camPathIosApp', ios: 'camPathIos', android: 'camPathAndroid' }[kind] || 'camPathOther';
+    const first = state === 'prompt' ? t('camAskAgain') : t('camBlocked');
+    return (first + ' ' + t(path)).replace(/\{scan\}/g, t('startCamera')) + ' ' + t('camOrAsk');
 }
 
 /** Turns the camera off and brings the scan button back. */

@@ -116,7 +116,7 @@ a summary and report of the recorded lesson, and a homework check before submitt
 |---|---|---|---|
 | R-1 | accept the transcript file of a recorded lesson (`.vtt`, `.srt`, `.txt`, up to 3 MB) from Zoom, Meet or Teams. | C | TC-TRN-1..4 |
 | R-2 | show within **1 second**, with no AI: minutes, words per minute, filler words per minute, repeated words per minute, and up to 4 tips from fixed limits (fast: over 150 words a minute; slow: under 80; fillers: over 3 a minute). | C | TC-TRN-5, 6; measured: 3–15 ms on nine real lessons of 76–94 minutes |
-| R-3 | write a **summary for the students** with the times of the chapters, short enough to read in two minutes; when the lesson has public comments, answer the students' questions from the lesson and list the ones it did not answer (no name, no private comment, no ID, e-mail or phone). | C | TC-AI-1, 9; live run with the real AI |
+| R-3 | write a **summary for the students** with the times of the chapters, short enough to read in two minutes; when the lesson has public comments, answer the students' questions from the lesson and list the ones it did not answer (no name, no private comment, no ID, e-mail or phone). The summary is a **draft** that the lecturer reads, may change, and **publishes**; only then do the students see it; he can change or hide it later (decision 89). | C | TC-AI-1, 9; live run with the real AI; course page (the draft, the lecturer's change, the published summary on the student's card) |
 | R-4 | write a **report for the lecturer** on one screen, in a warm tone (what went well first; every point to improve as a suggestion, never as a failure): summary, what went well, what to improve, unclear moments (with the time), things promised and not done (with the time), language. At most 3 lines in each part. | C | TC-AI-8; TC-TRN-8 |
 | R-5 | show the report to the lecturer only. | C | TC-SRV-21; rules; browser |
 | R-6 | never store a speaker's name: the stored text says "Speaker 1", "Speaker 2". | I | TC-TRN-7; browser |
@@ -215,6 +215,8 @@ The reason for every change is in the [decision log](11_DECISIONS.md).
 | A mobile app for students | Changed: a website; the Android app we started is out | G-1; decision 28 |
 
 ## 6. From the assignment sheet to the requirements
+
+The same, row by row, on to the decisions, the code, the tests and the demo: [traceability](12_TRACEABILITY.md).
 
 | The sheet asks for | Requirements |
 |---|---|

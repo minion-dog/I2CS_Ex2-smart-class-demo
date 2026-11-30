@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { STAFF, cleanEmail, lecturerRows, phoneId, phoneState, splitName, rosterEntry, joinStep } from '../js/core/staff.js';
-import { authErrorKey, inAppBrowser } from '../js/core/signin.js';
+import { authErrorKey, inAppBrowser, cameraPath } from '../js/core/signin.js';
 import { keysOf } from '../js/ui/i18n.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -165,6 +165,21 @@ test('TC-SGN-2: a page inside another app\'s own browser is recognised; Chrome a
     {
         assert.equal(inAppBrowser(ua), false, ua.slice(-60));
     }
+});
+
+test('TC-SGN-3: a phone that does not give its camera is told the way for its own kind only (decision 88)', () =>
+{
+    const android = 'Mozilla/5.0 (Linux; Android 14; SM-S911B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36';
+    const safari = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
+    const chromeIos = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/125.0.6422.80 Mobile/15E148 Safari/604.1';
+    const instagram = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 337.0.3.24.89';
+    const desktop = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36';
+    assert.equal(cameraPath(android), 'android');
+    assert.equal(cameraPath(safari), 'ios');
+    assert.equal(cameraPath(chromeIos), 'iosApp', 'Chrome on an iPhone: the iPhone\'s own Settings');
+    assert.equal(cameraPath(instagram), 'app', 'another app\'s browser: open the site in Chrome or Safari');
+    assert.equal(cameraPath(desktop), 'other');
+    assert.equal(cameraPath(''), 'other');
 });
 
 test('TC-STF-8: a request to join: the name is split for the class list, and the sign-in page shows one step', () =>

@@ -1548,7 +1548,8 @@ function showSumLesson(sid)
         drawTimeline();
     }));
     lessonReport.load(s.id);
-    showSummary(s.summary);
+    sumEditing = false;
+    drawSummaryBox(true);
     $('rec-link').value = s.recordingUrl || '';
     $('rec-link-status').textContent = t('recLinkHint');
     $('rec-link-status').className = 'hint';
@@ -1624,7 +1625,7 @@ function refreshSummaryTab()
     const s = sumLesson();
     if (s !== null)
     {
-        showSummary(s.summary);
+        drawSummaryBox();                 // a draft or a change being typed stays as it is
     }
     if (!$('tab-summary').hidden)
     {
@@ -1783,10 +1784,14 @@ $('make-summary').onclick = async () =>
         // amiramAs, a classmate): the summary answers them, or lists the ones the lesson did not answer
         const comments = (await once((cb) => store.watchComments(s.id, cb))) || [];
         const summary = await chat(summaryPrompt(s.title, text, lang(), lessonQuestions(comments)));
-        await store.updateSession(s.id, { summary: summary });
+        // a draft: the students see it only after "Publish to students" (decision 89)
+        sumDraft = { sid: s.id, text: summary.trim() };
+        sumEditing = false;
+        drawSummaryBox(true);
         $('rec-status').textContent = '✓';
         $('sum-need').textContent = t('sumMade');
         $('sum-need').className = 'hint ok-text';
+        $('sum-edit').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
     catch (e)
     {
@@ -1850,21 +1855,126 @@ function renderTranscript(pieces)
     drawSumNeed();
 }
 
+// ---------------------------------------------------------------------
+//  The summary is the lecturer's before it is the students' (decision 89)
+// ---------------------------------------------------------------------
+// Maor, 30 Nov 2026 (after another AI's advice: "let the lecturer edit and approve the summary before
+// students see it"): "yes, I think that's important". The AI's summary comes back as a draft in a box
+// that the lecturer can change; "Publish to students" puts it on the lesson's card. A published
+// summary can be changed ("Edit", "Save the change") or hidden from the students again.
+
+let sumDraft = null;            // {sid, text}: the AI's summary, not published yet (kept while the page is open)
+let sumEditing = false;         // the published summary is being changed
+
 /**
- * Shows the summary or the "no summary" note.
- * @param {string|null} summary - text
+ * Shows the summary step: the draft to fix and publish, the published summary, or "no summary yet".
+ * @param {boolean} [fresh] - put the text into the box again (a new draft, or "Edit" was pressed)
  */
-function showSummary(summary)
+function drawSummaryBox(fresh)
 {
-    if (summary)
+    const s = sumLesson();
+    const published = s && s.summary ? String(s.summary) : '';
+    const draft = s !== null && sumDraft !== null && sumDraft.sid === s.id;
+    const editing = draft || (sumEditing && published !== '');
+    $('summary-box').hidden = editing;
+    if (!editing)
     {
-        fill($('summary-box'), el('p', { text: summary }));
+        fill($('summary-box'), published ? el('p', { dir: 'auto', text: published }) : el('p', { class: 'muted', text: t('noSummary') }));
     }
-    else
+    $('sum-edit').hidden = !editing;
+    if (editing && fresh === true)
     {
-        fill($('summary-box'), el('p', { class: 'muted', text: t('noSummary') }));
+        $('sum-edit').value = draft ? sumDraft.text : published;
     }
+    const state = draft ? t('sumDraftState') : editing ? t('sumEditState') : published ? t('sumPublishedState') : '';
+    $('sum-state').textContent = state;
+    $('sum-state').hidden = state === '';
+    $('sum-state').className = draft ? 'hint warn-text' : 'hint';
+    $('sum-actions').hidden = !editing && published === '';
+    $('sum-publish').textContent = t(draft ? 'sumPublish' : editing ? 'sumSaveChange' : 'sumEdit');
+    $('sum-publish').className = editing ? '' : 'secondary';
+    $('sum-discard').hidden = !editing;
+    $('sum-discard').textContent = t(draft ? 'sumDiscard' : 'cancel');
+    $('sum-hide').hidden = editing || published === '';
 }
+
+$('sum-edit').oninput = () =>
+{
+    const s = sumLesson();
+    if (s !== null && sumDraft !== null && sumDraft.sid === s.id)
+    {
+        sumDraft.text = $('sum-edit').value;            // the draft keeps the lecturer's changes
+    }
+};
+
+$('sum-publish').onclick = async () =>
+{
+    const s = sumLesson();
+    if (s === null)
+    {
+        return;
+    }
+    const draft = sumDraft !== null && sumDraft.sid === s.id;
+    if (!draft && !sumEditing)
+    {
+        sumEditing = true;                                    // "Edit": the published summary into the box
+        drawSummaryBox(true);
+        $('sum-edit').focus();
+        return;
+    }
+    const text = $('sum-edit').value.trim();
+    if (text === '')
+    {
+        $('sum-edit').focus();
+        return;
+    }
+    $('sum-publish').disabled = true;
+    try
+    {
+        await store.updateSession(s.id, { summary: text });
+        s.summary = text;
+        sumDraft = draft ? null : sumDraft;
+        sumEditing = false;
+        drawSummaryBox();
+        toast('✓ ' + t(draft ? 'sumPublished' : 'sumChanged'));
+    }
+    catch (e)
+    {
+        toast(t('error') + ': ' + e.message, 'error');
+    }
+    $('sum-publish').disabled = false;
+};
+
+$('sum-discard').onclick = () =>
+{
+    const s = sumLesson();
+    if (s !== null && sumDraft !== null && sumDraft.sid === s.id)
+    {
+        sumDraft = null;                                      // "Discard the draft": the students never saw it
+    }
+    sumEditing = false;
+    drawSummaryBox();
+};
+
+$('sum-hide').onclick = async () =>
+{
+    const s = sumLesson();
+    if (s === null || !await ask(t('sumHideAsk'), t('sumHide'), t('cancel'), true))
+    {
+        return;
+    }
+    try
+    {
+        await store.updateSession(s.id, { summary: '' });
+        s.summary = '';
+        drawSummaryBox();
+        toast('✓ ' + t('sumHidden'));
+    }
+    catch (e)
+    {
+        toast(t('error') + ': ' + e.message, 'error');
+    }
+};
 
 // -------------------------------------------------------- class photo
 // Decision (ours, 25 Nov 2026): one photo, a box on every face, the lecturer

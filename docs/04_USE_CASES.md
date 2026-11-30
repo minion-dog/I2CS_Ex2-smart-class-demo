@@ -207,11 +207,12 @@ are explained in the [SRS](03_SRS.md), section 1. Names in "quotes" are the butt
 **Steps**
 1. He opens the "Lesson summary" tab (the lesson that is open on the lesson tab is chosen; any other is in the list on top). In step 2 he presses "Upload a transcript file" and chooses the file.
 2. At once he sees four numbers: minutes, words per minute, filler words per minute, repeated words per minute, and up to four tips ("Fast pace: 162 words per minute").
-3. He presses "Summary for students". A short summary with the times of the chapters appears; when students wrote public questions in the lesson, it answers them from the lesson and lists the ones the lesson did not answer (no names). The students see it in the lesson's page.
+3. He presses "Summary for students". A short summary with the times of the chapters appears; when students wrote public questions in the lesson, it answers them from the lesson and lists the ones the lesson did not answer (no names). It is a **draft**: he reads it, fixes what he wants and presses "Publish to students"; then the students see it on the lesson's card (decision 89).
 4. He presses "Report for the lecturer". On one screen he reads: what the lesson covered, what worked well, what to improve next time, what was not clear (with the time), what was promised and not done, language.
 5. In "Over the semester" he sees the pace and the filler words of all his lessons, one line per lesson.
 
 **Otherwise**
+- 3b. A line of the published summary is wrong: "Edit", fix it, "Save the change"; or "Hide from students" (asked first). A draft he does not want: "Discard the draft".
 - 1a. There is no transcript file: he presses "Record and transcribe here" during the lesson, or "Transcribe an audio file" with a short clip. The AI turns it into text.
 - 3a. He pressed nothing in step 2 and only pasted the recording's link (step 1): the two buttons of step 3 wait, and the line above them says that the summary is made from the transcript, and that the link is for the students.
 - 1b. The lesson already has a transcript: the site asks before replacing it.

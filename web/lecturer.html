@@ -350,8 +350,17 @@
                         <button id="make-summary" data-i18n="makeSummary"></button>
                         <button id="make-coach" class="secondary" data-i18n="makeCoach"></button>
                     </div>
-                    <h4 data-i18n="summary"></h4>
+                    <h4 id="sum-title" data-i18n="summary"></h4>
+                    <!-- the AI's summary is a draft until the lecturer publishes it (decision 89, Maor, 30 Nov 2026):
+                         he reads it, fixes what he wants, and only then do the students see it -->
+                    <p class="hint" id="sum-state" role="status" hidden></p>
                     <div id="summary-box" class="comment"><p class="muted" data-i18n="noSummary"></p></div>
+                    <textarea id="sum-edit" rows="9" dir="auto" aria-labelledby="sum-title" hidden></textarea>
+                    <div class="row wrap" id="sum-actions" hidden>
+                        <button id="sum-publish" type="button"></button>
+                        <button id="sum-discard" class="secondary" type="button" hidden></button>
+                        <button id="sum-hide" class="secondary" type="button" data-i18n="sumHide" hidden></button>
+                    </div>
                     <!-- the lecturer's own report: only the lecturer gets it -->
                     <div id="coach-card" hidden>
                         <h4 data-i18n="coachTitle"></h4>
