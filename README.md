@@ -209,8 +209,10 @@ Branches: `main` is the work. `android-app` holds an Android app we started and 
 - **The real system is new (29 Nov).** It runs on Firebase with Google sign-in. Firebase's rules run on
   Google's emulator on every push (264 checks); a full class of real phones on it was not tried yet.
   After every change of `firestore.rules` they must be published by hand in the Firebase console (the
-  rules of 30 Nov, for courses and requests, too), and the AI needs our one-time Worker step
-  ([setup guide](docs/SETUP_HE.md), part 3).
+  rules of 30 Nov, for courses and requests, too). Since 30 Nov (afternoon) the AI runs through our
+  Cloudflare Worker, which holds the Gemini key as a secret ([setup guide](docs/SETUP_HE.md), part 3); the
+  Worker refuses a request with no sign-in (401), and a lecturer's summary with the real AI is still to be
+  tried on the live site.
 - **Courses share one site.** All lecturers of the site see all its courses, and the rules know who is a
   student of the site, not of a course (a student who knows another course's lesson id can read it).
 - **The class list must hold the e-mail of the phone's Google account.** A student whose Moodle e-mail is

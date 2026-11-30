@@ -255,7 +255,7 @@ async function device(browser, db, size, account, errors)
         const name = /firebase-[a-z]+\.js$/.exec(r.request().url())[0];
         r.fulfill({ contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' }, body: fs.readFileSync(path.join(FAKE, name), 'utf8') });
     });
-    await ctx.route(/jsdelivr|storage\.googleapis|generativelanguage/, (r) => r.abort());
+    await ctx.route(/jsdelivr|storage\.googleapis|generativelanguage|workers\.dev/, (r) => r.abort());   // no outside service, the AI Worker too
     await ctx.route('**/js/ai-key.local.js', (r) => r.fulfill({ contentType: 'text/javascript', body: "export const GEMINI_KEY = '';" }));
     await ctx.addInitScript((acct) =>
     {
