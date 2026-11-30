@@ -13,7 +13,7 @@ import { startPage, setHero } from './page.js';
 import { el, fill, toast, when, setupTabs, download, ask } from './dom.js';
 import { t, lang } from './i18n.js';
 import { NoisyQrDisplay } from './qr-display.js';
-import { greyLook, offerStrongCode, joinedPhoto } from '../core/noisyqr.js';
+import { greyLook, offerStrongCode } from '../core/noisyqr.js';
 import { showJoinCode, drawQr } from './join.js';
 import { bindComments } from './comments.js';
 import { LectureRecorder, transcribeUpload } from './recorder.js';
@@ -34,7 +34,6 @@ import { FACES, claimsOf, photoStats, compareWithScans, storedSize, keptCount, r
 import { HW, dueMs, dueFromInputs, dueInputs, lateBy, span, timeLeft, titleFromFile, bytesToBase64, notSubmitted } from '../core/assignments.js';
 import { openPdf, openSubmissionPdf } from './pdf-open.js';
 import { cleanCourseName, cleanRecordingUrl } from '../core/course.js';
-import { showTicket } from './ticket-view.js';
 
 // ---------------------------------------------------------------------
 //  CONSTANTS & FIELDS
@@ -351,7 +350,6 @@ function showHeroFor(s)
     $('fullscreen').hidden = !isOpen;
     $('close-view').hidden = isOpen;
     $('qr-wrap').closest('.qr-card').hidden = !isOpen;
-    $('act-ticket').hidden = !isOpen;
     $('demo-class').hidden = !(DEMO && isOpen);
 }
 
@@ -376,7 +374,7 @@ $('act-record').onclick = () => $('rec-card').scrollIntoView({ behavior: 'smooth
 $('act-export').onclick = () => document.querySelector('[data-tab="sheet"]').click();
 
 /**
- * The code on the whole screen, for the projector; a click anywhere (or Esc) brings the
+ * The code on the whole screen, for the projector; "Back", a click anywhere or Esc brings the
  * page back. The browser's own full screen is used where it exists, so the address bar
  * does not take room from the code; the page's own layer is under it either way.
  */
@@ -396,6 +394,14 @@ function toggleBigCode()
 }
 $('fullscreen').onclick = toggleBigCode;
 $('qr-wrap').onclick = toggleBigCode;
+$('qr-back').addEventListener('click', (e) =>
+{
+    e.stopPropagation();        // the code's own click would toggle it twice
+    if ($('qr-wrap').classList.contains('full'))
+    {
+        toggleBigCode();
+    }
+});
 document.addEventListener('fullscreenchange', () =>
 {
     if (!document.fullscreenElement)
@@ -423,116 +429,10 @@ function showGentle(on)
 {
     qr.setGentle(on, GENTLE_LOOK);
     $('qr-gentle').checked = on;
-    $('qr-gentle-hint').hidden = !on;
     gentleOnAt = on ? Date.now() : null;
     checkStrongOffer();
 }
 
-// ------------------------------------------------- what a photo of the code shows (decision 60)
-// The anti-cheat made visible: the lecturer shows the class one frame of the board and ten frames
-// joined like a long exposure, and a normal QR reader (jsQR, trying dark-on-light and light-on-dark
-// as phone apps do) finds nothing in either. Our scanner reads only the change between live pictures.
-const PHOTO_TEST = Object.freeze({ FRAMES: 10, EVERY_MS: 40 });
-
-/**
- * Loads the QR reader the first time it is needed (the student's page always has it).
- * @returns {Promise<void>} when window.jsQR is there
- */
-function loadQrReader()
-{
-    if (window.jsQR)
-    {
-        return Promise.resolve();
-    }
-    return new Promise((resolve, reject) =>
-    {
-        const s = document.createElement('script');
-        s.src = 'vendor/jsQR.js';
-        s.onload = () => resolve();
-        s.onerror = () => reject(new Error('jsQR'));
-        document.head.append(s);
-    });
-}
-
-/**
- * Shows a picture of the board and what a normal QR reader made of it.
- * @param {string} id - the canvas
- * @param {Uint8ClampedArray} rgba - the picture
- * @param {number} w - width
- * @param {number} h - height
- */
-function showPhotoTest(id, rgba, w, h)
-{
-    const c = $(id);
-    c.width = w;
-    c.height = h;
-    c.getContext('2d').putImageData(new ImageData(rgba, w, h), 0, 0);
-    const found = window.jsQR(rgba, w, h, { inversionAttempts: 'attemptBoth' });
-    const v = $(id + '-v');
-    v.textContent = found && found.data ? t('photoTestYes').replace('{text}', found.data) : t('photoTestNo');
-    v.className = found && found.data ? 'pt-verdict read' : 'pt-verdict';
-}
-
-$('qr-photo-test').onclick = async () =>
-{
-    const board = $('qr');
-    if (!board.width || current === null || current.endedAt !== null)
-    {
-        toast(t('photoTestNoCode'), 'warn');
-        return;
-    }
-    $('qr-photo-test').disabled = true;
-    try
-    {
-        await loadQrReader();
-        const shots = [];
-        for (let k = 0; k < PHOTO_TEST.FRAMES; k++)
-        {
-            shots.push(board.getContext('2d').getImageData(0, 0, board.width, board.height).data);
-            await new Promise((resolve) => setTimeout(resolve, PHOTO_TEST.EVERY_MS));
-        }
-        showPhotoTest('pt-one', new Uint8ClampedArray(shots[0]), board.width, board.height);
-        showPhotoTest('pt-many', joinedPhoto(shots), board.width, board.height);
-        $('photo-test').showModal();
-    }
-    catch (e)
-    {
-        toast(t('error') + ': ' + e.message, 'error');
-    }
-    $('qr-photo-test').disabled = false;
-};
-$('photo-test-close').onclick = () => $('photo-test').close();
-
-// ------------------------------------------------- the ticket check (decision 62)
-// The open lesson's live ticket, big on the board: the class holds up its phones and the lecturer
-// compares their colour and shape with this one, and sees their clocks run (a screenshot stands
-// still). Nothing is stored; the check is by eye.
-let stopTicketClock = null;     // stops the clock of the ticket on the board
-
-$('act-ticket').onclick = () =>
-{
-    if (current === null || current.endedAt !== null)
-    {
-        toast(t('ticketCheckNoLesson'), 'warn');
-        return;
-    }
-    if (stopTicketClock)
-    {
-        stopTicketClock();
-    }
-    stopTicketClock = showTicket({ box: $('tc-pass'), mark: $('tc-pass-mark'), clock: $('tc-pass-clock'), name: $('tc-pass-name') },
-        current.id, t('ticketCheckLine'));
-    $('ticket-check').showModal();
-};
-$('ticket-check-close').onclick = () => $('ticket-check').close();
-$('ticket-check').addEventListener('close', () =>
-{
-    if (stopTicketClock)
-    {
-        stopTicketClock();
-        stopTicketClock = null;
-    }
-});
 
 let gentleOnAt = null;          // when the gentle look was turned on (null: it is off)
 let codeShownAt = null;         // when the open lesson's code started to show (null: no code)
@@ -802,8 +702,6 @@ function drawAttendanceRows()
     // "registered 38/40": the students of the class list (the staff are not counted)
     const students = roster.filter((r) => !r.staff).length;
     $('n-present').textContent = registered(attendanceNow) + (students > 0 ? '/' + students : '');
-    // the ticket check compares the phones that are up with this number (decision 62)
-    $('tc-count').textContent = t('ticketCheckCount').replace('{n}', String(registered(attendanceNow)));
     $('n-manual').textContent = counts.manual;
     $('demo-class').textContent = t(attendanceNow.some((r) => r.sample === true) ? 'demoClassOff' : 'demoClass');
     drawManual();

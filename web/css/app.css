@@ -546,42 +546,20 @@ table.att thead th { position: sticky; inset-block-start: 0; z-index: 1; }
     table.att th:nth-child(3), table.att td:nth-child(3) { display: none; }
 }
 .fv-watch.fv-small .fv-box span { display: none; }      /* names appear after zooming in */
-/* the big code: how to get back is written under it */
-.qr-exit { display: none; margin: 0; color: #555; font-size: .95rem; }
-.qr-wrap.full .qr-exit { display: block; }
+/* the code's own buttons, right under it; on the whole screen a clear "Back" (30 Nov 2026) */
+.qr-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 10px 0 2px; }
+.qr-actions button { display: inline-flex; align-items: center; gap: 8px; }
+.qr-back { display: none; position: fixed; top: 12px; inset-inline-end: 12px; z-index: 51; align-items: center; gap: 6px;
+    min-height: 44px; padding: 8px 16px; border: 2px solid #111; border-radius: 999px; background: #fff; color: #111;
+    font-size: 1.05rem; font-weight: 700; cursor: pointer; }
+.qr-back .ico { width: 20px; height: 20px; }
+.qr-wrap.full .qr-back { display: inline-flex; }
 .qr-wrap.full canvas { width: min(calc(100vh - 76px), 98vw); }
 /* the offer of the strong code (decision 57): plain words, a clear button, room kept for it on the big board */
 .qr-strong { display: block; margin: 6px auto 0; padding: 10px 14px; min-height: 44px; border: 2px solid var(--warn); border-radius: var(--radius); background: var(--warn-soft); color: var(--warn); font-weight: 700; font-size: 1rem; cursor: pointer; }
 .qr-wrap.full.offer canvas { width: min(calc(100vh - 140px), 98vw); }
-/* the anti-cheat, visible (decision 60): a shield line under the code, its photo test, the student's check marks */
-.shield { font-size: .92rem; margin: 8px 0 0; line-height: 1.5; }
-.shield button { margin-inline-start: 4px; }
-.pt-shots { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin: 10px 0; }
-.pt-shots figure { margin: 0; text-align: center; flex: 1 1 220px; max-width: 320px; }
-.pt-shots canvas { width: 100%; height: auto; image-rendering: pixelated; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
-.pt-shots figcaption { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
-.pt-verdict { color: var(--error); font-weight: 700; }
-.pt-verdict.read { color: var(--warn); }
+/* the student's check marks under his ticket (decision 60) */
 .trust { margin: 6px 0 0; padding: 6px 10px; border-radius: var(--radius); background: var(--ok-soft); color: var(--ok); font-size: .9rem; font-weight: 600; }
-/* the live ticket (decision 62): the lesson's colour behind stripes that move, its shape, a clock that runs.
-   The colours come from core/ticket.js (each with its own writing colour, contrast 4.5:1 at least).
-   The clock is an inline block: its digits run left to right, and it stands on the side of the page's language. */
-.live-pass { display: flex; align-items: center; gap: 14px; margin: 8px 0 0; padding: 12px 16px; border-radius: var(--radius-card);
-    background-color: var(--pass, #212121); color: var(--pass-ink, #fff);
-    background-image: repeating-linear-gradient(45deg, var(--pass-stripe, rgba(255, 255, 255, .22)) 0 12px, transparent 12px 24px);
-    animation: pass-move 1.6s linear infinite; box-shadow: 0 10px 24px -16px rgba(0, 0, 0, .6); }
-.live-pass .pass-mark { width: 46px; height: 46px; flex: none; fill: var(--pass-ink, #fff); }
-.live-pass .pass-clock { display: inline-block; font-size: 1.7rem; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
-.live-pass small { display: block; font-size: .88rem; font-weight: 600; }
-/* one stripe and its gap are 24px across the stripes, 33.94px along a row: the stripes move one step and repeat */
-@keyframes pass-move { from { background-position: 0 0; } to { background-position: 33.94px 0; } }
-@media (prefers-reduced-motion: reduce) { .live-pass { animation: none; } }
-/* on the board: the same ticket, big, for the class to compare with their phones */
-.live-pass.big { flex-direction: column; justify-content: center; text-align: center; gap: 8px; margin: 12px 0; padding: 28px 16px; }
-.live-pass.big .pass-mark { width: min(132px, 30vw); height: min(132px, 30vw); }
-.live-pass.big .pass-clock { font-size: clamp(2.4rem, 8vw, 4.4rem); }
-.live-pass.big small { font-size: 1.15rem; }
-.tc-count { margin: 4px 0 10px; text-align: center; font-size: 1.25rem; font-weight: 700; }
 
 /* ------------------------------------------------- the student's course page (29 Nov 2026) */
 .course-head { margin: 4px 0 12px; }

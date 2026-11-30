@@ -285,6 +285,7 @@ export class FirebaseStore
         if (byEmail || byUid)
         {
             base.role = 'lecturer';
+            base.isLecturer = true;         // also on the student side: the top bar offers the way back
             try
             {
                 // a lecturer whose email is also on the class list as a student may enter as a
