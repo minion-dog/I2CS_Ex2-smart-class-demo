@@ -4,7 +4,7 @@
 // (web/test/sw.test.js) checks the list against the real files.
 // The PDF reader (vendor/pdfjs, 1.8 MB) is NOT in the list: only the lecturer
 // uses it, when uploading an assignment; it is cached the first time it is used.
-const CACHE = 'smartclass-v72';
+const CACHE = 'smartclass-v73';
 const FILES = [
     'index.html', 'student.html', 'lecturer.html', 'css/app.css', 'css/themes.css', 'css/doodles.svg', 'js/theme.js', 'js/update.js', 'vendor/fonts/rubik-hebrew-400.woff2', 'vendor/fonts/rubik-hebrew-600.woff2', 'vendor/fonts/rubik-hebrew-800.woff2', 'vendor/fonts/rubik-latin-400.woff2', 'vendor/fonts/rubik-latin-600.woff2', 'vendor/fonts/rubik-latin-800.woff2', 'vendor/fonts/secular-one-hebrew-400.woff2', 'vendor/fonts/secular-one-latin-400.woff2', 'vendor/fonts/heebo-hebrew-300.woff2', 'vendor/fonts/heebo-hebrew-400.woff2', 'vendor/fonts/heebo-hebrew-500.woff2', 'vendor/fonts/heebo-hebrew-700.woff2', 'vendor/fonts/heebo-latin-300.woff2', 'vendor/fonts/heebo-latin-400.woff2', 'vendor/fonts/heebo-latin-500.woff2', 'vendor/fonts/heebo-latin-700.woff2',  'vendor/fonts/plex-sans-hebrew-hebrew-400.woff2', 'vendor/fonts/plex-sans-hebrew-hebrew-500.woff2', 'vendor/fonts/plex-sans-hebrew-hebrew-600.woff2', 'vendor/fonts/plex-sans-hebrew-hebrew-700.woff2', 'vendor/fonts/plex-sans-hebrew-latin-400.woff2', 'vendor/fonts/plex-sans-hebrew-latin-500.woff2', 'vendor/fonts/plex-sans-hebrew-latin-600.woff2', 'vendor/fonts/plex-sans-hebrew-latin-700.woff2', 'vendor/fonts/plex-mono-latin-500.woff2', 'manifest.webmanifest', 'icon.svg',
     'vendor/jsQR.js', 'vendor/qrcode.js',

@@ -369,6 +369,9 @@ async function main()
     await L.click('#course-save');
     await S.waitForFunction((n) => document.querySelector('#course-name').textContent === n, COURSE_NAME);
     check('the lecturer names the course once; it is on top of the student\'s course page', true);
+    await L.click('#course-home');
+    check('saved: "to the course\'s home page" takes him there in one tap (Maor, 30 Nov 2026)',
+        await L.evaluate(() => document.querySelector('#tabs [aria-selected="true"]').dataset.tab) === 'home');
 
     // ------------------------------------------------------------ 5. an assignment and the AI's review
     scene = 'an assignment and the AI\'s review';
@@ -666,6 +669,14 @@ async function main()
     check('his home has the lessons of both courses, each with its course\'s name',
         await S.locator('#lesson-list .course-tag', { hasText: 'אלגברה ליניארית' }).count() === 1
         && await S.locator('#lesson-list details.lesson').count() > 1);
+    check('"all my courses" is a home page: a card per course, each with its lessons and his attendance (Maor, 30 Nov 2026)',
+        await S.locator('#my-course-cards:not([hidden]) .course-card').count() === 2
+        && /אלגברה ליניארית/.test(await S.textContent('#my-course-cards')));
+    await picture(S, '12c-student-my-courses');
+    await S.locator('#my-course-cards .course-card', { hasText: 'אלגברה ליניארית' }).click();
+    check('a course card opens that course alone, and the cards step aside', await S.locator('#lesson-list details.lesson').count() === 1
+        && await S.isHidden('#my-course-cards') && await S.locator('#course-chips .course-chip.on', { hasText: 'אלגברה ליניארית' }).count() === 1);
+    await S.locator('#course-chips .course-chip').first().click();
     await S.locator('#course-chips .course-chip', { hasText: 'אלגברה ליניארית' }).click();
     check('a course chip shows that course alone', await S.locator('#lesson-list details.lesson').count() === 1
         && await S.locator('#lesson-list .course-tag').count() === 0);
