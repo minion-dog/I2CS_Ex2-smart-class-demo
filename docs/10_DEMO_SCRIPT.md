@@ -41,7 +41,7 @@ With no internet: [SmartClass_slides.pdf](slides/SmartClass_slides.pdf), the sam
 1. **SmartClass**: one line ("one site for the lesson: attendance, comments, polls, lesson report, homework check"), our names, a QR to the site.
 2. **A photo of the code registers nobody**: one photo and ten joined, and a normal QR reader finds no code in either; why the code flickers; what a registration is; the gentle flicker. (Until 30 Nov this was on the board's page; Maor: "add that to the presentation, not to the web itself".)
 3. **How it is built**: the block diagram of [05_COMPONENTS.md](05_COMPONENTS.md).
-4. **How we know it works**: 178 + 25 tests · 40 automatic students · lessons in a real browser (107 checks) · the home pages, the AI's review, requests and courses (83 checks) · one day on separate devices (19 checks) · the real store and Firebase's rules on Google's emulator (301 checks) · 38 planted bugs caught · a photo never registers.
+4. **How we know it works**: 181 + 26 tests · 40 automatic students · lessons in a real browser (107 checks) · the home pages, the AI's review, requests and courses (88 checks) · one day on separate devices (19 checks) · the real store and Firebase's rules on Google's emulator (301 checks) · 38 planted bugs caught · a photo never registers.
 5. **Questions**: a QR to the repository.
 
 ## 4. If something fails

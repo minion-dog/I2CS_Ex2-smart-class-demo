@@ -18,7 +18,7 @@ import { drawQr } from './join.js';
 import { modeSuffix } from '../data/store.js';
 import { rememberCourse } from '../data/course-scope.js';
 import { MAIN, courseColor } from '../core/courses.js';
-import { lessonNotes, waitingFirst, withPersonalDue, suggestedDue } from '../core/requests.js';
+import { lessonNotes, courseNotes, waitingFirst, withPersonalDue, suggestedDue } from '../core/requests.js';
 import { bindComments } from './comments.js';
 import { LectureRecorder, transcribeRecording, downloadRecording } from './recorder.js';
 import { clock } from '../core/transcript.js';
@@ -236,9 +236,22 @@ $('back-courses').onclick = () =>
  */
 function drawCourseCards(cards)
 {
+    lastCards = cards;
+    followCardLessons(cards);
+    const seen = seenTimes();
+    const chip = (cls, icon, text) => el('span', { class: 'note-chip lit ' + cls }, [el('span', { 'aria-hidden': 'true', text: icon }), ' ' + text]);
     const line = (icon, text, cls) => el('span', { class: 'cc-line' + (cls ? ' ' + cls : '') }, [el('span', { 'aria-hidden': 'true', text: icon }), el('span', { text: text })]);
-    fill($('course-cards'), ...cards.map((c) => el('button', {
-        type: 'button', class: 'course-card' + (c.id === store.course ? ' here' : ''), style: '--cc:' + c.color,
+    fill($('course-cards'), ...cards.map((c) =>
+    {
+        // what waits in the course (Maor, 30 Nov 2026): requests first, then new questions and notes
+        const n = courseNotes((c.recent || []).map((id) => Object.assign({ comments: [], asks: [] }, cardData.get(id), { seenAt: seen[id] || 0 })));
+        const notes = el('span', { class: 'cc-notes' }, [
+            n.waiting > 0 ? chip('ask', '🙋', t('feedWaiting').replace('{n}', n.waiting)) : null,
+            n.newQuestions > 0 ? chip('q', '💬', t('ccNewQuestions').replace('{n}', n.newQuestions)) : null,
+            n.newNotes > 0 ? chip('pn', '📝', t('ccNewNotes').replace('{n}', n.newNotes)) : null
+        ]);
+        return el('button', {
+        type: 'button', class: 'course-card' + (c.id === store.course ? ' here' : '') + (n.waiting > 0 ? ' needs' : ''), style: '--cc:' + c.color,
         'aria-label': t('ovOpen') + ': ' + (c.name || t(c.id === MAIN ? 'courseFirst' : 'courseUnnamed')),
         onclick: () => enterCourse(c.id)
     }, [
@@ -247,13 +260,74 @@ function drawCourseCards(cards)
             c.id === store.course ? el('span', { class: 'cc-here', text: t('ovHere') }) : null
         ]),
         el('span', { class: 'cc-body' }, [
+            n.waiting + n.newQuestions + n.newNotes > 0 ? notes : null,
             c.live ? line('🔴', t('ovLive') + (c.live.title ? ': ' + c.live.title : ''), 'cc-live') : null,
             line('👥', t('ovStudents').replace('{n}', c.students)),
             line('📚', c.lessons > 0 ? t(c.lessons === 1 ? 'ovLessonsOne' : 'ovLessons').replace('{n}', c.lessons).replace('{date}', when(c.lastAt).split(', ')[0]) : t('ovNoLessons')),
             c.attendance !== null ? line('✅', t('ovAttendance').replace('{p}', c.attendance)) : null,
             line('📝', c.openTasks > 0 ? t(c.openTasks === 1 ? 'ovTasksOne' : 'ovTasks').replace('{n}', c.openTasks) : t('ovNoTasks'))
         ])
-    ])));
+    ]);
+    }));
+}
+
+let lastCards = null;                         // the course cards drawn last
+const cardData = new Map();                   // lesson id -> {comments, asks, stops}: the cards' newest lessons
+let cardsDrawing = false;
+
+/**
+ * Follows the requests and questions of every course's newest lessons (its card's notes), and stops
+ * following the lessons that are no longer among them.
+ * @param {object[]} cards - core/overview.js courseCards
+ */
+function followCardLessons(cards)
+{
+    const want = new Set(cards.flatMap((c) => c.recent || []));
+    for (const [id, d] of cardData)
+    {
+        if (!want.has(id))
+        {
+            d.stops.forEach((stop) => stop());
+            cardData.delete(id);
+        }
+    }
+    for (const id of want)
+    {
+        if (cardData.has(id))
+        {
+            continue;
+        }
+        const d = { comments: [], asks: [], stops: [] };
+        cardData.set(id, d);
+        d.stops.push(store.watchComments(id, (list) =>
+        {
+            d.comments = list;
+            drawCardsSoon();
+        }));
+        if (typeof store.watchAsks === 'function')
+        {
+            d.stops.push(store.watchAsks(id, (list) =>
+            {
+                d.asks = list;
+                drawCardsSoon();
+            }));
+        }
+    }
+}
+
+/** Draws the course cards again once, after the changes that arrive together. */
+function drawCardsSoon()
+{
+    if (cardsDrawing || lastCards === null)
+    {
+        return;
+    }
+    cardsDrawing = true;
+    Promise.resolve().then(() =>
+    {
+        cardsDrawing = false;
+        drawCourseCards(lastCards);
+    });
 }
 
 if (store.canCourses && typeof store.watchOverview === 'function')
@@ -3920,6 +3994,7 @@ function markSeen(sid)
         // a private window: the notes just stay lit
     }
     drawFeedSoon();
+    drawCardsSoon();
 }
 
 /** Draws the feed once, after the changes that arrive together (the demo store calls back many times). */

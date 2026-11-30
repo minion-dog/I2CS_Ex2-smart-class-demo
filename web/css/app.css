@@ -894,3 +894,6 @@ body.projector .feed-latest { display: none; }
 }
 .info-link:hover, .info-link:focus-visible { border-color: var(--accent); }
 .syllabus-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; }
+/* a course card's notes: requests first, then what is new (Maor, 30 Nov 2026) */
+#course-cards .course-card .cc-notes { display: flex; flex-wrap: wrap; gap: 6px; }
+#course-cards .course-card.needs { box-shadow: 0 0 0 2px var(--warn); }

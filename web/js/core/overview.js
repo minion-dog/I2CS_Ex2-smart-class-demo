@@ -11,6 +11,9 @@ import { MAIN, courseOf, inCourse, courseColor } from './courses.js';
 import { forgotten } from './schedule.js';
 import { dueMs } from './assignments.js';
 
+/** The newest lessons of a course whose requests and questions light its card (Maor, 30 Nov 2026). */
+export const OVERVIEW = Object.freeze({ RECENT: 6 });
+
 /**
  * The cards of the lecturer's courses.
  * @param {{id:string, name:string}[]} courses - every course of the site
@@ -39,9 +42,12 @@ export function courseCards(courses, sessions, assignments, roster, now)
             : null;
         const openTasks = (assignments || []).filter((a) => courseOf(a) === c.id && dueMs(a) > now).length;
         const lastAt = held.reduce((m, s) => Math.max(m, Number(s.startedAt) || 0), 0) || null;
+        // its newest lessons: the page follows their requests and questions for the card's notes
+        const recent = mine.slice().sort((a, b) => (Number(b.startedAt) || 0) - (Number(a.startedAt) || 0))
+            .slice(0, OVERVIEW.RECENT).map((s) => s.id);
         return {
             id: c.id, name: c.name || '', color: courseColor(c.id === MAIN ? '' : c.id), students: students,
-            lessons: held.length, lastAt: lastAt, live: live, attendance: attendance, openTasks: openTasks
+            lessons: held.length, lastAt: lastAt, live: live, attendance: attendance, openTasks: openTasks, recent: recent
         };
     });
 }

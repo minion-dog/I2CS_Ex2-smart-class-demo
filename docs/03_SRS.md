@@ -172,6 +172,7 @@ a summary and report of the recorded lesson, and a homework check before submitt
 | G-18 | let one account enter as a lecturer or as a student, with a switch in the top bar; a lecturer who is not on the class list is added to it first, after he agrees. | N | by hand on the real site |
 | G-19 | after the user allowed it once (one line on the home page: "Turn on" or "Not now"), show a **notification of the device** when the page is not on the screen: a lesson started, attendance is open, a new class photo, a grade, a quiz; for the lecturer, a new request; a tap brings the site forward. | N | browser (course page suite: the lecturer's hidden page) |
 | G-20 | keep the AI answering when its model is busy, over its free limit or silent: ask the next model, and Groq last; say which model answered (decision 90). | C | TC-WRK-9, TC-WRK-10; live on 30 Nov |
+| G-21 | let the lecturer keep the course's links (the Zoom recordings, the WhatsApp group, an e-mail, a phone, Moodle; up to 12, each with a name) and its syllabus (a link and/or a text), and show them to the students on their course page; only https, mailto: and tel: links are kept or opened (decision 92). Show the newest question or private note itself on each lesson's card on the lecturer's home page, never on the projector, and on each course's card its waiting requests and new questions and notes. | C | TC-CIN-1, 2; TC-REQ-4, 5; TC-SRV-27; the real store's scene; course page (links, syllabus, the newest question on the card) |
 
 ## 4. What is stored
 
