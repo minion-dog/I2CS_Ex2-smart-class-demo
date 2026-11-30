@@ -18,6 +18,7 @@ import { cleanCourseName, cleanRecordingUrl, cleanReview } from '../core/course.
 import { putText, getText, clearTexts } from './blob-db.js';
 import { MAIN, coursesOf } from '../core/courses.js';
 import { makeNote, withNote, editedNotes, withoutNote, fileMeta, fileProblem } from '../core/assignment-updates.js';
+import { cleanInfo } from '../core/course-info.js';
 
 const KEY = 'smartclass-demo-v1';
 const STATUS_PRESENT = 'present';       // scanned the flicker QR
@@ -190,6 +191,31 @@ export class FakeStore
     watchCourse(cb)
     {
         return this.watch(() => ({ name: (this.state.course && this.state.course.name) || '' }), cb);
+    }
+
+    /**
+     * Keeps a course's links and syllabus (lecturer, decision 92).
+     * @param {{links:object[], syllabusUrl:string, syllabusText:string}} info - from the form
+     * @param {string} [course] - the course (default: the first)
+     * @throws {Error} 'bad-link' (with .rows) when a link is not one
+     */
+    async saveCourseInfo(info, course = MAIN)
+    {
+        const clean = cleanInfo(info);
+        this.latest();
+        this.state.courseInfo = Object.assign({}, this.state.courseInfo, { [course]: clean });
+        this.commit();
+    }
+
+    /**
+     * Watches a course's links and syllabus (decision 92).
+     * @param {string} course - the course
+     * @param {function({links:object[], syllabusUrl:string, syllabusText:string}):void} cb - receives them (empty when none)
+     * @returns {function():void} unsubscribe
+     */
+    watchCourseInfo(course, cb)
+    {
+        return this.watch(() => Object.assign({ links: [], syllabusUrl: '', syllabusText: '' }, (this.state.courseInfo || {})[course || MAIN]), cb);
     }
 
     /**

@@ -16,6 +16,7 @@
 import { FakeStore } from './fake-store.js';
 import { HW, splitParts } from '../core/assignments.js';
 import { cleanCourseName, cleanRecordingUrl, cleanReview } from '../core/course.js';
+import { cleanInfo } from '../core/course-info.js';
 
 const POLL_MS = 1000;                       // how often to ask the server for news
 const TOKEN_KEY = 'smartclass-lan-token';
@@ -118,6 +119,12 @@ export class LanStore extends FakeStore
     async saveCourse(course)
     {
         await this.act({ type: 'saveCourse', name: cleanCourseName(course && course.name) });
+    }
+
+    /** @override The local server keeps one course. */
+    async saveCourseInfo(info)
+    {
+        await this.act({ type: 'saveCourseInfo', info: cleanInfo(info) });
     }
 
     /** @override The data comes from the server, not from this browser's storage. */

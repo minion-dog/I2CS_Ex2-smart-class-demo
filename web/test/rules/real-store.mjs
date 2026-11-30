@@ -735,6 +735,22 @@ async function main()
     await gives('the file is gone for the student, and its pieces too', async () => [await dana.assignmentFile(aid, fid), await adminGet('assignments', aid, 'files', fid + '_0')], [null, null]);
     await gives('one note is left: the moved deadline', async () => ((await adminGet('assignments', aid)) || {}).notes.map((n) => n.kind), ['due']);
 
+    // ------------------------------------------------------------------ the course's links and syllabus (decision 92)
+    scene = 'the course\'s links and syllabus';
+    await works('the lecturer keeps the course\'s links and syllabus', () => first.saveCourseInfo({
+        links: [{ label: 'Zoom recordings', url: 'https://ariel-ac-il.zoom.us/rec/x' }, { label: '', url: 'lecturer@ariel.ac.il' }],
+        syllabusUrl: 'https://moodle.ariel.ac.il/syllabus.pdf', syllabusText: 'Week 1: Git' }));
+    const info = await seen((cb) => dana.watchCourseInfo('main', cb), (i) => i.links.length === 2);
+    check('a student sees the links (an e-mail became mailto:) and the syllabus', info.ok && info.value.links[1].url === 'mailto:lecturer@ariel.ac.il'
+        && info.value.syllabusText === 'Week 1: Git' && dana.troubles.length === 0, dana.troubles.join('; '));
+    await stops('the store stops a link that is not one', () => first.saveCourseInfo({ links: [{ label: 'x', url: 'javascript:alert(1)' }] }), 'bad-link');
+    await refused('a student changes the links', () => f.setDoc(raw(dana, 'courseInfo', 'main'), { links: [], syllabusUrl: '', syllabusText: '' }));
+    await refused('a visitor reads the links', () => f.getDoc(raw(visitor, 'courseInfo', 'main')));
+    await refused('more than twelve links', () => f.setDoc(raw(first, 'courseInfo', 'main'),
+        { links: Array.from({ length: 13 }, () => ({ label: '', url: 'https://a.b' })), syllabusUrl: '', syllabusText: '' }));
+    await refused('a course-information document with another field', () => f.setDoc(raw(first, 'courseInfo', 'main'),
+        { links: [], syllabusUrl: '', syllabusText: '', key: 'y' }));
+
     // ------------------------------------------------------------------ the course page (29 Nov 2026)
     scene = 'the course page';
     await works('the lecturer names the course', () => first.saveCourse({ name: '  Intro to   Software Engineering ' }));

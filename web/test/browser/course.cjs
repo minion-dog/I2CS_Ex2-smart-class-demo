@@ -442,6 +442,9 @@ async function main()
     check('the lecturer\'s home: the lesson\'s card has a lit note for the request', /1/.test(await L.textContent('#past-sessions .feed-card .note-chip.ask')));
     check('the card also shows the question and the summary of the lesson',
         await L.locator('#past-sessions .feed-card .note-chip.q').count() === 1 && await L.locator('#past-sessions .feed-card .note-chip.sum').count() === 1);
+    check('the card shows the newest question itself, so a missed one is seen from the home page (Maor, 30 Nov 2026)',
+        (await L.textContent('#past-sessions .feed-card .feed-latest')).replace(/[💬📝"\s]/gu, '').length > 3);
+    await L.locator('#past-sessions').scrollIntoViewIfNeeded();
     await picture(L, '10-lecturer-home-feed');
     await L.click('#past-sessions .feed-card');
     check('a lesson\'s card opens the lesson on its own tab', await L.evaluate(() => document.querySelector('#tabs [aria-selected="true"]').dataset.tab) === 'live');
@@ -591,6 +594,36 @@ async function main()
     check('"was not there": his cell is empty, the lesson counts one less, and his own page says he was not there, and tells him',
         await registeredInLesson() === sheetBefore && toldS);
     await S3.close();
+
+    // ------------------------------------------------------------ 10. the course's links and syllabus (decision 92)
+    scene = 'the course\'s links and syllabus';
+    await L.click('[data-tab="home"]');
+    await L.click('#info-card > summary');
+    await L.fill('#info-rows .info-row:first-child .info-label', 'הקלטות זום');
+    await L.fill('#info-rows .info-row:first-child .info-url', 'https://ariel-ac-il.zoom.us/rec/share/all');
+    await L.click('#info-add');
+    await L.fill('#info-rows .info-row:nth-child(2) .info-url', 'not a link');
+    await L.click('#info-save');
+    await L.waitForSelector('#info-rows .info-row.bad');
+    check('a row whose link is not one is marked, and nothing is saved', await L.locator('#info-rows .info-row.bad').count() === 1
+        && await L.evaluate(() => document.activeElement.classList.contains('info-url')));
+    await L.fill('#info-rows .info-row:nth-child(2) .info-url', 'lecturer@ariel.ac.il');
+    await L.fill('#syl-url', 'https://moodle.ariel.ac.il/syllabus.pdf');
+    await L.fill('#syl-text', 'שבוע 1: Git\nשבוע 2: מחלקות');
+    await L.click('#info-save');
+    await L.waitForFunction(() => document.querySelector('#info-status').textContent.startsWith('✓'));
+    await L.locator('#info-card').scrollIntoViewIfNeeded();
+    await picture(L, '19-lecturer-course-links');
+    await S.click('#tabs button[data-tab="course"]');
+    await S.waitForSelector('#course-info:not([hidden]) .info-link');
+    const hrefs = await S.$$eval('#info-links .info-link', (a) => a.map((x) => x.getAttribute('href') + '|' + x.textContent));
+    check('the student\'s course page has the links: the Zoom recordings by name, the e-mail as "e-mail the lecturer"',
+        hrefs.length === 2 && hrefs[0].startsWith('https://ariel-ac-il.zoom.us/rec/share/all|') && hrefs[0].includes('הקלטות זום')
+        && hrefs[1].startsWith('mailto:lecturer@ariel.ac.il|'));
+    check('and the syllabus: its file and its text', await S.getAttribute('#syllabus-link', 'href') === 'https://moodle.ariel.ac.il/syllabus.pdf'
+        && (await S.textContent('#syllabus-text')).includes('מחלקות'));
+    await S.locator('#course-info').scrollIntoViewIfNeeded();
+    await picture(S, '20-student-course-links');
 
     // ------------------------------------------------------------ 8. several courses (decision 64)
     scene = 'several courses';

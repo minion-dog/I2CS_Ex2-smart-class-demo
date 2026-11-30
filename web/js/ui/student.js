@@ -26,6 +26,7 @@ import { newlyOpened, openLesson, forgotten } from '../core/schedule.js';
 import { setupHomework } from './homework.js';
 import { canCommentNow } from '../core/sheet.js';
 import { MAIN, courseOf, pickCourse, courseColor } from '../core/courses.js';
+import { cleanLink, linkKind, LINK_ICONS, hasInfo } from '../core/course-info.js';
 import { savedCourse, rememberCourse } from '../data/course-scope.js';
 import { canAskAttendance } from '../core/requests.js';
 import { cameraPath } from '../core/signin.js';
@@ -1426,6 +1427,64 @@ function drawCourses()
     $('course-name').textContent = chosen === ALL && myCourses.length > 1 ? t('courseAllTitle') : (mine && mine.name) || t('courseDefault');
     // the band in the course's colour, as on the lecturer's page; "all my courses" keeps the site's green
     document.documentElement.style.setProperty('--course-base', courseColor(chosen === ALL && myCourses.length > 1 ? MAIN : chosen));
+    watchInfo();
+}
+
+// ---------------------------------------------------------------------
+//  THE COURSE'S LINKS AND SYLLABUS (decision 92)
+// ---------------------------------------------------------------------
+// The lecturer's links (the Zoom recordings, the WhatsApp group, his e-mail...) and the syllabus, on the
+// page of one course ("all my courses" shows none: each course has its own).
+let infoStop = null;
+let infoCourse = null;
+
+/** Follows the links and syllabus of the course in view. */
+function watchInfo()
+{
+    const cid = chosen === ALL ? (myCourses.length === 1 ? myCourses[0].id : null) : chosen;
+    if (cid === infoCourse)
+    {
+        return;
+    }
+    if (infoStop !== null)
+    {
+        infoStop();
+        infoStop = null;
+    }
+    infoCourse = cid;
+    $('course-info').hidden = true;
+    if (cid !== null && typeof store.watchCourseInfo === 'function')
+    {
+        infoStop = store.watchCourseInfo(cid, drawInfo);
+    }
+}
+
+/**
+ * Shows the course's links and syllabus. Every link is checked again here (only https, mailto: and tel:
+ * are opened), whatever is kept.
+ * @param {{links:object[], syllabusUrl:string, syllabusText:string}} info - the kept information
+ */
+function drawInfo(info)
+{
+    const links = (info.links || []).map((l) => ({ label: String(l.label || ''), url: cleanLink(l.url) })).filter((l) => l.url !== null);
+    const syl = info.syllabusUrl ? cleanLink(info.syllabusUrl) : null;
+    const text = String(info.syllabusText || '');
+    $('course-info').hidden = !hasInfo({ links: links, syllabusUrl: syl, syllabusText: text });
+    fill($('info-links'), ...links.map((l) =>
+    {
+        const kind = linkKind(l.url);
+        const web = /^https?:/.test(l.url);
+        return el('a', Object.assign({ class: 'info-link', href: l.url }, web ? { target: '_blank', rel: 'noopener noreferrer' } : {}), [
+            el('span', { 'aria-hidden': 'true', text: LINK_ICONS[kind] }), ' ' + (l.label || t('linkKind_' + kind))]);
+    }));
+    $('syllabus-box').hidden = syl === null && text === '';
+    $('syllabus-link-line').hidden = syl === null;
+    if (syl !== null)
+    {
+        $('syllabus-link').href = syl;
+    }
+    $('syllabus-more').hidden = text === '';
+    $('syllabus-text').textContent = text;
 }
 
 const homework = setupHomework(store, user, $('assignment-list'), { shows: (a) => inView(a), label: (a) => courseLabel(a) });

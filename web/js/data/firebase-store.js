@@ -18,6 +18,7 @@ import { makeNote, withNote, editedNotes, withoutNote, fileMeta, fileProblem, fi
 import { cleanEmail, lecturerRows, phoneId, phoneState, rosterEntry } from '../core/staff.js';
 import { cleanCourseName, cleanRecordingUrl, cleanReview } from '../core/course.js';
 import { MAIN, coursesOf } from '../core/courses.js';
+import { cleanInfo } from '../core/course-info.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const BATCH_SIZE = 400;      // writes per batch (Firestore allows 500)
@@ -284,6 +285,39 @@ export class FirebaseStore
             (rows) => cb(rows.map((r) => ({ id: r.id, name: String(r.name || ''), at: toMs(r.createdAt, 0) }))
                 .sort((a, b) => a.at - b.at).map((r) => ({ id: r.id, name: r.name }))),
             () => cb([]));
+    }
+
+    /**
+     * Keeps a course's links and syllabus (lecturer, decision 92).
+     * @param {{links:object[], syllabusUrl:string, syllabusText:string}} info - from the form
+     * @param {string} [course] - the course (default: the first)
+     * @throws {Error} 'bad-link' (with .rows) when a link is not one
+     */
+    async saveCourseInfo(info, course = MAIN)
+    {
+        const clean = cleanInfo(info);
+        await this.ready;
+        await this.fs.setDoc(this.fs.doc(this.db, 'courseInfo', course || MAIN), Object.assign(clean, { updatedAt: Date.now() }));
+    }
+
+    /**
+     * Watches a course's links and syllabus (decision 92).
+     * @param {string} course - the course
+     * @param {function({links:object[], syllabusUrl:string, syllabusText:string}):void} cb - receives them (empty when none)
+     * @returns {function():void} unsubscribe
+     */
+    watchCourseInfo(course, cb)
+    {
+        const empty = () => ({ links: [], syllabusUrl: '', syllabusText: '' });
+        return this.liveDoc((f) => f.doc(this.db, 'courseInfo', course || MAIN), (rows) =>
+        {
+            const d = rows[0] || {};
+            cb({
+                links: Array.isArray(d.links) ? d.links.filter((l) => l && typeof l.url === 'string') : [],
+                syllabusUrl: typeof d.syllabusUrl === 'string' ? d.syllabusUrl : '',
+                syllabusText: typeof d.syllabusText === 'string' ? d.syllabusText : ''
+            });
+        }, () => cb(empty()));
     }
 
     /**
