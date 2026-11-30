@@ -16,6 +16,7 @@ import { reactionId, cleanEmojis } from '../core/reactions.js';
 import { HW, splitParts, nextCounter, randomId } from '../core/assignments.js';
 import { cleanEmail, lecturerRows, phoneId, phoneState, rosterEntry } from '../core/staff.js';
 import { cleanCourseName, cleanRecordingUrl, cleanReview } from '../core/course.js';
+import { MAIN, coursesOf } from '../core/courses.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const BATCH_SIZE = 400;      // writes per batch (Firestore allows 500)
@@ -209,25 +210,38 @@ export class FirebaseStore
     }
 
     /**
+     * Where a course's weekly lecture times are: the first course's in config/schedule (as
+     * before there were courses), every other course's in schedules/{course}.
+     * @param {string} [course] - the course
+     * @returns {object} the document reference
+     */
+    scheduleDoc(course)
+    {
+        return course && course !== MAIN ? this.fs.doc(this.db, 'schedules', course) : this.fs.doc(this.db, 'config', 'schedule');
+    }
+
+    /**
      * Saves the weekly lecture times (lecturer).
      * @param {object[]} slots - clean slots
+     * @param {string} [course] - the course (default: the first)
      */
-    async saveSchedule(slots)
+    async saveSchedule(slots, course = MAIN)
     {
         await this.ready;
-        await this.fs.setDoc(this.fs.doc(this.db, 'config', 'schedule'), { slots: slots });
+        await this.fs.setDoc(this.scheduleDoc(course), { slots: slots });
     }
 
     /**
      * Reads the weekly lecture times (lecturer).
+     * @param {string} [course] - the course (default: the first)
      * @returns {Promise<object[]>} slots
      */
-    async loadSchedule()
+    async loadSchedule(course = MAIN)
     {
         await this.ready;
         try
         {
-            const d = await this.fs.getDoc(this.fs.doc(this.db, 'config', 'schedule'));
+            const d = await this.fs.getDoc(this.scheduleDoc(course));
             return d.exists() ? d.data().slots || [] : [];
         }
         catch (e)
@@ -255,6 +269,56 @@ export class FirebaseStore
     watchCourse(cb)
     {
         return this.liveDoc((f) => f.doc(this.db, 'config', 'course'), (rows) => cb({ name: rows[0] && rows[0].name ? String(rows[0].name) : '' }));
+    }
+
+    /**
+     * Watches the courses made on the site (all but the first, whose name is in config/course).
+     * Quiet when the rules do not know courses yet: then there is only the first course.
+     * @param {function({id:string, name:string}[]):void} cb - receives the courses, oldest first
+     * @returns {function():void} unsubscribe
+     */
+    watchCourseList(cb)
+    {
+        return this.live((f) => f.collection(this.db, 'courses'),
+            (rows) => cb(rows.map((r) => ({ id: r.id, name: String(r.name || ''), at: toMs(r.createdAt, 0) }))
+                .sort((a, b) => a.at - b.at).map((r) => ({ id: r.id, name: r.name }))),
+            () => cb([]));
+    }
+
+    /**
+     * Watches one course's name.
+     * @param {string} cid - the course
+     * @param {function({name:string}):void} cb - receives {name}
+     * @returns {function():void} unsubscribe
+     */
+    watchCourseName(cid, cb)
+    {
+        return this.liveDoc((f) => f.doc(this.db, 'courses', cid), (rows) => cb({ name: rows[0] && rows[0].name ? String(rows[0].name) : '' }));
+    }
+
+    /**
+     * Creates a course (lecturer).
+     * @param {string} name - its name
+     * @returns {Promise<string>} its id (letters and digits)
+     */
+    async createCourse(name)
+    {
+        await this.ready;
+        const f = this.fs;
+        const ref = f.doc(f.collection(this.db, 'courses'));
+        await f.setDoc(ref, { name: cleanCourseName(name), createdAt: f.serverTimestamp(), by: this.user.email });
+        return ref.id;
+    }
+
+    /**
+     * Renames a course (lecturer).
+     * @param {string} cid - the course
+     * @param {string} name - the new name
+     */
+    async renameCourse(cid, name)
+    {
+        await this.ready;
+        await this.fs.updateDoc(this.fs.doc(this.db, 'courses', cid), { name: cleanCourseName(name) });
     }
 
     /**
@@ -292,6 +356,7 @@ export class FirebaseStore
                 // student (to try both sides with one account); the choice is kept per device
                 const listed = await f.getDoc(f.doc(this.db, 'roster', email));
                 base.canStudent = listed.exists() && listed.data().staff !== true;
+                base.courses = coursesOf(listed.exists() ? listed.data() : null);
                 if (base.canStudent && enterAs() === 'student')
                 {
                     base.role = 'student';
@@ -311,6 +376,7 @@ export class FirebaseStore
             base.role = 'student';
             await f.setDoc(f.doc(this.db, 'users', u.uid),
                 { email: email, name: base.name, lastSeen: f.serverTimestamp() }, { merge: true });
+            base.courses = await this.myCourses(email);
         }
         catch (e)
         {
@@ -319,6 +385,25 @@ export class FirebaseStore
             base.role = e.code === 'permission-denied' ? 'not-on-list' : 'no-server';
         }
         return base;
+    }
+
+    /**
+     * The courses of a student (his own class-list entry; decision 64). Rules that do not
+     * allow this read yet, or an entry from before there were courses, mean the first course.
+     * @param {string} email - his e-mail
+     * @returns {Promise<string[]>} course ids
+     */
+    async myCourses(email)
+    {
+        try
+        {
+            const me = await this.fs.getDoc(this.fs.doc(this.db, 'roster', email));
+            return coursesOf(me.exists() ? me.data() : null);
+        }
+        catch (e)
+        {
+            return [MAIN];
+        }
     }
 
     // ------------------------------------------------- asking to join the class
@@ -377,15 +462,27 @@ export class FirebaseStore
      * the request "ok", in one write; the student's sign-in page then opens by itself.
      * @param {{email:string, name:string}} req - the request
      * @param {boolean} ok - add the student
+     * @param {string} [course] - the course he is added to (a student already on the class list
+     *                            of another course keeps his entry and gets this course too)
      */
-    async answerJoinRequest(req, ok)
+    async answerJoinRequest(req, ok, course = MAIN)
     {
         await this.ready;
         const f = this.fs;
         const batch = f.writeBatch(this.db);
         if (ok)
         {
-            batch.set(f.doc(this.db, 'roster', req.email), rosterEntry(req.name, req.email));
+            const ref = f.doc(this.db, 'roster', req.email);
+            const had = await f.getDoc(ref);
+            if (had.exists())
+            {
+                const courses = coursesOf(had.data());
+                batch.update(ref, { courses: courses.includes(course) ? courses : courses.concat([course]) });
+            }
+            else
+            {
+                batch.set(ref, Object.assign(rosterEntry(req.name, req.email), { courses: [course] }));
+            }
         }
         batch.update(f.doc(this.db, 'joinRequests', req.email), { status: ok ? 'ok' : 'no' });
         await batch.commit();
@@ -506,16 +603,17 @@ export class FirebaseStore
     /**
      * Opens a lecture (lecturer).
      * @param {string} title - name
+     * @param {string} [course] - its course (none = the first course, as before there were courses)
      * @returns {Promise<string>} session id
      */
-    async createSession(title)
+    async createSession(title, course = MAIN)
     {
         await this.ready;
         const f = this.fs;
         const ref = f.doc(this.db, 'sessions', newSessionId());   // short id = short QR
         await f.setDoc(ref, {
             title: title, startedAt: Date.now(), endedAt: null,
-            summary: null, headcount: null
+            summary: null, headcount: null, course: course !== MAIN ? course : undefined
         });
         return ref.id;
     }
@@ -1221,7 +1319,8 @@ export class FirebaseStore
             pdf = { name: a.pdf.name, size: a.pdf.size, parts: parts.length };
         }
         await f.setDoc(ref, {
-            title: a.title, requirements: a.requirements || '', due: a.due || '', dueAt: a.dueAt || 0, pdf: pdf, createdAt: Date.now()
+            title: a.title, requirements: a.requirements || '', due: a.due || '', dueAt: a.dueAt || 0, pdf: pdf, createdAt: Date.now(),
+            course: a.course && a.course !== MAIN ? a.course : undefined
         });
         return ref.id;
     }
@@ -1445,14 +1544,154 @@ export class FirebaseStore
         });
     }
 
+    // ------------------------------------- a student's request with a note (decision 65)
+    /**
+     * Writes the signed-in student's request (his own document, waiting for an answer).
+     * @param {string[]} path - where: ['sessions', sid, 'asks'] or ['assignments', aid, 'extensions']
+     * @param {string} note - his note (cleanNote)
+     */
+    async ask(path, note)
+    {
+        await this.ready;
+        const f = this.fs;
+        await f.setDoc(f.doc(this.db, ...path, this.user.email), {
+            email: this.user.email, uid: this.user.uid, name: String(this.user.name || this.user.email).slice(0, 100),
+            note: note, status: 'pending', at: f.serverTimestamp()
+        });
+    }
+
+    /**
+     * Watches one request document (the student's own).
+     * @param {string[]} path - as in ask()
+     * @param {function(?object):void} cb - receives the request (at in ms) or null
+     * @returns {function():void} unsubscribe
+     */
+    watchMine(path, cb)
+    {
+        return this.liveDoc((f) => f.doc(this.db, ...path, this.user.email),
+            (rows) => cb(rows[0] ? Object.assign({}, rows[0], { at: toMs(rows[0].at, Date.now()) }) : null));
+    }
+
+    /**
+     * Watches every request of a lesson or an assignment (lecturer).
+     * @param {string[]} path - as in ask()
+     * @param {function(object[]):void} cb - receives the requests (at in ms)
+     * @returns {function():void} unsubscribe
+     */
+    watchAll(path, cb)
+    {
+        return this.live((f) => f.collection(this.db, ...path),
+            (rows) => cb(rows.map((r) => Object.assign({}, r, { at: toMs(r.at, Date.now()) }))));
+    }
+
+    /**
+     * "I was in this lesson" (student), with a note for the lecturer.
+     * @param {string} sid - the lesson
+     * @param {string} note - why he is not registered
+     */
+    async askAttendance(sid, note)
+    {
+        await this.ask(['sessions', sid, 'asks'], note);
+    }
+
+    /**
+     * Watches my own attendance request in a lesson (student).
+     * @param {string} sid - the lesson
+     * @param {function(?object):void} cb - receives it or null
+     * @returns {function():void} unsubscribe
+     */
+    watchMyAsk(sid, cb)
+    {
+        return this.watchMine(['sessions', sid, 'asks'], cb);
+    }
+
+    /**
+     * Watches a lesson's attendance requests (lecturer).
+     * @param {string} sid - the lesson
+     * @param {function(object[]):void} cb - receives them
+     * @returns {function():void} unsubscribe
+     */
+    watchAsks(sid, cb)
+    {
+        return this.watchAll(['sessions', sid, 'asks'], cb);
+    }
+
+    /**
+     * Answers an attendance request (lecturer): yes marks the student by hand, in one write
+     * with the answer.
+     * @param {string} sid - the lesson
+     * @param {{email:string, name:string}} req - the request
+     * @param {boolean} ok - mark him
+     */
+    async answerAsk(sid, req, ok)
+    {
+        await this.ready;
+        const f = this.fs;
+        const batch = f.writeBatch(this.db);
+        if (ok)
+        {
+            batch.set(f.doc(this.db, 'sessions', sid, 'attendance', req.email),
+                { email: req.email, name: req.name || req.email, status: 'manual', scannedAt: Date.now() }, { merge: true });
+        }
+        batch.update(f.doc(this.db, 'sessions', sid, 'asks', req.email), { status: ok ? 'ok' : 'no' });
+        await batch.commit();
+    }
+
+    /**
+     * "More time, please" for an assignment (student), with a note.
+     * @param {string} aid - the assignment
+     * @param {string} note - why
+     */
+    async askExtension(aid, note)
+    {
+        await this.ask(['assignments', aid, 'extensions'], note);
+    }
+
+    /**
+     * Watches my own request for more time (student).
+     * @param {string} aid - the assignment
+     * @param {function(?object):void} cb - receives it or null
+     * @returns {function():void} unsubscribe
+     */
+    watchMyExtension(aid, cb)
+    {
+        return this.watchMine(['assignments', aid, 'extensions'], cb);
+    }
+
+    /**
+     * Watches an assignment's requests for more time (lecturer).
+     * @param {string} aid - the assignment
+     * @param {function(object[]):void} cb - receives them
+     * @returns {function():void} unsubscribe
+     */
+    watchExtensions(aid, cb)
+    {
+        return this.watchAll(['assignments', aid, 'extensions'], cb);
+    }
+
+    /**
+     * Answers a request for more time (lecturer): yes with the student's own new deadline.
+     * @param {string} aid - the assignment
+     * @param {string} email - the student
+     * @param {boolean} ok - give more time
+     * @param {number} [until] - the new deadline (ms), when ok
+     */
+    async answerExtension(aid, email, ok, until)
+    {
+        await this.ready;
+        await this.fs.updateDoc(this.fs.doc(this.db, 'assignments', aid, 'extensions', email),
+            ok ? { status: 'ok', until: Math.round(until) } : { status: 'no' });
+    }
+
     // ------------------------------------------------- LOW-LEVEL HELPERS
     /**
      * Runs a live query and calls cb with plain objects (plus id and pending).
      * @param {function(object):object} build - receives the firestore module, returns a query
      * @param {function(object[]):void} cb - receives rows
+     * @param {function(object):void} [onError] - instead of telling the page (a read that may be refused)
      * @returns {function():void} unsubscribe
      */
-    live(build, cb)
+    live(build, cb, onError = null)
     {
         let unsub = null;
         let stopped = false;
@@ -1467,7 +1706,7 @@ export class FirebaseStore
                 const rows = [];
                 snap.forEach((d) => rows.push(Object.assign({ id: d.id, pending: d.metadata.hasPendingWrites }, d.data())));
                 cb(rows);
-            }, (e) => this.report('live ' + pathOf(build(this.fs)), e));
+            }, (e) => (onError ? onError(e) : this.report('live ' + pathOf(build(this.fs)), e)));
         }, () => {});                // Google's code did not load: the page says so (store.ready)
         return () =>
         {

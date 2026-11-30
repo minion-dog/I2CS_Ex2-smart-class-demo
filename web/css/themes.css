@@ -125,7 +125,8 @@ button, .btn { font-weight: 600; transition: transform .12s, background-color .1
 /* the main (violet) buttons darken under the mouse. Not the buttons with a look of their own: the tabs, the strong-code
    offer, the quiz board's buttons, the zoom buttons (30 Nov 2026: an accessibility check found dark writing on the dark
    violet when the mouse was over a tab) */
-button:not(.secondary):not(.danger):not(.act):not(.tile):not(.hero-btn):not(.react):not([role="tab"]):not(.qr-strong):not(.qr-back):not(.qz-go):not(.qz-close):not(.qz-skip):not(.fv-zoom button):not(.zoom-buttons button):hover:not(:disabled) { background: var(--brand-ledge); }
+button:not(.secondary):not(.danger):not(.act):not(.tile):not(.hero-btn):not(.react):not([role="tab"]):not(.qr-strong):not(.qr-back):not(.qz-go):not(.qz-close):not(.qz-skip):not(.fv-zoom button):not(.zoom-buttons button):not(.course-chip):hover:not(:disabled) { background: var(--brand-ledge); }
+.course-chip:hover:not(.on):not(:disabled) { border-color: var(--text); }
 .qr-strong:hover:not(:disabled) { filter: brightness(.96); }
 .qr-back:hover:not(:disabled) { background: #eee; }
 .fv-zoom button:hover:not(:disabled) { background: var(--sunk); }

@@ -28,6 +28,18 @@
         <button data-tab="assignments" role="tab"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8l4 4v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M8 13l3 3 5-6"/></svg><span data-i18n="tabAssignments"></span></button>
     </nav>
     <main>
+        <!-- several courses (decision 64): the course this page works in, and a new course -->
+        <div class="course-bar" id="course-bar" hidden>
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z"/><path d="M4 20a2 2 0 0 0 2 2h13v-4"/></svg>
+            <label for="course-pick" data-i18n="coursePick"></label>
+            <select id="course-pick" class="course-pick"></select>
+            <button id="course-new" class="secondary small" type="button" data-i18n="courseNew"></button>
+            <form id="course-new-box" class="course-new-box" hidden>
+                <input id="course-new-name" type="text" maxlength="120" autocomplete="off" data-i18n-placeholder="courseNewName" aria-label="course">
+                <button id="course-new-make" type="submit" class="small" data-i18n="courseCreate"></button>
+                <button id="course-new-cancel" type="button" class="secondary small" data-i18n="cancel"></button>
+            </form>
+        </div>
         <header class="hero" id="hero">
             <div class="hero-text" aria-live="polite"><p class="hero-hi" id="hero-hi"></p><h1 class="hero-title" id="hero-title"></h1><p class="hero-sub" id="hero-sub"></p></div>
             <div class="hero-actions" id="hero-actions" hidden>

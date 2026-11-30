@@ -16,6 +16,7 @@ import { reactionId, cleanEmojis } from '../core/reactions.js';
 import { HW, nextCounter } from '../core/assignments.js';
 import { cleanCourseName, cleanRecordingUrl, cleanReview } from '../core/course.js';
 import { putText, getText, clearTexts } from './blob-db.js';
+import { MAIN, coursesOf } from '../core/courses.js';
 
 const KEY = 'smartclass-demo-v1';
 const STATUS_PRESENT = 'present';       // scanned the flicker QR
@@ -85,7 +86,7 @@ export class FakeStore
             {
                 throw new Error('not-on-list');
             }
-            this.user = { uid: 'demo-' + email, email: email, name: r.first + ' ' + r.last, role: 'student' };
+            this.user = { uid: 'demo-' + email, email: email, name: r.first + ' ' + r.last, role: 'student', courses: coursesOf(r) };
             this.sampleStepsAside(email);
         }
         sessionStorage.setItem(KEY + '-user', JSON.stringify(this.user));
@@ -141,21 +142,31 @@ export class FakeStore
     /**
      * Saves the weekly lecture times (lecturer).
      * @param {object[]} slots - clean slots
+     * @param {string} [course] - the course (default: the first)
      */
-    async saveSchedule(slots)
+    async saveSchedule(slots, course = MAIN)
     {
         this.latest();
-        this.state.schedule = slots;
+        if (course === MAIN)
+        {
+            this.state.schedule = slots;
+        }
+        else
+        {
+            this.state.schedules = Object.assign({}, this.state.schedules, { [course]: slots });
+        }
         this.commit();
     }
 
     /**
      * Reads the weekly lecture times.
+     * @param {string} [course] - the course (default: the first)
      * @returns {Promise<object[]>} slots
      */
-    async loadSchedule()
+    async loadSchedule(course = MAIN)
     {
-        return (this.state.schedule || []).slice();
+        const slots = course === MAIN ? this.state.schedule : (this.state.schedules || {})[course];
+        return (slots || []).slice();
     }
 
     // ------------------------------------------------------------ the course
@@ -181,11 +192,63 @@ export class FakeStore
     }
 
     /**
+     * Watches the courses made on the site (all but the first).
+     * @param {function({id:string, name:string}[]):void} cb - receives the courses, oldest first
+     * @returns {function():void} unsubscribe
+     */
+    watchCourseList(cb)
+    {
+        return this.watch(() => (this.state.courses || []).map((c) => ({ id: c.id, name: c.name })), cb);
+    }
+
+    /**
+     * Watches one course's name.
+     * @param {string} cid - the course
+     * @param {function({name:string}):void} cb - receives {name}
+     * @returns {function():void} unsubscribe
+     */
+    watchCourseName(cid, cb)
+    {
+        return this.watch(() => ({ name: ((this.state.courses || []).find((c) => c.id === cid) || { name: '' }).name }), cb);
+    }
+
+    /**
+     * Creates a course (lecturer).
+     * @param {string} name - its name
+     * @returns {Promise<string>} its id
+     */
+    async createCourse(name)
+    {
+        this.latest();
+        const id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        this.state.courses = (this.state.courses || []).concat([{ id: id, name: cleanCourseName(name), createdAt: Date.now() }]);
+        this.commit();
+        return id;
+    }
+
+    /**
+     * Renames a course (lecturer).
+     * @param {string} cid - the course
+     * @param {string} name - the new name
+     */
+    async renameCourse(cid, name)
+    {
+        this.latest();
+        const c = (this.state.courses || []).find((x) => x.id === cid);
+        if (c)
+        {
+            c.name = cleanCourseName(name);
+            this.commit();
+        }
+    }
+
+    /**
      * Opens a lecture.
      * @param {string} title - shown in lists and in the sheet
+     * @param {string} [course] - its course (default: the first)
      * @returns {Promise<string>} session id
      */
-    async createSession(title)
+    async createSession(title, course = MAIN)
     {
         this.latest();
         const id = newSessionId();
@@ -193,6 +256,10 @@ export class FakeStore
             id: id, title: title, startedAt: Date.now(), endedAt: null,
             summary: null, headcount: null
         };
+        if (course !== MAIN)
+        {
+            this.state.sessions[id].course = course;
+        }
         this.state.sub[id] = { codes: {}, attendance: {}, comments: [], transcript: {} };
         this.commit();
         return id;
@@ -1061,6 +1128,10 @@ export class FakeStore
             id: id, createdAt: Date.now(), title: a.title, requirements: a.requirements || '',
             due: a.due || '', dueAt: a.dueAt || 0, pdf: pdf, submissions: {}, checks: {}, digest: {}
         };
+        if (a.course && a.course !== MAIN)
+        {
+            this.state.assignments[id].course = a.course;
+        }
         this.commit();
         return id;
     }
@@ -1266,6 +1337,107 @@ export class FakeStore
     }
 
     // ------------------------------------------------- LOW-LEVEL HELPERS
+    // ------------------------------------- a student's request with a note (decision 65)
+    /**
+     * The request document of the signed-in student, made as Firebase makes it.
+     * @param {string} note - his note
+     * @returns {object} the request
+     */
+    newAsk(note)
+    {
+        return { email: this.user.email, uid: this.user.uid, name: this.user.name || this.user.email, note: note, status: 'pending', at: Date.now() };
+    }
+
+    /**
+     * The requests the signed-in user may see: all for the lecturer, his own for a student.
+     * @param {?Object<string, object>} all - by e-mail
+     * @returns {object[]} requests
+     */
+    visibleAsks(all)
+    {
+        const list = Object.values(all || {});
+        return this.user && this.user.role === 'lecturer' ? list : list.filter((r) => this.user && r.email === this.user.email);
+    }
+
+    /** @see FirebaseStore#askAttendance */
+    async askAttendance(sid, note)
+    {
+        this.latest();
+        const sub = this.state.sub[sid];
+        const old = (sub.asks || {})[this.user.email];
+        if (old && old.status === 'pending')
+        {
+            throw new Error('already');            // as the rules: a waiting request is not changed
+        }
+        sub.asks = Object.assign({}, sub.asks, { [this.user.email]: this.newAsk(note) });
+        this.commit();
+    }
+
+    /** @see FirebaseStore#watchMyAsk */
+    watchMyAsk(sid, cb)
+    {
+        return this.watch(() => ((this.state.sub[sid] || {}).asks || {})[this.user.email] || null, cb);
+    }
+
+    /** @see FirebaseStore#watchAsks */
+    watchAsks(sid, cb)
+    {
+        return this.watch(() => this.visibleAsks((this.state.sub[sid] || {}).asks), cb);
+    }
+
+    /** @see FirebaseStore#answerAsk */
+    async answerAsk(sid, req, ok)
+    {
+        this.latest();
+        const sub = this.state.sub[sid];
+        if (ok)
+        {
+            const old = sub.attendance[req.email] || { email: req.email, name: req.name || req.email };
+            sub.attendance[req.email] = Object.assign({}, old, { status: 'manual', scannedAt: Date.now() });
+        }
+        sub.asks[req.email] = Object.assign({}, sub.asks[req.email], { status: ok ? 'ok' : 'no' });
+        this.commit();
+    }
+
+    /** @see FirebaseStore#askExtension */
+    async askExtension(aid, note)
+    {
+        this.latest();
+        const a = this.state.assignments[aid];
+        const old = (a.extensions || {})[this.user.email];
+        if (old && old.status === 'pending')
+        {
+            throw new Error('already');
+        }
+        a.extensions = Object.assign({}, a.extensions, { [this.user.email]: this.newAsk(note) });
+        this.commit();
+    }
+
+    /** @see FirebaseStore#watchMyExtension */
+    watchMyExtension(aid, cb)
+    {
+        return this.watch(() => ((this.state.assignments[aid] || {}).extensions || {})[this.user.email] || null, cb);
+    }
+
+    /** @see FirebaseStore#watchExtensions */
+    watchExtensions(aid, cb)
+    {
+        return this.watch(() => this.visibleAsks((this.state.assignments[aid] || {}).extensions), cb);
+    }
+
+    /** @see FirebaseStore#answerExtension */
+    async answerExtension(aid, email, ok, until)
+    {
+        this.latest();
+        const ext = this.state.assignments[aid].extensions;
+        ext[email] = Object.assign({}, ext[email], ok ? { status: 'ok', until: Math.round(until) } : { status: 'no' });
+        if (!ok)
+        {
+            delete ext[email].until;
+        }
+        this.commit();
+    }
+
     /**
      * Registers a live query: compute() runs now and after every change.
      * @param {function():any} compute - builds the result
@@ -1455,6 +1627,7 @@ function publicAssignment(a)
     delete c.checks;
     delete c.digest;
     delete c.reviews;
+    delete c.extensions;          // the requests for more time are read one by one, as in Firebase
     return c;
 }
 

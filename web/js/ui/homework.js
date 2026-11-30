@@ -43,11 +43,24 @@ const TICK_MS = 60000;
  * @param {object} store - data layer
  * @param {{uid:string, email:string}} user - the signed-in student
  * @param {Element} list - where the cards go
+ * @param {{shows?:function(object):boolean}} [options] - shows: which assignments the page shows
+ *        now (a student in several courses sees one course at a time; decision 64)
+ * @returns {{redraw:function():void}} redraw: show the cards again after "shows" changed
  */
-export function setupHomework(store, user, list)
+export function setupHomework(store, user, list, options = {})
 {
     const cards = new Map();          // assignment id -> {json, node, stops[], tick}
+    const shows = options.shows || (() => true);
+    let latest = [];                  // every assignment of the student's courses
     initAi(store).catch(() => false);
+
+    /** Puts the cards of the shown assignments in the list. */
+    const draw = () =>
+    {
+        const shown = latest.filter((a) => shows(a) && cards.has(a.id));
+        fill(list, ...(shown.length > 0 ? shown.map((a) => cards.get(a.id).node)
+            : [el('p', { class: 'att-empty', text: t('noAssignments') })]));
+    };
 
     // The demo and local stores call back on EVERY change of the data, also unrelated ones.
     // A card is rebuilt only when its own assignment changed, so a link being typed or a
@@ -79,10 +92,11 @@ export function setupHomework(store, user, list)
             made.node = card(a, made, old ? old.node : null);
             cards.set(a.id, made);
         }
-        fill(list, ...(assignments.length > 0 ? assignments.map((a) => cards.get(a.id).node)
-            : [el('p', { class: 'att-empty', text: t('noAssignments') })]));
+        latest = assignments;
+        draw();
     });
     setInterval(() => cards.forEach((c) => c.tick && c.tick()), TICK_MS);
+    const api = { redraw: draw };
 
     /**
      * Builds the card of one assignment.
@@ -359,6 +373,7 @@ export function setupHomework(store, user, list)
         button.disabled = false;
         checkButton.disabled = false;
     }
+    return api;
 }
 
 /**

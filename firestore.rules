@@ -80,6 +80,24 @@ service cloud.firestore {
                 && request.resource.data.pdf.parts >= 1
                 && request.resource.data.pdf.parts <= 6));
     }
+    // A student's request with a note (decision 65, 30 Nov 2026): "I missed the attendance
+    // code" for a lesson, or "more time" for an assignment. He writes only his own, as himself,
+    // waiting for an answer; he may ask again after an answer, never change one that waits.
+    function validAsk(email) {
+      return isStudent()
+        && email == myEmail()
+        && onlyKeys(['email', 'uid', 'name', 'note', 'status', 'at'])
+        && request.resource.data.email == myEmail()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 100
+        && request.resource.data.note is string
+        && request.resource.data.note.size() > 0
+        && request.resource.data.note.size() <= 500
+        && request.resource.data.status == 'pending'
+        && request.resource.data.at == request.time
+        && (resource == null || resource.data.status != 'pending');
+    }
     // A lesson's recording link (29 Nov 2026): none, or http(s) only, so that a link on the
     // students' course page can never be page code.
     function validRecording() {
@@ -151,8 +169,8 @@ service cloud.firestore {
       allow delete: if isLecturer();
     }
 
-    // Student IDs live here, so only the lecturer reads it. exists() in the
-    // helpers above works even without read access.
+    // Student IDs live in roster/, so only the lecturer reads it (a student reads his own
+    // entry, nobody else's). exists() in the helpers above works even without read access.
     // The weekly lecture times (lectures open by themselves): lecturer only.
     match /config/schedule {
       allow read, write: if isLecturer();
@@ -167,6 +185,24 @@ service cloud.firestore {
         && request.resource.data.name.size() <= 120;
     }
     match /roster/{email} {
+      allow read, write: if isLecturer();
+      // a student reads his own entry only (his name, his ID and his courses, decision 64):
+      // his page shows the lessons of his courses
+      allow get: if signedIn() && verified() && email == myEmail();
+    }
+    // Several courses (decision 64, 30 Nov 2026): a course is a name; the lessons and the
+    // assignments say which course they belong to (no course = the first course, "main", whose
+    // name stays in config/course). Every student of a course list reads the names.
+    match /courses/{c} {
+      allow read: if isLecturer() || isStudent();
+      allow create, update: if isLecturer()
+        && onlyKeys(['name', 'createdAt', 'by'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 120;
+      allow delete: if false;
+    }
+    // The weekly lecture times of every course but the first (whose times stay in config/schedule).
+    match /schedules/{c} {
       allow read, write: if isLecturer();
     }
     // A student's profile (name, email) so the lecturer can show names.
@@ -235,6 +271,17 @@ service cloud.firestore {
         allow update, delete: if isLecturer();
       }
 
+
+      // "I missed the attendance code" (decision 65): the student asks, with a note; the lecturer
+      // answers on his page (yes = he marks him by hand), and the student sees the answer.
+      match /asks/{email} {
+        allow read: if isLecturer() || (isStudent() && email == myEmail());
+        allow create, update: if validAsk(email);
+        allow update: if isLecturer()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+          && request.resource.data.status in ['ok', 'no'];
+        allow delete: if isLecturer();
+      }
 
       // One attendance document per student per lecture, id = the email.
       match /attendance/{email} {
@@ -386,6 +433,18 @@ service cloud.firestore {
       match /pdf/{part} {
         allow read: if isLecturer() || isStudent();
         allow write: if isLecturer();
+      }
+
+      // "More time, please" (decision 65): the student asks, with a note; the lecturer answers
+      // yes with the student's own new deadline (until), or no.
+      match /extensions/{email} {
+        allow read: if isLecturer() || (isStudent() && email == myEmail());
+        allow create, update: if validAsk(email);
+        allow update: if isLecturer()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'until'])
+          && request.resource.data.status in ['ok', 'no']
+          && (!('until' in request.resource.data) || request.resource.data.until is int);
+        allow delete: if isLecturer();
       }
 
       match /submissions/{email} {

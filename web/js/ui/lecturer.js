@@ -16,6 +16,8 @@ import { NoisyQrDisplay } from './qr-display.js';
 import { greyLook, offerStrongCode } from '../core/noisyqr.js';
 import { drawQr } from './join.js';
 import { modeSuffix } from '../data/store.js';
+import { rememberCourse } from '../data/course-scope.js';
+import { MAIN } from '../core/courses.js';
 import { bindComments } from './comments.js';
 import { LectureRecorder, transcribeUpload } from './recorder.js';
 import { encodePayload, newToken, CODE } from '../core/payload.js';
@@ -93,6 +95,76 @@ const GENTLE_KEY = 'smartclass-gentle';     // '1' = this lecturer chose the gen
 // is missing in a page that the browser kept from before it existed.)
 const STAFF_ON = store.kind === 'firebase' && $('staff-card') !== null;
 // ---------------------------------------------------------------------
+//  THE COURSE (decision 64: a lecturer may teach several courses)
+// ---------------------------------------------------------------------
+// The page works in one course at a time: its lessons, assignments, class list and timetable.
+// The bar on top says which course, and changes it; a change opens the page again in that
+// course, so nothing on the page can still belong to the one before.
+const COURSE_NEW = 'smartclass-course-new';     // a course was just made: say what comes next
+$('course-bar').hidden = !store.canCourses;
+store.watchCourses((list) =>
+{
+    if (!list.some((c) => c.id === store.course))
+    {
+        rememberCourse(MAIN);                   // a course this account does not have (another account's choice)
+        location.reload();
+        return;
+    }
+    const pick = $('course-pick');
+    fill(pick, ...list.map((c) => el('option', { value: c.id, text: c.name || t(c.id === MAIN ? 'courseFirst' : 'courseUnnamed') })));
+    pick.value = store.course;
+});
+$('course-pick').onchange = async () =>
+{
+    const to = $('course-pick').value;
+    if (to === store.course)
+    {
+        return;
+    }
+    if (current !== null && current.endedAt === null && !await ask(t('courseSwitchLive'), t('courseSwitchYes'), t('cancel')))
+    {
+        $('course-pick').value = store.course;
+        return;
+    }
+    rememberCourse(to);
+    location.reload();
+};
+$('course-new').onclick = () =>
+{
+    $('course-new-box').hidden = false;
+    $('course-new').hidden = true;
+    $('course-new-name').focus();
+};
+$('course-new-cancel').onclick = () =>
+{
+    $('course-new-box').hidden = true;
+    $('course-new').hidden = false;
+};
+$('course-new-box').onsubmit = async (e) =>
+{
+    e.preventDefault();
+    const name = cleanCourseName($('course-new-name').value);
+    if (name === '')
+    {
+        toast(t('courseNeedName'), 'error');
+        $('course-new-name').focus();
+        return;
+    }
+    $('course-new-make').disabled = true;
+    try
+    {
+        rememberCourse(await store.createCourse(name));
+        sessionStorage.setItem(COURSE_NEW, '1');
+        location.reload();
+    }
+    catch (err)
+    {
+        toast(t('error') + ': ' + err.message, 'error');
+        $('course-new-make').disabled = false;
+    }
+};
+
+// ---------------------------------------------------------------------
 //  ENTRY
 // ---------------------------------------------------------------------
 
@@ -108,6 +180,12 @@ setupTabs($('tabs'), (name) =>
         renderLecturers();
     }
 });
+if (sessionStorage.getItem(COURSE_NEW) === '1')
+{
+    sessionStorage.removeItem(COURSE_NEW);
+    toast(t('courseCreated'));
+    $('tabs').querySelector('[data-tab="roster"]').click();     // a new course starts with its class list
+}
 $('session-title').value = defaultTitle();
 // The built-in key: no settings for the lecturer. Where the AI is not connected yet
 // (the public demo), the recording card says so instead of failing on a click.
