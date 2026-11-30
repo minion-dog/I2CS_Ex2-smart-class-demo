@@ -206,7 +206,7 @@ What the tests of the main classes show:
 | Rules and the automatic class (`unittest`) | 26 of 26 |
 | The real store (a pretend database here) | 169 of 169 checks |
 | The real store and Firebase's rules (Google's emulator, on GitHub) | 308 of 308 checks on the last push of 30 Nov (requests with a note 15, a second course 14, who joined a lesson 9, editing and deleting a comment 9, an assignment changed after it is published 19) |
-| Automatic lesson in a browser | 107 of 107 checks |
+| Automatic lesson in a browser | 109 of 109 checks |
 | The class photo pop-up, the home pages, the AI's review, requests, more time, several courses, a notification, the summary tab, the sheet, an assignment changed after it is published | 88 of 88 checks |
 | Every control can be reached on a phone-size screen | 33 of 33 checks |
 | Update of the site in a browser that holds the old version | 4 of 4 checks |
@@ -214,7 +214,7 @@ What the tests of the main classes show:
 | The real mode on four devices (Google replaced by stand-ins) | 19 of 19 checks |
 | Planted bugs | 38 of 38 caught |
 | Accessibility (axe-core 4.10.2, WCAG 2.0 to 2.2, A and AA) | 44 screens, 0 violations |
-| Hebrew and English texts | the same 870 keys in both |
+| Hebrew and English texts | the same 872 keys in both |
 
 Measured:
 

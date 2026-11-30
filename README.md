@@ -147,6 +147,7 @@ what was checked: his Google account, the live code, one phone per student.
 | | Decision log: what we decided, why, and what it costs | [docs/11_DECISIONS.md](docs/11_DECISIONS.md) |
 | | Teacher's manual, with pictures (Hebrew) | [docs/MANUAL_HE.md](docs/MANUAL_HE.md) |
 | | Setup guide (Hebrew) | [docs/SETUP_HE.md](docs/SETUP_HE.md) |
+| | Terms of use and privacy (what is kept, who sees it, no tracking cookies) | [web/terms.html](web/terms.html), linked under the sign-in button |
 | | What the AI assistant did and how we checked it | [docs/AI_USAGE.md](docs/AI_USAGE.md) |
 | | The look of the screens | [docs/DESIGN.md](docs/DESIGN.md) |
 | | An outside review of the UX (30 Nov): 51 points, and what we did with each | [docs/UX_REVIEW.md](docs/UX_REVIEW.md) |
@@ -182,7 +183,7 @@ More: [components](docs/05_COMPONENTS.md), [decisions](docs/11_DECISIONS.md).
 | Logic, with a simulated phone camera and photo attacks | `npm test` | 181 of 181 |
 | Rules of the local server, with 40 automatic students at once | `cd server && python -m unittest` | 26 of 26 |
 | **The real store and Firebase's rules:** a whole lesson with ten Google accounts, and every cheat straight against the database (since 30 Nov also requests with a note, a second course, who joined a lesson, and editing a comment), on Google's own Firestore emulator (GitHub runs it on every push) | `npm run test:rules` (here without the emulator: `npm run test:real`, 169 checks) | 308 checks on GitHub |
-| Automatic lessons in a real browser (a lecturer and students; the join code and who joined, "Take attendance", the camera is a moving picture of the board; a lesson's video transcribed in pieces; the real sign-in page) | `npm run test:browser` | 107 of 107 checks |
+| Automatic lessons in a real browser (a lecturer and students; the join code and who joined, "Take attendance", the camera is a moving picture of the board; a lesson's video transcribed in pieces; the real sign-in page) | `npm run test:browser` | 109 of 109 checks |
 | One day with two lessons on separate devices and the real local server | `npm run test:devices` | 19 of 19 checks |
 | **The live site's real mode on four devices** (Google's sign-in and database replaced by stand-ins): sign-in, a request to join, a scan, one phone one student, the lesson's end | `npm run test:real-browser` | 19 of 19 checks |
 | **The class photo pop-up, the student's home page, the AI's review** (no ID, e-mail or phone reaches the AI), **requests with a note, more time, several courses, a notification, the home tab, the summary tab, the sheet** | `npm run test:course` | 88 of 88 checks |
