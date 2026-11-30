@@ -8,9 +8,9 @@ flowchart TB
     subgraph SITE["The website (web/) - plain HTML, CSS, JavaScript"]
         direction TB
         PAGES["<b>Pages</b> (js/ui)<br/>sign-in · lecturer · student"]
-        LOGIC["<b>Logic</b> (js/core) - no screen, no network<br/>the code · class photo · live ticket · sheet + Excel<br/>polls · transcript numbers · homework rules · ZIP<br/>course page · personal details out"]
+        LOGIC["<b>Logic</b> (js/core) - no screen, no network<br/>the code · class photo · sheet + Excel<br/>polls · transcript numbers · homework rules · ZIP<br/>course page · courses · requests · personal details out"]
         AI["<b>AI door</b> (js/ai)<br/>one place that calls the AI<br/>prompts · GitHub reader · people finder"]
-        DATA["<b>Data layer</b> (js/data) - one interface<br/>FirebaseStore · LanStore · FakeStore"]
+        DATA["<b>Data layer</b> (js/data) - one interface<br/>FirebaseStore · LanStore · FakeStore<br/>seen through one course (CourseScope)"]
         PAGES --> LOGIC
         PAGES --> AI
         PAGES --> DATA
@@ -43,18 +43,19 @@ flowchart TB
 | **Pages** | What the user sees and taps. No rules of their own. | taps, camera frames, files | calls to the logic and the data layer | `web/*.html`, `web/js/ui/` |
 | **The code** | What each square of the code shows in each moment, and how a film of it is read. A photo gives nothing. | text of the code; camera frames (the engine looks at their brightness, and at their blue both ways: yellow is dark in one, blue in the other) | squares to draw; the text read | `core/noisyqr.js`, `core/payload.js`, `core/scan-engine.js`, `core/frame.js`, `core/guide.js` |
 | **Class photo** | Boxes on people, registered against counted, who may take which box, the one next step of a student, how long the photo is kept (a week) and what stays after it (numbers only). | boxes, registrations | counts, mismatch, the student's next step | `core/faces.js` |
-| **Live ticket** | The colour and shape of a lesson's live ticket (the same on every phone of the lesson and on the board, another in another lesson) and its clock. Nothing is stored: both sides work it out from the lesson's id (decision 62). | the lesson's id, the clock | colour, shape, the clock's text | `core/ticket.js` (drawn by `ui/ticket-view.js`) |
 | **Lesson times** | A lesson opens by itself at its weekly time; one lesson is open at a time; a lesson that nobody ended is closed after 6 hours. | the timetable, the lessons, the clock | the lesson to open, the lessons to end | `core/schedule.js` |
 | **Sheet + Excel** | The attendance table, the check rows, the comments table; writing `.xlsx` and `.zip` with no library. | class list, lessons, registrations | rows; file bytes | `core/sheet.js`, `core/xlsx.js`, `core/archive.js`, `core/classlist.js` |
 | **Polls** | A question, 2 to 6 answers, optional correct answer and time, points, bars. | answers with times | counts, scores | `core/quiz.js` |
 | **Transcript numbers** | Reads a transcript file, counts pace and filler words, gives tips from fixed limits, removes names. | file text | cues, numbers, tips, text with "Speaker 1" | `core/transcript.js` |
 | **Homework rules** | Deadline, on time or late, 5 checks a day, reading the AI's check safely. | dates, the AI's answer | time left, late by, the check as a table | `core/assignments.js` |
 | **The course page** | A student's attendance in every lesson and the numbers on top, which page he lands on, a recording link that can only be a web link, what is still to submit, a review that is kept only when it is one. | lessons, my records, assignments | the rows of the course page, the page to show | `core/course.js` |
+| **Courses** | Which course a lesson, an assignment or a student is in (none = the first course); saving one course's class list without touching the others; the course a page opens in (decision 64). | lessons, assignments, class-list entries | the course of each, what to write | `core/courses.js` |
+| **Requests with a note** | "I was there" and "more time": the note, where a request stands, who may ask, the student's own deadline after a yes, and the lit notes of a lesson's card on the lecturer's home (decision 65). | requests, comments, the lesson, the assignment | the state in words, the deadline, the notes to light | `core/requests.js` (the student's box: `ui/asks.js`) |
 | **Personal details out** | Before a student's work reaches the AI: ID numbers (with the check digit, or after an ID label), e-mails, phone numbers and his name are replaced by tags, and counted (idea of Maayan Cohen). | the work's text, the student | the clean text, what was taken out | `core/privacy.js` |
 | **AI door** | The only place that calls the AI. Finds where the key is, builds the requests. | a prompt, a recording, a photo | the AI's text | `ai/ai.js`, `ai/gemini.js`, `ai/prompts.js` |
 | **GitHub reader** | Reads the files of a public repository: README first, up to 25 files, no build folders. | a repository link | file names and texts | `ai/github.js` |
 | **People finder** | Finds people in the class photo, in the browser; adds the AI's boxes when it is connected. | a photo | boxes | `ai/facefind.js` |
-| **Data layer** | Everything that is saved or read. One interface, so the pages do not know which store is behind it. | calls from the pages | saved data; live updates | `data/store.js` + three stores |
+| **Data layer** | Everything that is saved or read. One interface, so the pages do not know which store is behind it; a wrapper adds the course the page works in (Decorator, decision 64). | calls from the pages | saved data; live updates | `data/store.js` + three stores + `data/course-scope.js` |
 | **Security rules** | Who may read and write what. They are the "server" on the free plan. | every read and write | allow or refuse | `firestore.rules` |
 | **AI Worker** | Keeps the AI key where no browser sees it. Checks who asks: the lecturer may ask anything; a student only a homework check, 5 a day. | a request with the user's sign-in | the AI's answer, or a refusal | `worker/src/index.js` |
 | **Local server** | The same rules on the lecturer's computer, for a room with no internet. | sign-in, actions | each user's own view of the data | `server/server.py` |
@@ -66,7 +67,8 @@ flowchart TB
 | Group | Calls |
 |---|---|
 | Sign-in | `onAuth`, `signInGoogle`, `signOut` |
-| Class list, timetable | `saveRoster`, `listRoster`, `saveSchedule`, `loadSchedule` |
+| Courses (since 30 Nov) | `watchCourses`, `watchCourse`, `saveCourse`, `createCourse`; `course`, `canCourses` |
+| Class list, timetable | `saveRoster`, `listRoster`, `saveSchedule`, `loadSchedule` (of the page's course) |
 | Lesson | `createSession`, `updateSession`, `endSession`, `forgetPhoto`, `watchSessions` |
 | Attendance | `publishCode`, `markMe`, `setAttendance`, `watchAttendance`, `loadAttendance` |
 | Class photo | `savePhoto`, `watchPhoto`, `chooseFace`, `watchTakenFaces`, `requestBox`, `resolveBoxRequest`, `freeFace` |
@@ -74,6 +76,7 @@ flowchart TB
 | Polls | `createQuiz`, `setQuizState`, `answerQuiz`, `watchQuizzes`, `watchQuizAnswers`, `loadQuizKey` |
 | Recorded lesson | `addTranscript`, `clearTranscript`, `watchTranscript`, `saveCoach`, `loadCoach` |
 | Homework | `createAssignment`, `updateAssignment`, `assignmentPdf`, `watchAssignments`, `submit`, `watchSubmissions`, `updateSubmission`, `takeCheck`, `watchChecks`, `classDigest`, `saveDigest` |
+| Requests with a note (since 30 Nov; not on the local server) | `askAttendance`, `watchMyAsk`, `watchAsks`, `answerAsk`, `askExtension`, `watchMyExtension`, `watchExtensions`, `answerExtension`; `canAsk` |
 
 **Pages → AI door:** `initAi(store)`, `aiReady()`, `chat(messages, {json})`, `transcribe(audio)`, `see(prompt, photo)`.
 

@@ -656,10 +656,11 @@ dialog.pop.reg-done, dialog.pop.reg-done[open] { width: min(440px, calc(100vw - 
     border-radius: 999px; font-size: .85rem; font-weight: 600; line-height: 1.5;
     background: var(--sunk); color: var(--text); border: 1px solid transparent;
 }
-.note-chip.q { background: #dcebfb; color: #173f73; }
-.note-chip.pn { background: var(--manual-soft); color: #43307a; }
-.note-chip.sum { background: var(--ok-soft); color: #1d5634; }
-.note-chip.ask { background: var(--warn-soft); color: #5e3c00; }
+/* the look's own pairs (as the badges): fixed dark writing was unreadable on the dark look's soft colours */
+.note-chip.q { background: var(--t-blue, #dcebfb); color: var(--info); }
+.note-chip.pn { background: var(--manual-soft); color: var(--manual); }
+.note-chip.sum { background: var(--ok-soft); color: var(--ok); }
+.note-chip.ask { background: var(--warn-soft); color: var(--warn); }
 .note-chip.lit { border-color: currentColor; box-shadow: 0 0 0 2px var(--card), 0 0 0 4px rgba(140, 90, 0, .35); }
 .note-chip.q.lit { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px rgba(36, 89, 160, .35); }
 .note-chip.pn.lit { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px rgba(106, 75, 176, .35); }
@@ -687,3 +688,7 @@ button.note-chip { min-height: 32px; cursor: pointer; }
 .ask-state.waiting { color: var(--warn); }
 .ask-state.ok { color: var(--ok); }
 .ask-state.no { color: var(--error); }
+
+/* ---- "a notification when a lesson starts?" (decision 67) ---- */
+.notify-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
+.notify-note button { margin: 0; min-height: 44px; }

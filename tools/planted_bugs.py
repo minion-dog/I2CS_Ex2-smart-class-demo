@@ -74,6 +74,14 @@ BUGS = [
      "if (!c || c.visibility !== 'public' || c.fromLecturer === true)", "if (!c)", "js"),
     ("the photo test shows one photo as if it were ten joined", "web/js/core/noisyqr.js",
      "out[i + c] = Math.round(sum / n);", "out[i + c] = photos[0][i + c];", "js"),
+    ("a student who leaves one course is taken off the whole class list", "web/js/core/courses.js",
+     "const rest = coursesOf(e).filter((c) => c !== cid);", "const rest = [];", "js"),
+    ("the lecturer sees the lessons of every course", "web/js/data/course-scope.js",
+     "return inner.watchSessions((list) => cb(list.filter(mine)));", "return inner.watchSessions(cb);", "js"),
+    ("a student who got more time is still late by the class's deadline", "web/js/core/requests.js",
+     "return Object.assign({}, a, { dueAt: ext.until, extended: true });", "return a;", "js"),
+    ("an answered request stays lit on the lecturer's home", "web/js/core/requests.js",
+     "waiting: asks.filter((r) => r && r.status === 'pending').length,", "waiting: asks.length,", "js"),
 ]
 
 

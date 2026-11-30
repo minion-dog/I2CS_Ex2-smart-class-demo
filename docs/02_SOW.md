@@ -1,7 +1,7 @@
 # Scope of Work: SmartClass
 
 Ex2, Introduction to Software Engineering, Ariel University · Team: Maor Kron, Noam Yaakov Ohayon
-Submission: 30 November 2026 · Demo in class: 8 December 2026
+Submission: 30 November 2026 · Demo in class: 15 December 2026 (moved from 8 December)
 
 This page says what we build, what we do not build, and how we know it worked.
 It is written for any reader; no programming knowledge is needed.
@@ -29,7 +29,7 @@ It does five things:
 | 4 | **Recorded lesson** | From the text file that Zoom saves with a recording: a short summary for the students and a one-screen report for the lecturer. |
 | 5 | **Homework check** | Before submitting, a student asks: "does my work answer the assignment?" and gets a list of what is met and what is missing, compared with the class. |
 
-Who uses it: one **lecturer** (or teacher) and the **students** of one course, in a physical lesson.
+Who uses it: a **lecturer** (or teacher) and the **students** of his courses, in a physical lesson.
 
 ## 3. In and out
 
@@ -41,7 +41,7 @@ Who uses it: one **lecturer** (or teacher) and the **students** of one course, i
 | The attendance table as an Excel file | Connecting to Moodle, Zoom or the university's systems |
 | A summary and a report from a lesson's text file (or a short recording) | Working on long video files |
 | A homework check for the **student**, with no grade | A grade from the computer; a grading table (rubric); a batch check of a whole class's repositories for the checker |
-| One course | Several courses and lecturers in one system |
+| Several courses for a lecturer, one at a time on his page (since 30 Nov) | Groups inside a course; rules that separate the courses' students |
 | Hebrew, with an English switch | Other languages |
 | Free services only | Anything that costs money; notifications when the site is closed |
 
@@ -86,9 +86,10 @@ Minimum for a pass: items 1 to 3 (attendance is the main feature). Items 4 to 9 
 | 28 Nov | All lectures read again; features 4 and 5 corrected; documents rewritten | Done |
 | 29 Nov | Both pages reviewed as a first-time lecturer and student would use them; one day with two lessons run on separate devices; the live site became the real system; the gentle code tested on our phones, and the frame around the code | Done |
 | 30 Nov | 22 classmates' repositories read, five ideas taken with credit; the anti-cheat made visible on the board; the gentle code made darker | Done |
-| 30 Nov | The live ticket on every registered phone, and the lecturer's "Ticket check" on the board (decision 62) | Done |
+| 30 Nov | The live ticket on every registered phone, and the lecturer's "Ticket check" on the board (decision 62) | Done, then taken out the same day |
+| 30 Nov | After using the site: a lesson in two steps (join code, then "Take attendance"), "You are registered" as a pop-up, the photo test moved to the slides (decision 63); several courses (decision 64); the lecturer's home as a feed of lesson cards with lit notes, and requests with a note for attendance and more time (decision 65); one account on both sides (decision 66) | Done |
 | 30 Nov | Submission | |
-| 8 Dec | Demo in class | |
+| 15 Dec | Demo in class | |
 
 ## 7. Rules we keep
 

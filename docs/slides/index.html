@@ -3,10 +3,12 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>SmartClass · ארבעה שקפים</title>
+    <title>SmartClass · חמישה שקפים</title>
     <!--
-        The four slides of the class demo (docs/10_DEMO_SCRIPT.md, part 3). We show first and
-        talk after, so the slides hold little text. One file, no build step:
+        The five slides of the class demo (docs/10_DEMO_SCRIPT.md, part 3). We show first and
+        talk after, so the slides hold little text. Slide 2 holds what was on the board's page
+        until 30 Nov (the photo test, the shield line, why the code flickers): Maor, "add that
+        to the presentation later, not to the web itself". One file, no build step:
             next:      →  ↓  Space  Enter  PageDown, or a click
             previous:  ←  ↑  Backspace  PageUp
         The numbers of slide 3 are the last row of docs/test-reports/README.md (30 Nov 2026).
@@ -65,7 +67,21 @@
         .qr b { display: block; font-size: 1.15em; margin-block-start: .3em; }
         .qr span { display: block; font-size: .78em; color: var(--muted); }
 
-        /* 2: how it is built */
+        /* 2: why a photo of the code does not work */
+        .photo-row { flex: 1; display: grid; grid-template-columns: 1fr 24em; gap: 2.2em; align-items: center; margin-block-start: 1em; min-height: 0; }
+        .why { margin: 0; padding: 0; list-style: none; display: grid; gap: .8em; }
+        .why li { font-size: 1.28em; line-height: 1.45; padding-inline-start: 1.6em; position: relative; }
+        .why li::before { position: absolute; inset-inline-start: 0; top: 0; font-weight: 800; color: var(--course); }
+        .why li:nth-child(1)::before { content: "1"; } .why li:nth-child(2)::before { content: "2"; }
+        .why li:nth-child(3)::before { content: "3"; } .why li:nth-child(4)::before { content: "4"; }
+        .why b { font-weight: 700; }
+        .why li.gentle { margin-block-start: .2em; padding: .7em 2.5em .7em 1em; border-radius: 1em; background: var(--side); font-size: 1.02em; color: var(--muted); }
+        .why li.gentle::before { top: .7em; inset-inline-start: 1em; }
+        .shot { background: #fff; border: .12em solid var(--line); border-radius: 1.2em; padding: .8em; text-align: center; }
+        .shot img { display: block; width: 100%; height: auto; }
+        .shot small { display: block; font-size: .85em; color: var(--muted); margin-block-start: .4em; }
+
+        /* 3: how it is built */
         .build { flex: 1; display: grid; grid-template-columns: 1fr 15.5em; gap: 1.6em; margin-block-start: 1.1em; min-height: 0; }
         .layers { display: grid; grid-template-rows: auto auto auto auto; gap: .55em; align-content: center; }
         .layer { border-radius: 1.1em; padding: .65em 1.2em; }
@@ -83,7 +99,7 @@
         .ai small { display: block; font-size: .9em; color: var(--muted); margin-block-start: .3em; line-height: 1.45; }
         .ai .key { margin-block-start: .8em; padding: .5em .7em; background: #fff; border-radius: .7em; font-size: .9em; font-weight: 700; color: var(--text); }
 
-        /* 3: how we know it works */
+        /* 4: how we know it works */
         .numbers { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: .8em; margin-block-start: 1.1em; align-content: center; }
         .num { border-radius: 1.3em; padding: .75em 1.3em .9em; }
         .num b { display: block; font-family: "Rubik", "Heebo", sans-serif; font-weight: 800; font-size: 3.2em; line-height: 1.05; direction: ltr; text-align: right; }
@@ -93,7 +109,7 @@
         .n4 { background: var(--t-blue); } .n5 { background: var(--t-rose); } .n6 { background: var(--t-green); }
         .proof { margin-block-start: .8em; font-size: 1.15em; font-weight: 700; color: var(--ok); }
 
-        /* 4: questions */
+        /* 5: questions */
         .last .row { flex: 1; display: flex; align-items: center; gap: 3.5em; }
         .last .words { flex: 1; }
         .last h2 { font-size: 4.6em; }
@@ -123,7 +139,7 @@
 </head>
 <body>
     <!-- 1. The name, one line, a QR to the site -->
-    <section class="slide first" aria-label="שקף 1 מתוך 4">
+    <section class="slide first" aria-label="שקף 1 מתוך 5">
         <div class="stage">
             <p class="kicker">מבוא להנדסת תוכנה · אוניברסיטת אריאל · מטלה 2</p>
             <div class="row">
@@ -142,8 +158,29 @@
         </div>
     </section>
 
-    <!-- 2. The block diagram (docs/05_COMPONENTS.md) -->
-    <section class="slide" aria-label="שקף 2 מתוך 4">
+    <!-- 2. Why a photo of the code does not work (off the board's page since 30 Nov) -->
+    <section class="slide" aria-label="שקף 2 מתוך 5">
+        <div class="stage">
+            <p class="kicker">למה צילום של הקוד לא עובד</p>
+            <h2>צילום של הקוד לא רושם אף אחד</h2>
+            <div class="photo-row">
+                <ul class="why">
+                    <li>הקוד <b>מהבהב בכוונה</b>, 30 פעמים בשנייה: כל תמונה אחת שלו היא נקודות אקראיות.</li>
+                    <li>הסורק שלנו קורא רק את <b>השינוי בין הרבה תמונות חיות</b>, ולכן צילום, צילום מסך או חשיפה ארוכה לא נקראים.</li>
+                    <li>כל רישום הוא <b>חשבון ה-Google של הסטודנט</b>, <b>הקוד החי על הלוח</b>, ו<b>טלפון אחד לסטודנט</b>.</li>
+                    <li class="gentle">מצב עדין: ריבועים שחורים על אפור כהה במקום שחור ולבן. המסך כהה וצעד הבהירות קטן (6.5% מהלבן, פחות מהבהוב מסנוור לפי WCAG 2.3.1), והטלפון עדיין קורא אותו בבהירות.</li>
+                </ul>
+                <div class="shot">
+                    <img src="photo-test-codes.png" alt="צילום אחד של הקוד, ועשרה צילומים מאוחדים: קורא QR רגיל לא מצא קוד באף אחד מהם">
+                    <small>קורא QR רגיל ניסה את שניהם, ישר והפוך</small>
+                </div>
+            </div>
+            <div class="foot ltr">2 / 5</div>
+        </div>
+    </section>
+
+    <!-- 3. The block diagram (docs/05_COMPONENTS.md) -->
+    <section class="slide" aria-label="שקף 3 מתוך 5">
         <div class="stage">
             <p class="kicker">איך זה בנוי</p>
             <h2>דפים, לוגיקה ונתונים: שלושה חלקים נפרדים</h2>
@@ -154,7 +191,7 @@
                         <div class="layer"><b>דף הסטודנט</b><small>הטלפון, בלי התקנה</small></div>
                     </div>
                     <div class="arrow" aria-hidden="true">▼</div>
-                    <div class="layer logic"><b>לוגיקה</b><small>הקוד המהבהב · ספירת אנשים בתמונה · גיליון נוכחות · שאלות · מספרי השיעור · כללי המטלה.<br>בלי מסך ובלי רשת, ולכן נבדקת לבד: 124 בדיקות.</small></div>
+                    <div class="layer logic"><b>לוגיקה</b><small>הקוד המהבהב · ספירת אנשים בתמונה · גיליון נוכחות · שאלות · מספרי השיעור · כללי המטלה.<br>בלי מסך ובלי רשת, ולכן נבדקת לבד: 150 בדיקות.</small></div>
                     <div class="arrow" aria-hidden="true">▼</div>
                     <div class="layer door"><b>ממשק נתונים אחד</b></div>
                     <div class="stores">
@@ -169,30 +206,30 @@
                     <p class="key">המפתח נשמר ב-Worker. אף דפדפן לא רואה אותו.</p>
                 </div>
             </div>
-            <div class="foot ltr">2 / 4</div>
+            <div class="foot ltr">3 / 5</div>
         </div>
     </section>
 
-    <!-- 3. The numbers of the tests -->
-    <section class="slide" aria-label="שקף 3 מתוך 4">
+    <!-- 4. The numbers of the tests -->
+    <section class="slide" aria-label="שקף 4 מתוך 5">
         <div class="stage">
             <p class="kicker">איך אנחנו יודעים שזה עובד</p>
             <h2>כל הבדיקות רצות בפקודה אחת</h2>
             <div class="numbers">
-                <div class="num n1"><b>141</b><span>בדיקות לוגיקה</span><small>כולל מצלמת טלפון מדומה שמצלמת את הקוד</small></div>
-                <div class="num n2"><b>236</b><span>בדיקות של Firebase והכללים שלו</span><small>שיעור שלם ושמונה חשבונות, על המדמה של Google</small></div>
+                <div class="num n1"><b>150</b><span>בדיקות לוגיקה</span><small>כולל מצלמת טלפון מדומה שמצלמת את הקוד</small></div>
+                <div class="num n2"><b>264</b><span>בדיקות של Firebase והכללים שלו</span><small>שיעור שלם, עשרה חשבונות, בקשות וקורס שני, על המדמה של Google</small></div>
                 <div class="num n3"><b>40</b><span>סטודנטים אוטומטיים באותן שניות</span><small>240 בקשות בחצי שנייה</small></div>
-                <div class="num n4"><b>82</b><span>בדיקות בשיעורים שלמים בדפדפן אמיתי</span><small>מרצה וסטודנטים, על הדפים עצמם</small></div>
+                <div class="num n4"><b>84</b><span>בדיקות בשיעורים שלמים בדפדפן אמיתי</span><small>מרצה וסטודנטים, על הדפים עצמם</small></div>
                 <div class="num n5"><b>19</b><span>בדיקות ביום שלם על מכשירים נפרדים</span><small>שני שיעורים, מחשב ושני טלפונים</small></div>
-                <div class="num n6"><b>27 / 27</b><span>באגים ששתלנו בכוונה נתפסו</span><small>וכל בדיקה אומרת איפה הבאג</small></div>
+                <div class="num n6"><b>30 / 30</b><span>באגים ששתלנו בכוונה נתפסו</span><small>וכל בדיקה אומרת איפה הבאג</small></div>
             </div>
             <p class="proof">צילום של הקוד, צילום ממוזג או רצף תמונות: אף פעם לא נרשם.</p>
-            <div class="foot ltr">3 / 4</div>
+            <div class="foot ltr">4 / 5</div>
         </div>
     </section>
 
-    <!-- 4. Questions, a QR to the repository -->
-    <section class="slide last" aria-label="שקף 4 מתוך 4">
+    <!-- 5. Questions, a QR to the repository -->
+    <section class="slide last" aria-label="שקף 5 מתוך 5">
         <div class="stage">
             <p class="kicker">הכול פתוח בריפו</p>
             <div class="row">
@@ -211,13 +248,13 @@
                     <b>הריפו ב-GitHub</b>
                 </div>
             </div>
-            <div class="foot ltr">4 / 4</div>
+            <div class="foot ltr">5 / 5</div>
         </div>
     </section>
 
     <div class="nav" aria-label="מעבר בין שקפים">
         <button type="button" id="prev" aria-label="השקף הקודם">▲</button>
-        <span id="where">1 / 4</span>
+        <span id="where">1 / 5</span>
         <button type="button" id="next" aria-label="השקף הבא">▼</button>
     </div>
 

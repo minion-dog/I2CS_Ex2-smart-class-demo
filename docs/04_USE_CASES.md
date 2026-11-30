@@ -18,6 +18,8 @@ are explained in the [SRS](03_SRS.md), section 1. Names in "quotes" are the butt
 | 10 | The lecturer gives an assignment | Lecturer |
 | 11 | A student submits and reads the AI's review of what he submitted | Student |
 | 12 | Before the first lesson: the class list | Lecturer |
+| 13 | A student asks for more time for an assignment | Student, lecturer |
+| 14 | The lecturer opens a second course | Lecturer |
 
 ---
 
@@ -27,15 +29,17 @@ are explained in the [SRS](03_SRS.md), section 1. Names in "quotes" are the butt
 - **Before:** he is on the class list; he signed in once with the Google account of his phone; a lesson is open.
 
 **Steps**
-1. He opens the site on his phone (the same link every week). The page "Attendance scan" has one button.
-2. He presses "Scan the code".
-3. He points the phone at the code on the board. A frame lights up around the code.
-4. After about 2 seconds the phone vibrates and says "✓ You are registered for the lesson. This is your course page.", and the site moves to his **course page**: the course's name, his attendance in every lesson, the lessons with their recordings, summaries and transcripts, and the assignments. On "The lesson now" the status says "✓ You are registered", with the lesson's name and the time; the scan button is gone.
-5. His name appears on the lecturer's screen. Under his attendance he sees his **live ticket** for this lesson (its colour and shape, for example "Yellow star · live ticket", a clock that runs, stripes that move) and one line of what was checked: "✓ your Google account · ✓ the live code on the board (a photo would not work) · ✓ one phone, one student".
-6. He is done and may close the site. When the class photo is up, his course page says so in one line with one button: "The class photo is waiting for you" → use case 3.
+1. At the start of the lesson the board shows the lesson's **join code**. He opens it with his phone's own camera (or opens the site, the same link every week). "The lesson now" says that the lesson is open and that attendance opens when the lecturer asks; meanwhile he can write questions and answer the quizzes.
+2. When the lecturer takes attendance, the phone says "Attendance is open: scan the code on the board" and shows "Scan the code". He presses it.
+3. He points the phone at the flickering code on the board. A frame lights up around the code.
+4. After about 2 seconds the phone vibrates and **"You are registered"** pops up, with the lesson's name and the time. He presses "To my home page" and sees his **home page**: the course's name, his attendance in every lesson, the lessons with their recordings, summaries and transcripts, and the assignments.
+5. His name appears on the lecturer's screen. Under his attendance one line says what was checked: "✓ your Google account · ✓ the live code on the board (a photo would not work) · ✓ one phone, one student".
+6. He is done and may close the site. When the class photo is up, his home page says so in one line with one button: "The class photo is waiting for you" → use case 3.
 
 **Otherwise**
 - 1a. No lesson is open: the page says "No lesson is open right now" and has no scan button.
+- 2a. The lecturer has not opened attendance yet: there is no scan button; the page says that attendance opens when the lecturer asks.
+- 2b. He came after attendance was closed, or was away on reserve duty → use case 5 (he asks to be marked, with a note).
 - 1b. The site says his account is not on the class list → use case 6.
 - 3a. He sits far from the board: the phone says "move closer or zoom in"; he presses + or spreads two fingers.
 - 4a. He points at a **photo** of the code that a friend sent: nothing is read. He is not registered.
@@ -52,25 +56,24 @@ are explained in the [SRS](03_SRS.md), section 1. Names in "quotes" are the butt
 - **Before:** the class list is loaded (use case 12). **Target:** under one minute.
 
 **Steps**
-1. On the classroom computer he opens the site. The page "A new lesson" has the lesson's name (today's date is already written) and one button. He presses "Start lesson".
-2. The attendance code appears. He presses "Big code for the projector": the code fills the screen.
-3. The students register (use case 1). The list "Who registered" fills, and the number "Registered" climbs: "38/40".
-4. On his phone, in the same page, he presses "Take a photo now" and photographs the class. (On a computer the same button shows the computer's camera in the page; "Upload a photo from this device" takes a picture that was already taken.)
-5. The system counts the people and draws a box on each. He looks, and presses "Save and show to students".
-6. The screen shows: "✓ Registered 38 · in the photo 38. They match."
-7. He clicks the big code to make it small again, and teaches. The students mark themselves in the photo (use case 3). A green box is a student who marked himself; a yellow box is not marked yet.
-8. When the lesson is over he presses "End the lesson" and answers "OK" to "End the lesson? After that nobody can register for it." The code disappears and registration closes.
+1. On the classroom computer he opens the site: his **home page**, with "A new lesson" (today's date is already written) and the cards of his lessons. He presses "Start lesson".
+2. The lesson's **join code** appears: the students open the lesson with their phones' cameras, for questions and quizzes. He teaches.
+3. When he wants attendance (the page suggests the end of the lesson) he presses **"Take attendance"**. Step 1, the class photo, opens: on his phone, in the same page, he presses "Take a photo now" and photographs the class. (On a computer the same button shows the computer's camera in the page; "Upload a photo from this device" takes a picture that was already taken.)
+4. The system counts the people and draws a box on each. He looks, and presses "Save and show to students".
+5. The flickering **attendance code** appears. He presses "Big code for the projector", right under the code: the code fills the screen.
+6. The students register (use case 1). The list "Who registered" fills, and the number "Registered" climbs: "38/40". The screen shows: "✓ Registered 38 · in the photo 38. They match."
+7. He presses "Back" on the big code, and "Close attendance". The students mark themselves in the photo (use case 3). A green box is a student who marked himself; a yellow box is not marked yet.
+8. When the lesson is over he presses "End the lesson" and answers "OK" to "End the lesson? After that nobody can register for it." Registration closes.
 
 **Otherwise**
 - 6a. **Mismatch:** "Mismatch: 38 registered, but only 32 were counted in the photo. Difference: 6." in red. In the list he sees who registered and has "Not marked in photo". He asks them, and presses "Remove" on a registration if needed (the page asks first).
 - 6b. More people than registrations: "40 people in the photo, 38 registered. 2 did not scan yet." He reminds the class.
 - 5a. The count missed a person or boxed a bag: he taps the person to add a box, or taps the box to remove it ("Undo" takes a tap back).
 - 5b. The automatic count did not work (no internet): he taps each person to add a box, or goes on without a photo.
+- 3a. No photo this time: in step 1 he presses "No photo: show the attendance code".
 - 4a. Students came in late: he takes another photo. Everyone marks himself again on the new photo.
 - 2a. The network drops for a moment: the code on the board stays and is replaced when the network is back.
-- 2b. A student asks "can't I just send a photo to a friend?". He presses "What does a photo of the code show?" under the code: one frame and ten frames joined appear, and under each "✗ A normal QR reader found no code".
 - 2c. He chose the gentle flicker and after a minute fewer than a third registered: under the code a button says so and brings back the strong (black and white) code in one tap.
-- 7a. In the middle of the lesson he wants to see who is really here: he presses "Ticket check" among the shortcuts. The lesson's ticket appears big on the board ("Yellow star", a clock that runs), with "Registered in this lesson: 38. How many phones are up?", and he asks the class to hold up their phones. Every registered phone shows the same colour and shape, and its clock runs; a clock that stands still (a screenshot), another colour (another lesson) or one student with two phones is seen at once. Nothing is saved. He presses "Close".
 - 8a. He forgot to end the lesson. When he opens the site later and the lesson is open for more than 20 minutes, the page asks: "The lesson ... is open since 10:00. Is this the same lesson?" with "Yes, go on" and "No. End it and start a new lesson". A lesson that is open for 6 hours is closed by itself.
 - 1a. A lesson is already open when he opens the site: he sees it, not the "A new lesson" page. Two lessons are never open together; starting a lesson ends the one before it.
 
@@ -119,20 +122,22 @@ are explained in the [SRS](03_SRS.md), section 1. Names in "quotes" are the butt
 ## 5. "I was here": a student was not registered
 
 - **Who:** a student and the lecturer.
-- **Before:** the student was in the room and has no registration (no internet, a dead phone, came late, the scan failed).
+- **Before:** the student has no registration in a lesson (no internet, a dead phone, came after the code, was away on reserve duty, the scan failed).
 
 **Steps**
-1. The student tells the lecturer, in the lesson or after it.
-2. The lecturer opens the lesson (an earlier lesson: "Earlier lessons", "Open") and presses "+ Add by hand".
-3. A list of the students who are not registered in this lesson opens. He types a part of the student's name; the list gets shorter.
-4. He presses "Add" next to the name. No e-mail is typed.
-5. The student appears in the list with "Manual", and on his own phone the lesson shows as registered. In the sheet he gets M.
+1. On his home page the student opens the lesson's card and presses **"I was there – ask to be marked"**.
+2. He writes a short note ("I came after the code") and presses "Send to the lecturer". The card says "Request sent. Waiting for the lecturer."
+3. On the lecturer's home page, the lesson's card lights up: "🙋 Attendance requests: 1".
+4. The lecturer opens the lesson. Under "Asked to be marked present" he reads the student's name, the time and the note, and presses "Approve".
+5. The student is registered "by hand": he appears in the list with "Manual", in the sheet he gets M, and his card says "The lecturer marked you present." The light on the lesson's card goes out.
 
 **Otherwise**
-- 2a. The lecturer wants to check first: for one week after the lesson the class photo is still on the lesson's page, with the boxes and who marked which. After a week only the numbers are there.
-- 4a. The lecturer does not agree: nothing is added.
-- 4b. A student was registered by mistake: the lecturer presses "Remove" on his row and confirms.
-- 3a. Every student is already registered: the list says so.
+- 1a. The student tells the lecturer in person instead: the lecturer opens the lesson and presses "+ Add by hand"; a list of the students who are not registered opens; he types a part of the name and presses "Add". No e-mail is typed.
+- 1b. With "+ Add by hand", every student is already registered: the list says so.
+- 1c. He cannot ask now because attendance is open and he can still scan: the card has no "ask" button; he scans (use case 1).
+- 4a. The lecturer wants to check first: for one week after the lesson the class photo is still on the lesson's page, with the boxes and who marked which. After a week only the numbers are there.
+- 4b. The lecturer does not agree: he presses "Decline". Nothing is added; the student's card says "The lecturer did not approve the request." and he may ask again.
+- 5a. A student was registered by mistake: the lecturer presses "Remove" on his row and confirms.
 
 **At the end:** the sheet shows the truth as the lecturer decided it. A person decides, not the computer.
 
@@ -262,3 +267,38 @@ are explained in the [SRS](03_SRS.md), section 1. Names in "quotes" are the butt
 - 2b. A student left: "Remove" on his row.
 
 **At the end:** only students on the list can sign in.
+
+## 13. A student asks for more time for an assignment
+
+- **Who:** a student and the lecturer.
+- **Before:** the assignment has a deadline; the student has not submitted it.
+
+**Steps**
+1. On his home page, on the assignment's card, the student presses **"Ask for more time"**.
+2. He writes a short note ("I was on reserve duty this week") and presses "Send to the lecturer". The card says "Your request for more time was sent. Waiting for the lecturer."
+3. On the lecturer's "Assignments" tab, the assignment's row lights up: "🙋 More-time requests: 1". He presses it.
+4. He reads the note. The new deadline is already filled in (the class's deadline + 3 days); he can change it. He presses "Approve with this date".
+5. The student's card shows "You got more time, until …" and "Deadline: … · your own deadline". A submission until then is "On time", on his card and in the lecturer's list. The rest of the class keeps the class's deadline.
+
+**Otherwise**
+- 4a. The lecturer says no: "Decline". The card says "The lecturer did not give more time." and the student may ask again.
+- 4b. The date chosen is not later than the class's deadline: the page says so, and nothing is saved.
+
+**At the end:** one student has his own deadline; "late" is measured by it.
+
+## 14. The lecturer opens a second course
+
+- **Who:** the lecturer.
+- **Before:** he teaches more than one course on the site.
+
+**Steps**
+1. On top of his page, the bar says "Course: Intro to Software Engineering". He presses **"+ New course"**, types "Linear Algebra" and presses "Create course".
+2. The page opens again in the new course, on its "Class list" tab: "Course created. Next: its class list (here)." He loads the Moodle file of that course (use case 12).
+3. Its lessons, assignments, attendance sheet and lecture times are its own. A student of the first course does not get its lessons.
+4. To go back, he picks the first course in the bar; the page opens again in it, with its own lessons.
+
+**Otherwise**
+- 1a. A lesson is open when he changes the course: the page asks first; the lesson stays open.
+- 3a. A student is in both courses: his home page has a chip for each course; "The lesson now" is the open lesson of any of them.
+
+**At the end:** each course has its own lessons, assignments and class list; a student who is in both keeps one entry, with both courses.

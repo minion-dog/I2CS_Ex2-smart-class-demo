@@ -10,7 +10,7 @@
 // directly - so the same page runs on real Firebase and in demo mode.
 
 import { startPage, setHero } from './page.js';
-import { el, fill, toast, when, setupTabs, download, ask } from './dom.js';
+import { el, fill, toast, when, setupTabs, download, ask, notify } from './dom.js';
 import { t, lang } from './i18n.js';
 import { NoisyQrDisplay } from './qr-display.js';
 import { greyLook, offerStrongCode } from '../core/noisyqr.js';
@@ -520,9 +520,11 @@ async function setAttendance(on)
         return;
     }
     const sid = current.id;
+    // when attendance was first opened: after it closes, a student who missed it may ask (decision 65)
+    const fields = on ? { attendanceOpen: true, attendanceOpenedAt: current.attendanceOpenedAt || Date.now() } : { attendanceOpen: false };
     try
     {
-        await store.updateSession(sid, { attendanceOpen: on });
+        await store.updateSession(sid, fields);
     }
     catch (e)
     {
@@ -531,7 +533,7 @@ async function setAttendance(on)
     }
     if (current !== null && current.id === sid)
     {
-        current = Object.assign({}, current, { attendanceOpen: on });
+        current = Object.assign({}, current, fields);
         drawCodeCard();
         toast(t(on ? 'attOpenedToast' : 'attClosedToast'));
     }
@@ -2386,10 +2388,12 @@ function followExtensions()
     {
         if (!extData.has(a.id))
         {
-            const d = { list: [], json: '[]', stop: () => {} };
+            const d = { list: [], json: '[]', stop: () => {}, first: true };
             extData.set(a.id, d);
             d.stop = store.watchExtensions(a.id, (list) =>
             {
+                announceRequests(list, 'ext', a.title, d.first);
+                d.first = false;
                 const json = JSON.stringify(list);
                 if (json === d.json)
                 {
@@ -2571,6 +2575,32 @@ const FEED_MAX = 12;                         // lessons with cards (older ones: 
 const SEEN_KEY = 'smartclass-seen';          // lesson id -> when the lecturer last opened it (ms)
 const feedData = new Map();                  // lesson id -> {comments, asks, stops}
 let feedDrawing = false;
+const heardRequests = new Set();             // requests this page already knew: only a new one is announced
+
+/**
+ * Announces the requests that arrived since the list was last seen (decision 67): a toast, and
+ * a notification when the page is behind other apps. The first list of a lesson only fills the set.
+ * @param {object[]} list - requests {email, name, status, at}
+ * @param {string} where - 'ask' (to be marked) or 'ext' (more time)
+ * @param {string} title - the lesson's or the assignment's name
+ * @param {boolean} first - the first list of this lesson or assignment
+ */
+function announceRequests(list, where, title, first)
+{
+    for (const r of list.filter((x) => x.status === 'pending'))
+    {
+        const key = where + '/' + title + '/' + r.email + '/' + r.at;
+        if (!heardRequests.has(key))
+        {
+            heardRequests.add(key);
+            if (!first)
+            {
+                const name = roster.some((x) => x.email === r.email) ? displayName(r.email) : r.name || r.email;
+                notify(t(where === 'ask' ? 'notifyAsk' : 'notifyExt').replace('{name}', name).replace('{title}', title));
+            }
+        }
+    }
+}
 
 /**
  * When the lecturer last opened each lesson on this device.
@@ -2648,9 +2678,12 @@ function renderPastSessions()
             }));
             if (store.canAsk)
             {
+                let first = true;
                 d.stops.push(store.watchAsks(s.id, (list) =>
                 {
                     d.asks = list;
+                    announceRequests(list, 'ask', s.title, first);
+                    first = false;
                     drawFeedSoon();
                 }));
             }

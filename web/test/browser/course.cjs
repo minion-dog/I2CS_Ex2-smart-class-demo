@@ -188,6 +188,7 @@ async function main()
     const site = await serve();
     const browser = await chromium.launch();
     const ctx = await browser.newContext({ acceptDownloads: true });
+    await ctx.grantPermissions(['notifications']);      // decision 67: the lecturer allowed notifications
     await answerQuestions(ctx);
     const errors = [];
     const aiCalls = [];
@@ -380,6 +381,15 @@ async function main()
 
     // ------------------------------------------------------------ 6. a request to be marked (decision 65)
     scene = 'a request to be marked';
+    // the lecturer's page goes behind other apps: its notifications are recorded instead of shown
+    await L.evaluate(() =>
+    {
+        window.shownNotices = [];
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+        // a headless browser always answers "denied"; a person pressed "allow" here
+        Object.defineProperty(Notification, 'permission', { configurable: true, get: () => 'granted' });
+        navigator.serviceWorker.getRegistration = async () => ({ showNotification: async (title, o) => { window.shownNotices.push(o.body); } });
+    });
     const S2 = await enter(ctx, site.url, students[1].email, errors);
     await S2.waitForSelector('#lesson-list details.lesson');
     const card2 = S2.locator('#lesson-list details.lesson').first();
@@ -391,6 +401,9 @@ async function main()
     await card2.locator('.ask-box .row button:not(.secondary)').click();
     await S2.waitForSelector('#lesson-list details.lesson[open] .ask-box .ask-state.waiting');
     check('sent: his card says it waits for the lecturer, with his note', (await card2.locator('.ask-box').textContent()).includes('reserve duty'));
+    const noticed = await L.waitForFunction(() => (window.shownNotices || []).some((b) => b.includes('🙋')), null, { timeout: 5000 }).then(() => true, () => false);
+    check('the lecturer\'s page, behind other apps, showed a notification of the request (decision 67)', noticed);
+    await L.evaluate(() => delete document.hidden);
     await L.click('[data-tab="live"]');
     if (await L.isVisible('#close-view'))
     {

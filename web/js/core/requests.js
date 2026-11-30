@@ -44,8 +44,9 @@ export function askState(req)
 
 /**
  * May the student ask to be marked in a lesson? Only when he is not registered in it and
- * cannot register by himself now (its attendance code is not on), and it is a real lesson.
- * @param {?{endedAt:?number, attendanceOpen?:boolean, practice?:boolean}} lesson - the lesson
+ * cannot register by himself: the lesson ended, or its attendance was taken and is closed now
+ * (before the lecturer takes attendance he will scan like everyone; while it is open he scans).
+ * @param {?{endedAt:?number, attendanceOpen?:boolean, attendanceOpenedAt?:number, practice?:boolean}} lesson - the lesson
  * @param {?{status:string}} myRow - his attendance record in it, or null
  * @returns {boolean} true when the "I was there" request is offered
  */
@@ -59,7 +60,11 @@ export function canAskAttendance(lesson, myRow)
     {
         return false;
     }
-    return !(lesson.endedAt === null && lesson.attendanceOpen === true);
+    if (lesson.endedAt !== null && lesson.endedAt !== undefined)
+    {
+        return true;
+    }
+    return lesson.attendanceOpen !== true && Number(lesson.attendanceOpenedAt) > 0;
 }
 
 /**

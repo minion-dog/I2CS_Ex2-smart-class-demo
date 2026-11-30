@@ -35,21 +35,25 @@ and the green course band of another. No brand's colours, fonts, logos or layout
   added by hand), then the "Who registered" table (avatar, name, time, in the photo, status tag,
   "Remove") with "+ Add by hand" (a list of names), beside the small attendance-code card (blue) and
   a "Shortcuts" card (violet). Then, in the order of a lesson: the class photo, a question for the
-  class, comments from the students, the recorded lesson. The code is small here and fills the
-  screen with "Big code for the projector" or a click on it. Under the code (30 Nov): the gentle
-  switch, the shield line with "What does a photo of the code show?" (a pop-up with the two photos
-  and a red ✗ under each), and, only when few register with the gentle code, an amber button that
-  brings the strong code back (on the big code too, with room kept for it). "Ticket check" among the
-  shortcuts (a green ticket icon) opens a pop-up with the lesson's live ticket, big: its colour behind
-  moving stripes, its shape, its name and a running clock, and under it how many registered (decision 62).
-- **Lecturer, no lesson:** one card, "A new lesson": a name (today's date is written), "Start
-  lesson", and the earlier lessons under it.
+  class, comments from the students, the recorded lesson. The code card shows the lesson's join
+  code first; "Take attendance" under it (step 1 the photo pop-up, then the flickering code, until
+  "Close attendance"). "Big code for the projector" sits right under the code; the big code has a
+  white "✕ Back" button in its corner (30 Nov). Under the code: the gentle switch, and, only when few
+  register with the gentle code, an amber button that brings the strong code back. A request to be
+  marked shows as an amber-edged card ("Asked to be marked present") above the lesson's columns.
+- **Lecturer, no lesson (his home, 30 Nov):** the card "A new lesson" (a name, today's date is
+  written, "Start lesson"), then "Your lessons": a grid of lesson cards, each one button (title, date,
+  "Open ›") with small pill notes: 🙋 amber (a request, lit until answered), 💬 blue (questions), 📝
+  violet (private notes) and ✨ green (summary ready). A lit note has a ring that breathes slowly (still
+  with less motion); a card that waits for the lecturer has a thick amber edge on its reading side.
+  Over every page of the lecturer: the course bar ("Course:", a select, "+ New course").
 - **Student:** the band (greeting, the open lesson), a ticket half on the band with a ring of
   lessons attended, then one card with one status: "Scan the code", or "✓ You are registered" and
-  one line that says what is left. Registered in the open lesson, the live ticket stands under the
-  attendance ticket (the lesson's colour with stripes that move, its shape, a clock with seconds; the
-  writing on each colour has a contrast of 4.5:1 or more; the stripes stand still when the phone asks
-  for less motion), and a green line under it says what was checked (✓ account · ✓ live code · ✓ one phone). The class photo opens only while he has to mark himself. On the
+  one line that says what is left. Registered: a pop-up with a big green check, the lesson and the
+  time, and one button to his home page; a green line under his attendance says what was checked (✓
+  account · ✓ live code · ✓ one phone). On a lesson's card, "I was there – ask to be marked" opens a
+  dashed box with a note; its state is one coloured line (waiting amber, yes green, no red). With
+  several courses, round chips over the home page pick the course. The class photo opens only while he has to mark himself. On the
   lesson tab: three small boxes (questions, quiz, assignments) before the comments and the quiz.
 - **Rule of every screen (28 Nov 2026):** one clear next step, words on every button, a question
   before an action that cannot be taken back.

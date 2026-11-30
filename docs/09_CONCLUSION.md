@@ -6,28 +6,29 @@ One website for a physical lesson, with the five features of the assignment:
 
 | Feature | What works |
 |---|---|
-| Attendance | A flickering code that a photo cannot copy, with a button that shows the class what a photo of it gives (nothing); one class photo; "registered 38 · in the photo 32"; each student marks himself and is never held by the site; a live ticket on every registered phone (the lesson's colour and shape, a running clock) that the lecturer checks by eye with "Ticket check"; the lecturer adds a student by his name; an Excel sheet with a mismatch mark per lesson and "needs attention" under 70% |
+| Attendance | A lesson in two steps: a plain join code from the start, and "Take attendance" when the lecturer chooses (one class photo, then a flickering code that a photo cannot copy); "registered 38 · in the photo 32"; "You are registered" pops up and takes the student home; each student marks himself and is never held by the site; the lecturer adds a student by his name, and a student who missed the code asks to be marked, with a note; an Excel sheet with a mismatch mark per lesson and "needs attention" under 70% |
 | Comments | With a name or without, for everyone or for the lecturer, during the lesson or only after it; 👍 "me too", and the lecturer can show the most 👍 first; an Excel file |
 | Polls | One tap on a ready question; closes after two minutes; live counts on the board |
 | Recorded lesson | Zoom's text file in; a short summary for students that also answers the questions they wrote in the lesson, and a one-screen report for the lecturer out; pace and filler words counted with no AI; the recording's link on the students' course page |
-| Homework | The lecturer gives a PDF and a date; every submission gets the AI's review, kept for the student only, with no grade, compared with the class without names; the student's ID, e-mail, phone and name are taken out before the AI reads the work |
-| The student's course page | Where he lands after the scan: his attendance in every lesson, each lesson's recording, summary, transcript and questions, and the assignments |
+| Homework | The lecturer gives a PDF and a date; every submission gets the AI's review, kept for the student only, with no grade, compared with the class without names; the student's ID, e-mail, phone and name are taken out before the AI reads the work; a student asks for more time with a note, and a yes gives him his own deadline |
+| The student's home page | Where he lands after the scan: his attendance in every lesson, each lesson's recording, summary, transcript and questions, and the assignments; a chip per course when he is in several |
+| The lecturer's home page | One feed of his lessons, a card each, with notes that light up when something waits (a request, new questions, new private notes); a course bar for a lecturer of several courses |
 
 ## 2. How we know it works
 
 | Check | Result |
 |---|---|
-| Logic tests | 141 of 141 |
+| Logic tests | 150 of 150 |
 | Rules tests, including 40 automatic students at once | 23 of 23 |
-| The real store and Firebase's rules on Google's own emulator (a whole lesson with ten accounts, and every cheat) | 236 checks on GitHub |
-| The live site's real mode on four devices, Google replaced by stand-ins | 18 of 18 checks |
-| Automatic lessons in a real browser (a lecturer and students, the camera replaced by a picture of the board) | 82 of 82 checks |
+| The real store and Firebase's rules on Google's own emulator (a whole lesson with ten accounts, every cheat, requests and a second course) | 264 checks on GitHub |
+| The live site's real mode on four devices, Google replaced by stand-ins | 19 of 19 checks |
+| Automatic lessons in a real browser (a lecturer and students, the camera replaced by a picture of the board) | 84 of 84 checks |
 | One day with two lessons on separate devices and the real local server | 19 of 19 checks |
-| The class photo pop-up, the course page and the AI's review (no ID reaches the AI) | 31 of 31 checks |
+| The class photo pop-up, the home pages, the AI's review (no ID reaches the AI), requests, more time, several courses | 48 of 48 checks |
 | Every control on a phone-size screen can be reached | 33 of 33 checks |
 | An update of the site in a browser that still holds the old version | 4 of 4 checks |
-| Twenty-seven planted bugs | 27 of 27 caught |
-| Accessibility check (axe-core, WCAG 2.2 A and AA), 12 screens in two looks | 24 screens, 0 violations |
+| Thirty planted bugs | 30 of 30 caught |
+| Accessibility check (axe-core, WCAG 2.2 A and AA), 17 screens in two looks | 34 screens, 0 violations |
 | A photo, joined photos, a film sent to a friend | Never registered |
 | Real phones | The scanner reads the code; a normal camera sees blur |
 
@@ -46,6 +47,8 @@ Details: [testing strategy](08_TESTING_STRATEGY.md).
 | A public demo until the end; the lecturer made by hand in the database | From 29 Nov the live site is the real system (the demo is one button); lecturers are added by e-mail on the site; one phone registers one student per lesson | We began testing with real accounts and phones; the lock per device was another team's idea, done our way |
 | "Mark by hand" with the student's e-mail | A list of names, one tap | A lecturer knows names |
 | A website and an Android app | A website | Twice the code for no requirement |
+| One code from the start of the lesson; a button on the board that showed what a photo of it gives; a live ticket on the phones (30 Nov, morning) | A join code from the start and the attendance code when the lecturer takes attendance; the photo test moved to the presentation; the live ticket taken out | Maor used the site at noon: joining and registering are two things; the board should show the code and what to do; the ticket "looks bad and does nothing that actually helps" |
+| One course; a list of earlier lessons | Several courses (a Decorator over the store); a feed of lesson cards with lit notes; requests with a note | "A teacher can also teach more than one course"; the lecturer sees where something waits without opening every lesson |
 
 The full list, with dates and costs: [decision log](11_DECISIONS.md).
 
@@ -56,9 +59,9 @@ The full list, with dates and costs: [decision log](11_DECISIONS.md).
 - **The count of people is not exact.** Faces that look down are missed; the lecturer taps to add them. A difference of up to 3% is not a mismatch.
 - **The real system is one day old.** Since 29 Nov the live site is the real system (Google sign-in, Firebase). Its rules run on Google's emulator on every push; a full class of real phones on it was not tried yet, and the AI still needs our one-time Worker step ([setup guide](SETUP_HE.md)).
 - **One phone, one student is a light lock.** A cleared browser or a private window gives a phone a new number; the class photo is the stronger check.
-- **The ticket check is by eye.** In a big hall the lecturer sees colours and raised phones, not every clock, and a phone does not show whose it is. It stores nothing, so it proves nothing later; the photo and the sheet do that.
+- **The rules of 30 Nov must be published.** Courses and requests need the new `firestore.rules` in the Firebase console (tested on Google's emulator on every push); until then those two buttons fail with a clear error.
 - **The new AI requests of 28 Nov** (summary with chapter times, the lecturer's report, the student's check) were tested with faked answers and not yet with the real AI.
-- **One course, one lecturer.** No groups, no several courses.
+- **Courses share one site.** All lecturers see all courses, and the rules know a student of the site, not of a course. No groups inside a course.
 - **The checker's batch check** of a whole class's repositories was asked for in a lecture and is not built.
 
 ## 5. What we learned
@@ -71,7 +74,8 @@ The full list, with dates and costs: [decision log](11_DECISIONS.md).
 - **A test that starts clean does not test an update.** Every suite passed, on our computer and on GitHub, and two minutes after we published no button worked on the one browser that mattered: it still held files of the old version and mixed them with the new ones. All our tests began with an empty browser. Now one suite begins with yesterday's version in the browser, and the site repairs a mixed page by itself.
 - **Make the pictures of the manual by a script.** The pictures showed that the "big code" was small. A picture taken by hand a month ago would not have.
 - **Decide who decides.** The computer counts and flags; a person decides. This made the rules simple.
-- **A defence nobody sees does not count in a demo.** The code was safe against a photo from the first week, but nothing on the screen showed it. One button that tries a normal QR reader on the board's own picture, in front of the class, says more than the tests behind it.
+- **A defence nobody sees does not count in a demo, and the board is not the place to explain it.** The code was safe against a photo from the first week, but nothing showed it. A test that tries a normal QR reader on the board's own picture says more than the tests behind it; after using the site, we moved it from the board to a slide: the screen the class looks at should show the code and what to do.
+- **A new feature can be a step back.** The live ticket worked and was tested, and it was taken out the same day: it looked bad and did not help a real lecturer. A Decorator let us add courses without touching a page or a store.
 - **Read what the others built.** Reading 22 classmates' repositories gave us five ideas, each credited: the strong code offered when the gentle one is not read, the students' questions in the summary, "needs attention", the most 👍 first, and CSV cells that cannot run as formulas.
 - **AI writes fast, so the checks are our job.** Every step the AI did is in [AI_USAGE.md](AI_USAGE.md), with how we checked it.
 
@@ -82,4 +86,5 @@ The full list, with dates and costs: [decision log](11_DECISIONS.md).
 3. Groups (lecture and tutorial) in one course.
 4. **"Find me", on the student's own phone only** (our idea of 29 Nov, not built). A student who cannot find himself in the class photo takes a picture of himself. His phone compares it with the faces in the photo and suggests a box; he confirms as today. The picture is deleted at once, and nothing leaves the phone, so no collection of faces exists anywhere. Why it is not in this version: the lecturer ruled out recognising faces (4, 11 and 15 Nov); faces in a class photo are small, so wrong suggestions are likely; and a student already has the zoom, "there is no box on me", and the lecturer's list of names.
 5. **The lecturer sees the refused tries** (an idea of nilco142199-wq, a classmate): an old code (a photo), a second account on a phone. Each refused phone would write one line that only the lecturer reads; this needs a new rule in Firestore, so we left it for after the deadline.
-6. **A surprise second check during the lesson** (SALDMAN, inonsh01): the code shows again at a moment the lecturer picks; who scanned before but not now "left early". The ticket check (decision 62) already lets the lecturer look at any moment, and stores nothing; a check that records who left needs a new rule in Firestore, like item 5.
+6. **A surprise second check during the lesson** (SALDMAN, inonsh01): the code shows again at a moment the lecturer picks; who scanned before but not now "left early". Taking attendance at the end (decision 63) already leaves out who left early; a check that records who left needs a new rule in Firestore, like item 5.
+7. **Rules per course**: a student of one course should not read another course's lessons. It needs the course in every rule of a lesson.

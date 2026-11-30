@@ -132,6 +132,12 @@
         <section id="tab-course" hidden>
             <!-- a student in several courses of the site picks the one he looks at (decision 64) -->
             <div class="course-chips" id="course-chips" role="group" hidden></div>
+            <!-- a notice when a lesson starts, asked once on this device (decision 67) -->
+            <p class="banner notify-note" id="notify-note" role="status" hidden>
+                <span class="grow" data-i18n="notifyAskStudent"></span>
+                <button id="notify-on" class="small" type="button" data-i18n="notifyOn"></button>
+                <button id="notify-later" class="secondary small" type="button" data-i18n="notifyLater"></button>
+            </p>
             <div class="course-head">
                 <h2 class="course-name" id="course-name"></h2>
                 <p class="hint" id="course-sub" data-i18n="courseSub"></p>
