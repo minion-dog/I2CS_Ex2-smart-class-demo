@@ -293,7 +293,8 @@ export class FirebaseStore
      */
     watchCourseName(cid, cb)
     {
-        return this.liveDoc((f) => f.doc(this.db, 'courses', cid), (rows) => cb({ name: rows[0] && rows[0].name ? String(rows[0].name) : '' }));
+        return this.liveDoc((f) => f.doc(this.db, 'courses', cid), (rows) => cb({ name: rows[0] && rows[0].name ? String(rows[0].name) : '' }),
+            () => cb({ name: '' }));
     }
 
     /**
@@ -1568,8 +1569,9 @@ export class FirebaseStore
      */
     watchMine(path, cb)
     {
+        // quiet when the rules do not know requests yet (they are published by hand): no request
         return this.liveDoc((f) => f.doc(this.db, ...path, this.user.email),
-            (rows) => cb(rows[0] ? Object.assign({}, rows[0], { at: toMs(rows[0].at, Date.now()) }) : null));
+            (rows) => cb(rows[0] ? Object.assign({}, rows[0], { at: toMs(rows[0].at, Date.now()) }) : null), () => cb(null));
     }
 
     /**
@@ -1581,7 +1583,7 @@ export class FirebaseStore
     watchAll(path, cb)
     {
         return this.live((f) => f.collection(this.db, ...path),
-            (rows) => cb(rows.map((r) => Object.assign({}, r, { at: toMs(r.at, Date.now()) }))));
+            (rows) => cb(rows.map((r) => Object.assign({}, r, { at: toMs(r.at, Date.now()) }))), () => cb([]));
     }
 
     /**
@@ -1722,9 +1724,10 @@ export class FirebaseStore
      * Like live(), for one document: cb gets [] or [row].
      * @param {function(object):object} build - returns a document reference
      * @param {function(object[]):void} cb - receives rows
+     * @param {function(object):void} [onError] - instead of telling the page (a read that may be refused)
      * @returns {function():void} unsubscribe
      */
-    liveDoc(build, cb)
+    liveDoc(build, cb, onError = null)
     {
         let unsub = null;
         let stopped = false;
@@ -1742,7 +1745,7 @@ export class FirebaseStore
                     return;
                 }
                 cb([Object.assign({ id: d.id, pending: d.metadata.hasPendingWrites }, d.data())]);
-            }, (e) => this.report('live ' + pathOf(build(this.fs)), e));
+            }, (e) => (onError ? onError(e) : this.report('live ' + pathOf(build(this.fs)), e)));
         }, () => {});                // Google's code did not load: the page says so (store.ready)
         return () =>
         {
