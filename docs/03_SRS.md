@@ -84,6 +84,7 @@ a summary and report of the recorded lesson, and a homework check before submitt
 | A-40 | show the lecturer **the whole class** in "Who is in the lesson": the registered with both times, then "joined, not registered" with "Mark present" on the row, then the rest of the class list, always in view; count joined and registered out of the class list. | I | browser (attendance: the joined row, the rest of the class in view, the two times) |
 | A-41 | take the **class size from the class list** in the database: a timed question ends by itself only when the whole class answered. | I | browser (comments and poll) |
 | A-42 | show a lecturer of two courses or more **a card per course** on his home tab (a lesson open now, its students, the lessons held and the last one, the average share registered, the open assignments); a card opens that course's page, and a way back (decision 86). | I | TC-OV-1; browser (course page suite: the cards, a reload, a card opens its course); the accessibility check |
+| A-43 | when a student's phone **cannot use its camera** (the browser was not allowed it, the site opened inside another app, or there is none): tell him how to allow it on his kind of phone (Android, iPhone, an app's browser), and offer **"ask the lecturer to mark me"** right there, with its note written for him; the lecturer gets it in the live lesson and answers yes (marked by hand) or no (decision 88). | I | TC-REQ-2; browser (lessons) |
 
 ### 3.2 Comments
 
@@ -121,7 +122,7 @@ a summary and report of the recorded lesson, and a homework check before submitt
 | R-6 | never store a speaker's name: the stored text says "Speaker 1", "Speaker 2". | I | TC-TRN-7; browser |
 | R-7 | still show the numbers and the tips when the AI is not connected or fails. | I | browser (recorded lesson) |
 | R-8 | show the pace and the filler words of every lesson of the semester in one table. | M | TC-TRN-9 |
-| R-9 | when there is no transcript file: record in the browser, or take **the lesson's recording itself** (a video or an audio file of a whole lesson), take out its sound, cut it into pieces of about five minutes in quiet moments (each under the AI's request limit), and turn each piece into text with its time from the start; save each piece as it arrives, try a failed piece again, and let the lecturer stop and keep what was done (decision 81). | C | TC-AU-1..5; browser (recorded lesson: a lesson's video in two pieces); live run with the real AI |
+| R-9 | when there is no transcript file: record in the browser, or take **the lesson's recording itself** (a video or an audio file of a whole lesson), take out its sound, cut it into pieces of about five minutes in quiet moments (each under the AI's request limit), and turn each piece into text with its time from the start; save each piece as it arrives, try a failed piece again, and let the lecturer stop and keep what was done (decision 81). Say what happened when it ends: the pieces done, those the AI refused with its own answer (never "✓" when nothing went through), "no sound" for a silent file; open the new transcript. | C | TC-AU-1..5; browser (recorded lesson: a lesson's video in two pieces); live run with the real AI |
 | R-10 | let the lecturer paste the **link of a lesson's recording** (http(s) only; anything else is refused with a reason) and show it to the students with the lesson. | C | TC-CRS-2, 4; TC-SRV-24; the real store's story (emulator); browser |
 | R-11 | show the student, on his **course page**, every lesson of the course with his attendance in it (present, by hand, absent), its recording link, its summary, its transcript and its questions, and his attendance on top (lessons he came to, of the lessons that count). | C | TC-CRS-3, 4; browser (course page suite) |
 | R-12 | keep the recorded lesson on its **own tab**, in three numbered steps (link, transcript, summary and report), for any lesson; say before a press that the summary and the report need the transcript. | I | browser (course page suite: the button waits and says why) |
@@ -145,6 +146,7 @@ a summary and report of the recorded lesson, and a homework check before submitt
 | H-8 | show the lecturer who submitted, when, who did not, and the link. | C | TC-HW-7; browser |
 | H-9 | let the lecturer write a grade and a sentence of feedback that the student sees. | N | TC-SRV-18 |
 | H-13 | let a student **ask for more time, with a note**; light the assignment's row for the lecturer until he answers; a yes gives that student **his own later deadline**, which "on time / late" then follows on the student's card and in the lecturer's list. | I | TC-REQ-3; the real store's story (emulator); browser (course page suite) |
+| H-14 | let the lecturer **change an assignment after it is published**, on the spot in its row ("Update"): its name and deadline (a deadline that moved is told to the class as a note, "📅 The deadline moved: from … to …"), **files** of any kind (up to 5 MB each, up to 10) added and removed at any time, and **notes to the class** published, edited and deleted; show the student the notes, newest first, "new" for two days (a notification when one comes while his page is open), and the files (a PDF or a picture opens, anything else is downloaded with its name). Only the lecturer writes them (decision 87). | I | TC-UPD-1..4; TC-SRV-25, 26; the real store's story (emulator: a student adds no note and no file); browser (course page suite) |
 
 ### 3.6 General
 
@@ -160,7 +162,7 @@ a summary and report of the recorded lesson, and a homework check before submitt
 | G-8 | let one person try the whole system alone (demo mode): a sample class that registers, a sample class photo, sample answers to a question, and a practice lesson for a student. The sample students leave a lesson in one press, and "start the demo over" is on every page. Demo data never leaves the browser. | N | browser (the demo alone) |
 | G-9 | after an update of the site, give a browser that holds files of the old version one version only: a page that started mixed loads itself again, at most once, with no action from the user. | C | update suite |
 | G-10 | make a lecturer of any Google account by its e-mail, from the lecturer's page (add and remove); never let a lecturer remove himself; accept an e-mail only when Google verified that the account owns it. | C | TC-STF-1..3; TC-WRK-8; the real store's story (emulator) |
-| G-11 | open the real system by default, with one press to a demo that needs no account; on a failed sign-in say in one sentence what happened and what to do (the window was closed or blocked, the page is inside another app, no connection, the site is not allowed). | I | TC-SGN-1, 2; browser (the real sign-in page) |
+| G-11 | open the real system by default (the sign-in page has only "Sign in with Google"; trying the site without an account is its own link, `index.html?demo=1`, decision 83); on a failed sign-in say in one sentence what happened and what to do (the window was closed or blocked, the page is inside another app, no connection, the site is not allowed). | I | TC-SGN-1, 2; browser (the real sign-in page) |
 | G-12 | show on the page, in words, what the server refused or could not do (a phone has no console). | I | browser (the real sign-in page, no connection) |
 | G-13 | ask "are you sure?" in a box of the page, never with the browser's own pop-up, so that a browser that blocks pop-ups still asks (and the action is still possible). | C | browser (a pop-up counts as an error; "Cancel" keeps the lesson) |
 | G-14 | let the lecturer name the course once; show the name on top of every student's course page. | N | TC-CRS-1; TC-SRV-24; the real store's story (emulator); browser |
@@ -188,6 +190,7 @@ a summary and report of the recorded lesson, and a homework check before submitt
 | A request with a note (to be marked in a lesson; more time for an assignment) and its answer | Lecturer; a student sees his own | Kept |
 | The lecturer's report | Lecturer only | Kept |
 | Assignment PDF, deadline | Lecturer, students | Kept |
+| An assignment's notes to the class and the files added after publishing (decision 87) | Lecturer, students | The lecturer deletes them |
 | Submission (link, files, one PDF), grade, feedback | Lecturer; a student sees his own | Kept |
 | The AI's review of a student's work (the last one) | Only that student | Replaced by his next review |
 | One anonymous sentence per student about his work | Students of the course, with no way to tell whose | Kept |
@@ -215,11 +218,11 @@ The reason for every change is in the [decision log](11_DECISIONS.md).
 
 | The sheet asks for | Requirements |
 |---|---|
-| 1. Automatic attendance and evaluation, online/offline spreadsheet | A-1 … A-32 (A-28 was taken out) |
+| 1. Automatic attendance and evaluation, online/offline spreadsheet | A-1 … A-43 (A-28 was taken out) |
 | 2. Comments and suggestions, real time or offline | C-1 … C-7 |
 | 3. On-the-spot polls (KISS) | P-1 … P-6 |
 | 4. ML summary for the class video (Zoom, Meet, Classroom) | R-1 … R-11 |
-| 5. Deep LLM review of homework, with comparison to other students | H-1 … H-13 |
+| 5. Deep LLM review of homework, with comparison to other students | H-1 … H-14 |
 | "It should work in this class, in a real demo" | G-1, G-5, G-7; [demo script](10_DEMO_SCRIPT.md) |
 | "A simple smartphone app (web-based)" | G-1, §2 |
 | "No need to integrate with Moodle, Zoom" | Scope of Work §3; A-15 reads a file, R-1 reads a file |

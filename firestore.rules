@@ -465,6 +465,18 @@ service cloud.firestore {
         allow write: if isLecturer();
       }
 
+      // Files the lecturer adds after publishing (decision 87), in pieces like the PDF
+      // ({file}_{index}); their names, and the notes to the class, are on the assignment itself.
+      match /files/{part} {
+        allow read: if isLecturer() || isStudent();
+        allow create, update: if isLecturer()
+          && request.resource.data.keys().hasOnly(['index', 'data'])
+          && request.resource.data.index is int
+          && request.resource.data.data is string
+          && request.resource.data.data.size() <= 700000;
+        allow delete: if isLecturer();
+      }
+
       // "More time, please" (decision 65): the student asks, with a note; the lecturer answers
       // yes with the student's own new deadline (until), or no.
       match /extensions/{email} {

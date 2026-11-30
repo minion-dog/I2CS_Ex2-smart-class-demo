@@ -28,6 +28,7 @@ import { canCommentNow } from '../core/sheet.js';
 import { MAIN, courseOf, pickCourse, courseColor } from '../core/courses.js';
 import { savedCourse, rememberCourse } from '../data/course-scope.js';
 import { canAskAttendance } from '../core/requests.js';
+import { inAppBrowser } from '../core/signin.js';
 import { askBox } from './asks.js';
 
 // ---------------------------------------------------------------------
@@ -69,6 +70,7 @@ const landed = new Set();        // lessons after whose registration this visit 
 const face = { sid: null, photo: null, record: null, taken: new Set(), stops: [], stopTaken: null, chosen: 0, request: null, placed: null,
     acted: false, viewOpen: false, known: false, step: '' };
 let scanning = false;            // the camera is on
+let noCamera = '';               // why the camera cannot be used in this lesson: 'blocked' | 'none' | '' (classmates' question, 30 Nov 2026)
 let zoom = 1;                    // the scanner's zoom
 const fingers = new Map();       // fingers on the scanner (pinch to zoom)
 let pinchStart = null;
@@ -124,13 +126,45 @@ $('scan-start').onclick = async () =>
     try
     {
         await scanner.start();
+        noCamera = '';
     }
     catch (e)
     {
         stopCamera();
-        setResult(t('cameraDenied'), 'error');
+        // "What if the phone does not give the camera?" (classmates, 30 Nov 2026): how to allow it on
+        // this phone, and the way out: ask the lecturer to mark him (he also sees him as "joined")
+        const none = e && (e.name === 'NotFoundError' || e.name === 'OverconstrainedError');
+        noCamera = none ? 'none' : 'blocked';
+        // A web page cannot open the phone's settings (browsers do not allow such a link). When the
+        // browser may still ask (the question was closed, not answered "block"), the scan button asks
+        // again; when the camera is blocked, the steps for this phone.
+        let state = '';
+        try
+        {
+            state = (await navigator.permissions.query({ name: 'camera' })).state;
+        }
+        catch (x)
+        {
+            state = '';
+        }
+        setResult(cameraHelp(none, state), 'error');
+        drawScan(false);
     }
 };
+
+/**
+ * What to do when the camera cannot be used, on this kind of phone.
+ * @param {boolean} none - there is no camera (else the browser was not allowed it)
+ * @param {string} state - the browser's answer about the camera: 'prompt' (it may ask again), 'denied', or ''
+ * @returns {string} the words
+ */
+function cameraHelp(none, state)
+{
+    const ua = navigator.userAgent;
+    const how = none ? 'camNoneHere' : inAppBrowser(ua) ? 'camBlockedApp' : state === 'prompt' ? 'camAskAgain'
+        : /iPhone|iPad|iPod/.test(ua) ? 'camBlockedIos' : /Android/.test(ua) ? 'camBlockedAndroid' : 'camBlockedOther';
+    return t(how).replace('{scan}', t('startCamera')) + ' ' + t('camOrAsk');
+}
 
 /** Turns the camera off and brings the scan button back. */
 function stopCamera()
@@ -487,14 +521,18 @@ function drawScan(newPhoto)
     // attendance was taken and closed while he was not there (late, or his phone died): say so, and
     // offer the request right here instead of "attendance will open" (red-team review, 30 Nov 2026)
     const missed = waiting && store.canAsk && canAskAttendance(open, face.sid === open.id ? face.record : null);
+    // the camera cannot be used while attendance is open: he asks to be marked instead
+    const camAsk = !registered && taking && open !== null && !practice && noCamera !== '' && store.canAsk
+        && canAskAttendance(open, face.sid === open.id ? face.record : null, true);
 
     // ---- not registered: scan (or nothing to do)
     const canScan = !registered && !scanning && (taking || (open === null && store.kind === 'demo'));
     $('scan-title').textContent = t(registered ? 'myStateTitle' : missed ? 'attClosedTitle' : waiting ? 'lessonOpenTitle' : 'scanTitle');
     $('scan-hint').textContent = registered ? '' : t(missed ? 'attClosedHint' : waiting ? 'lessonOpenHint' : open !== null || store.kind === 'demo' ? 'scanHint' : 'scanNoLesson');
     $('scan-hint').hidden = registered;
-    $('scan-ask').hidden = !missed;
-    $('scan-ask').dataset.sid = missed ? open.id : '';
+    $('scan-ask').hidden = !(missed || camAsk);
+    $('scan-ask').dataset.sid = missed || camAsk ? open.id : '';
+    $('scan-ask').textContent = t(camAsk ? 'camAsk' : 'attClosedAsk');
     $('scan-start').hidden = !canScan;
     $('scan-stop').hidden = !scanning;
     $('demo-practice-end').hidden = !practice;
@@ -643,6 +681,11 @@ $('scan-ask').onclick = () =>
             if (go)
             {
                 go.click();             // the note box opens, its field in focus
+                const area = card.node.querySelector('.ask-box textarea');
+                if (area && noCamera !== '' && area.value === '')
+                {
+                    area.value = t('camAskNote');       // he may change it
+                }
             }
         }
     }, 100);
@@ -1257,7 +1300,9 @@ function drawLessonInfo(c)
 function drawAsk(c)
 {
     const s = sessions.find((x) => x.id === c.sid);
-    c.ask.draw(c.myAsk, Boolean(store.canAsk && s && canAskAttendance(s, myRows.get(c.sid) || null)));
+    const openNow = openLesson(sessions, Date.now());
+    c.ask.draw(c.myAsk, Boolean(store.canAsk && s && canAskAttendance(s, myRows.get(c.sid) || null,
+        noCamera !== '' && openNow !== null && openNow.id === c.sid)));
 }
 
 /**

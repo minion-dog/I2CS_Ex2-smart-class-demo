@@ -14,6 +14,7 @@ import { claimId, withIds } from '../core/faces.js';
 import { splitKey, toMs, newQuizState } from '../core/quiz.js';
 import { reactionId, cleanEmojis } from '../core/reactions.js';
 import { HW, splitParts, nextCounter, randomId } from '../core/assignments.js';
+import { makeNote, withNote, editedNotes, withoutNote, fileMeta, fileProblem, filePartId } from '../core/assignment-updates.js';
 import { cleanEmail, lecturerRows, phoneId, phoneState, rosterEntry } from '../core/staff.js';
 import { cleanCourseName, cleanRecordingUrl, cleanReview } from '../core/course.js';
 import { MAIN, coursesOf } from '../core/courses.js';
@@ -1376,6 +1377,135 @@ export class FirebaseStore
             return null;
         }
         return snap.docs.map((d) => d.data().data).join('');
+    }
+
+    // ------------------------------------- an assignment changes after it is published (decision 87)
+    // The notes and the files' names are kept on the assignment itself (every student of the site
+    // reads it, only a lecturer writes it); a file's content is kept in pieces in
+    // assignments/{a}/files/{id}_{i}. One lecturer changes an assignment at a time: a change reads
+    // the assignment and writes the new list (no transaction, as everywhere in this store).
+
+    /**
+     * Changes the notes of an assignment.
+     * @param {string} aid - assignment
+     * @param {function(object[]):object[]} change - the new list from the old one
+     */
+    async changeNotes(aid, change)
+    {
+        await this.ready;
+        const f = this.fs;
+        const ref = f.doc(this.db, 'assignments', aid);
+        const snap = await f.getDoc(ref);
+        if (!snap.exists())
+        {
+            throw new Error('no-assignment');
+        }
+        await f.updateDoc(ref, { notes: change(Array.isArray(snap.data().notes) ? snap.data().notes : []) });
+    }
+
+    /**
+     * Publishes a note to the class on an assignment (lecturer); "the deadline moved" is one too.
+     * @param {string} aid - assignment
+     * @param {{text:string}|{kind:'due', from:number, to:number}} input - what the note says
+     * @returns {Promise<string>} the note's id
+     */
+    async addAssignmentNote(aid, input)
+    {
+        const note = makeNote(input, Date.now(), 'n' + randomId().slice(0, 12));
+        await this.changeNotes(aid, (notes) => withNote(notes, note));
+        return note.id;
+    }
+
+    /**
+     * Changes the text of a note (lecturer).
+     * @param {string} aid - assignment
+     * @param {string} nid - note
+     * @param {string} text - the new text
+     */
+    async editAssignmentNote(aid, nid, text)
+    {
+        await this.changeNotes(aid, (notes) => editedNotes(notes, nid, text, Date.now()));
+    }
+
+    /**
+     * Deletes a note (lecturer).
+     * @param {string} aid - assignment
+     * @param {string} nid - note
+     */
+    async deleteAssignmentNote(aid, nid)
+    {
+        await this.changeNotes(aid, (notes) => withoutNote(notes, nid));
+    }
+
+    /**
+     * Adds a file to an assignment (lecturer). Its pieces are saved first, then its name on the
+     * assignment, so a student never sees a file that is still missing.
+     * @param {string} aid - assignment
+     * @param {{name:string, size:number, type:string, data:string}} file - data is base64
+     * @returns {Promise<string>} the file's id
+     */
+    async addAssignmentFile(aid, file)
+    {
+        await this.ready;
+        const f = this.fs;
+        const ref = f.doc(this.db, 'assignments', aid);
+        const before = await f.getDoc(ref);
+        const problem = fileProblem(file, before.exists() && Array.isArray(before.data().files) ? before.data().files.length : 0);
+        if (problem !== '')
+        {
+            throw new Error(problem);
+        }
+        const id = 'f' + randomId().slice(0, 12);
+        const parts = splitParts(file.data, HW.PART_CHARS);
+        for (let i = 0; i < parts.length; i++)
+        {
+            await f.setDoc(f.doc(this.db, 'assignments', aid, 'files', filePartId(id, i)), { index: i, data: parts[i] });
+        }
+        const snap = await f.getDoc(ref);
+        const files = snap.exists() && Array.isArray(snap.data().files) ? snap.data().files : [];
+        await f.updateDoc(ref, { files: files.concat([fileMeta(file, parts.length, Date.now(), id)]) });
+        return id;
+    }
+
+    /**
+     * Takes a file off an assignment (lecturer): its name first, then its pieces.
+     * @param {string} aid - assignment
+     * @param {string} fid - file
+     */
+    async removeAssignmentFile(aid, fid)
+    {
+        await this.ready;
+        const f = this.fs;
+        const ref = f.doc(this.db, 'assignments', aid);
+        const snap = await f.getDoc(ref);
+        const files = snap.exists() && Array.isArray(snap.data().files) ? snap.data().files : [];
+        const gone = files.find((x) => x && x.id === fid);
+        await f.updateDoc(ref, { files: files.filter((x) => x && x.id !== fid) });
+        for (let i = 0; gone && i < gone.parts; i++)
+        {
+            await f.deleteDoc(f.doc(this.db, 'assignments', aid, 'files', filePartId(fid, i)));
+        }
+    }
+
+    /**
+     * Reads a file of an assignment (its pieces, in order).
+     * @param {string} aid - assignment
+     * @param {string} fid - file
+     * @returns {Promise<string|null>} the file as base64, or null when it is not there (or not whole)
+     */
+    async assignmentFile(aid, fid)
+    {
+        await this.ready;
+        const f = this.fs;
+        const snap = await f.getDoc(f.doc(this.db, 'assignments', aid));
+        const meta = snap.exists() && Array.isArray(snap.data().files) ? snap.data().files.find((x) => x && x.id === fid) : null;
+        if (!meta)
+        {
+            return null;
+        }
+        const parts = await Promise.all(Array.from({ length: meta.parts },
+            (x, i) => f.getDoc(f.doc(this.db, 'assignments', aid, 'files', filePartId(fid, i)))));
+        return parts.every((p) => p.exists()) ? parts.map((p) => p.data().data).join('') : null;
     }
 
     /**

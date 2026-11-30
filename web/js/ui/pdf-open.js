@@ -6,6 +6,7 @@
 // tab; when the browser blocks new tabs, the file is downloaded instead.
 
 import { base64ToBytes } from '../core/assignments.js';
+import { opensInTab } from '../core/assignment-updates.js';
 
 /** How long the in-memory file stays available to the opened tab. */
 const KEEP_MS = 5 * 60 * 1000;
@@ -83,6 +84,53 @@ export async function openSubmissionPdf(store, aid, email, name)
             const link = document.createElement('a');
             link.href = url;
             link.download = name || 'submission.pdf';
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+        }
+        setTimeout(() => URL.revokeObjectURL(url), KEEP_MS);
+    }
+    catch (e)
+    {
+        if (tab)
+        {
+            tab.close();
+        }
+        throw e;
+    }
+}
+
+/**
+ * Opens a file the lecturer added to an assignment (decision 87): a PDF, a picture or plain text
+ * in a new tab, anything else (a .zip, data, code) is downloaded with its own name.
+ * @param {object} store - data layer
+ * @param {string} aid - assignment
+ * @param {{id:string, name:string, type:string}} file - the file
+ * @returns {Promise<void>}
+ * @throws {Error} 'no-file' when it is not there
+ */
+export async function openAssignmentFile(store, aid, file)
+{
+    const inTab = opensInTab(file);
+    const tab = inTab ? window.open('', '_blank') : null;      // inside the click, so it is not a blocked pop-up
+    try
+    {
+        const base64 = await store.assignmentFile(aid, file.id);
+        if (!base64)
+        {
+            throw new Error('no-file');
+        }
+        const type = /\.pdf$/i.test(file.name) ? 'application/pdf' : (file.type || 'application/octet-stream');
+        const url = URL.createObjectURL(new Blob([base64ToBytes(base64)], { type: type }));
+        if (tab)
+        {
+            tab.location.href = url;
+        }
+        else
+        {
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = file.name;
             document.body.appendChild(link);
             link.click();
             link.remove();

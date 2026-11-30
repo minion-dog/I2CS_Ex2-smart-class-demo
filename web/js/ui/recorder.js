@@ -165,16 +165,18 @@ async function openSound(file)
 /**
  * Sends one piece to the AI, again after a short wait when it did not go through.
  * @param {File} piece - a WAV file
- * @returns {Promise<?string>} the text, or null when it did not go through
+ * @param {number[]} waits - how long to wait before each new try (ms)
+ * @returns {Promise<{text:?string, error:string}>} the text, or text null and the AI's last answer
+ *          when it did not go through (said to the lecturer: 30 Nov 2026, "the AI was busy" hid the reason)
  * @throws {Error} 'no-key' when the AI is not set up (no use trying again)
  */
-async function sendWithRetry(piece)
+async function sendWithRetry(piece, waits)
 {
     for (let attempt = 0; ; attempt++)
     {
         try
         {
-            return await transcribe(piece, LANGUAGE);
+            return { text: await transcribe(piece, LANGUAGE), error: '' };
         }
         catch (e)
         {
@@ -182,11 +184,11 @@ async function sendWithRetry(piece)
             {
                 throw e;                         // the AI is not set up: no use trying again
             }
-            if (attempt >= RETRY_WAIT_MS.length)
+            if (attempt >= waits.length)
             {
-                return null;
+                return { text: null, error: String(e && e.message || e) };
             }
-            await new Promise((done) => setTimeout(done, RETRY_WAIT_MS[attempt]));
+            await new Promise((done) => setTimeout(done, waits[attempt]));
         }
     }
 }
@@ -203,10 +205,12 @@ async function sendWithRetry(piece)
  * @param {File} file - video or audio
  * @param {function(number, number, number):void} progress - (piece now (1..), pieces, seconds of sound)
  * @param {function():boolean} stopped - true once the lecturer pressed "Stop"
- * @returns {Promise<{pieces:number, done:number, failed:number}>} what was done
+ * @param {number[]} [waits] - how long to wait before each new try of a piece (ms; a test gives [0, 0])
+ * @returns {Promise<{pieces:number, done:number, failed:number, silent:number, saved:number, error:string}>} what was done:
+ *          the pieces, those done (silent ones too), failed, silent, those that gave text, and the AI's last refusal
  * @throws {Error} 'cannot-open' when the browser cannot open the sound and the file is too big to send
  */
-export async function transcribeRecording(store, sid, file, progress, stopped)
+export async function transcribeRecording(store, sid, file, progress, stopped, waits = RETRY_WAIT_MS)
 {
     let sound = null;
     try
@@ -219,7 +223,7 @@ export async function transcribeRecording(store, sid, file, progress, stopped)
         {
             progress(1, 1, 0);
             await transcribeUpload(store, sid, file);
-            return { pieces: 1, done: 1, failed: 0 };
+            return { pieces: 1, done: 1, failed: 0, silent: 0, saved: 1, error: '' };
         }
         throw new Error('cannot-open');
     }
@@ -234,6 +238,9 @@ export async function transcribeRecording(store, sid, file, progress, stopped)
     const base = Date.now();                 // the pieces keep their order among the lesson's transcript
     let done = 0;
     let failed = 0;
+    let silent = 0;
+    let saved = 0;
+    let error = '';
     for (let k = 0; k < pieces && !stopped(); k++)
     {
         progress(k + 1, pieces, sound.duration);
@@ -241,19 +248,22 @@ export async function transcribeRecording(store, sid, file, progress, stopped)
         if (loudness(part) < PIECES.SILENT)
         {
             done++;
+            silent++;
             continue;                         // silence: nothing to send
         }
-        const text = await sendWithRetry(new File([wav(part, rate)], 'piece-' + (k + 1) + '.wav', { type: 'audio/wav' }));
-        if (text === null)
+        const sent = await sendWithRetry(new File([wav(part, rate)], 'piece-' + (k + 1) + '.wav', { type: 'audio/wav' }), waits);
+        if (sent.text === null)
         {
             failed++;
+            error = sent.error;
             continue;
         }
-        if (text.trim() !== '')
+        if (sent.text.trim() !== '')
         {
-            await store.addTranscript(sid, base + k, '[' + clock(cuts[k] / rate) + '] ' + text.trim());
+            await store.addTranscript(sid, base + k, '[' + clock(cuts[k] / rate) + '] ' + sent.text.trim());
+            saved++;
         }
         done++;
     }
-    return { pieces: pieces, done: done, failed: failed };
+    return { pieces: pieces, done: done, failed: failed, silent: silent, saved: saved, error: error };
 }

@@ -312,6 +312,33 @@ class RulesTest(unittest.TestCase):
             srv.now_ms = clock
             srv.PDFS.clear()
 
+    def test_tc_srv_25_notes_to_the_class_on_an_assignment(self):
+        """TC-SRV-25: after publishing, the lecturer adds, edits and deletes notes on an assignment (a moved
+        deadline is a note of its own, never rewritten); students read them and never write them."""
+        aid = srv.apply_action(self.s, LECTURER, {"type": "createAssignment", "assignment": {"title": "Ex2", "dueAt": 1000}})
+        nid = srv.apply_action(self.s, LECTURER, {"type": "addNote", "aid": aid, "note": {"text": " Use Java 17\r\n "}})
+        due = srv.apply_action(self.s, LECTURER, {"type": "addNote", "aid": aid, "note": {"kind": "due", "from": 1000, "to": 5000}})
+        for empty in ({"text": "   "}, {"kind": "due", "from": 5, "to": 5}):
+            with self.assertRaises(srv.Denied):
+                srv.apply_action(self.s, LECTURER, {"type": "addNote", "aid": aid, "note": empty})
+        for bad in ({"type": "addNote", "aid": aid, "note": {"text": "x"}}, {"type": "editNote", "aid": aid, "nid": nid, "text": "x"},
+                    {"type": "deleteNote", "aid": aid, "nid": nid}):
+            with self.assertRaises(srv.Denied):
+                srv.apply_action(self.s, self.dana, bad)
+        notes = srv.view_for(self.s, self.dana)["assignments"][aid]["notes"]
+        self.assertEqual([(n["kind"], n.get("text")) for n in notes], [("note", "Use Java 17"), ("due", None)])
+        self.assertEqual((notes[1]["from"], notes[1]["to"]), (1000, 5000))
+        srv.apply_action(self.s, LECTURER, {"type": "editNote", "aid": aid, "nid": nid, "text": "Use Java 21"})
+        note = self.s["assignments"][aid]["notes"][0]
+        self.assertEqual((note["text"], "editedAt" in note), ("Use Java 21", True))
+        with self.assertRaises(srv.Denied):
+            srv.apply_action(self.s, LECTURER, {"type": "editNote", "aid": aid, "nid": due, "text": "x"})
+        srv.apply_action(self.s, LECTURER, {"type": "deleteNote", "aid": aid, "nid": nid})
+        self.assertEqual([n["id"] for n in self.s["assignments"][aid]["notes"]], [due])
+        for i in range(60):
+            srv.apply_action(self.s, LECTURER, {"type": "addNote", "aid": aid, "note": {"text": f"n{i}"}})
+        self.assertEqual(len(self.s["assignments"][aid]["notes"]), srv.MAX_ASG_NOTES)
+
     def test_tc_srv_24_the_course_page(self):
         """TC-SRV-24 (29 Nov 2026): the course's name, a lesson's recording link (http(s) only), a
         PDF in a submission, and the AI's review: kept for the student, never shown to the lecturer."""
@@ -505,6 +532,46 @@ class HttpTest(unittest.TestCase):
             self.assertEqual(self.call("/api/pdf?aid=" + aid)[0], 401)                   # not signed in
             code, r = self.call("/api/pdf?aid=" + aid, token=lt)
             self.assertEqual((code, "".join(r["parts"])), (200, "JVBERi0x"))
+        finally:
+            srv.PDFS.clear()
+            srv.PDF_FILE.unlink(missing_ok=True)
+
+    def test_tc_srv_26_files_added_to_an_assignment(self):
+        """TC-SRV-26: a file added after publishing comes in pieces and is shown once whole; signed-in users
+        read it; only the lecturer adds or removes one, at most MAX_ASG_FILES."""
+        _, r = self.call("/api/signin", {"role": "lecturer", "password": srv.LECTURER_PASSWORD})
+        lt = r["token"]
+        self.call("/api/action", {"type": "saveRoster", "entries": [
+            {"first": "D", "last": "L", "id": "1", "email": "dana@demo", "group": "3", "staff": False}]}, lt)
+        _, r = self.call("/api/action", {"type": "createAssignment", "assignment": {"title": "Ex3", "dueAt": 0}}, lt)
+        aid = r["result"]
+        try:
+            _, r = self.call("/api/action", {"type": "addFile", "aid": aid, "file": {
+                "name": "tests/input.txt", "size": 5, "type": "text/plain", "parts": 2}}, lt)
+            fid = r["result"]
+            self.assertEqual(r["state"]["assignments"][aid]["files"], [], "not shown before its pieces came")
+            self.assertEqual(self.call("/api/file?aid=" + aid + "&fid=" + fid, token=lt)[0], 404)
+            for i, piece in enumerate(["aGVs", "bG8="]):
+                code, r = self.call("/api/action", {"type": "filePart", "aid": aid, "fid": fid, "index": i, "data": piece}, lt)
+                self.assertEqual(code, 200)
+            self.assertEqual([f["name"] for f in r["state"]["assignments"][aid]["files"]], ["tests_input.txt"])
+            self.assertEqual(self.call("/api/file?aid=" + aid + "&fid=" + fid)[0], 401)                  # not signed in
+            st = self.call("/api/signin", {"email": "dana@demo"})[1]["token"]
+            code, r = self.call("/api/file?aid=" + aid + "&fid=" + fid, token=st)
+            self.assertEqual((code, "".join(r["parts"])), (200, "aGVsbG8="))
+            shown = self.call("/api/state", token=st)[1]["state"]["assignments"][aid]["files"]
+            self.assertEqual([f["id"] for f in shown], [fid], "the student sees the file")
+            for bad in ({"type": "addFile", "aid": aid, "file": {"name": "x", "size": 5, "parts": 1}},
+                        {"type": "filePart", "aid": aid, "fid": fid, "index": 0, "data": "AAAA"},
+                        {"type": "removeFile", "aid": aid, "fid": fid}):
+                self.assertEqual(self.call("/api/action", bad, st)[0], 403)
+            big = {"type": "addFile", "aid": aid, "file": {"name": "big", "size": srv.MAX_ASG_FILE_BYTES + 1, "parts": 1}}
+            self.assertEqual(self.call("/api/action", big, lt)[0], 403)
+            self.assertEqual(self.call("/api/action", {"type": "removeFile", "aid": aid, "fid": fid}, lt)[0], 200)
+            self.assertEqual(self.call("/api/file?aid=" + aid + "&fid=" + fid, token=st)[0], 404)
+            for i in range(srv.MAX_ASG_FILES):
+                self.assertEqual(self.call("/api/action", {"type": "addFile", "aid": aid, "file": {"name": f"f{i}", "size": 5, "parts": 1}}, lt)[0], 200)
+            self.assertEqual(self.call("/api/action", {"type": "addFile", "aid": aid, "file": {"name": "one more", "size": 5, "parts": 1}}, lt)[0], 403)
         finally:
             srv.PDFS.clear()
             srv.PDF_FILE.unlink(missing_ok=True)

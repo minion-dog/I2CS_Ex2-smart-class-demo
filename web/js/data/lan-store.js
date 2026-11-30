@@ -303,6 +303,60 @@ export class LanStore extends FakeStore
         return Array.isArray(data.parts) && data.parts.length > 0 ? data.parts.join('') : null;
     }
 
+    // ------------------------------------- an assignment changes after it is published (decision 87)
+    /** @override */
+    async addAssignmentNote(aid, input)
+    {
+        const note = input && input.kind === 'due' ? { kind: 'due', from: input.from, to: input.to } : { text: input ? input.text : '' };
+        return this.act({ type: 'addNote', aid: aid, note: note });
+    }
+
+    /** @override */
+    async editAssignmentNote(aid, nid, text)
+    {
+        await this.act({ type: 'editNote', aid: aid, nid: nid, text: text });
+    }
+
+    /** @override */
+    async deleteAssignmentNote(aid, nid)
+    {
+        await this.act({ type: 'deleteNote', aid: aid, nid: nid });
+    }
+
+    /**
+     * Adds a file: its name first, then its pieces; the server shows it once it is whole.
+     * @override
+     */
+    async addAssignmentFile(aid, file)
+    {
+        const parts = splitParts(file.data, HW.PART_CHARS);
+        const fid = await this.act({ type: 'addFile', aid: aid, file: { name: file.name, size: file.size, type: file.type || '', parts: parts.length } });
+        for (let i = 0; i < parts.length; i++)
+        {
+            await this.act({ type: 'filePart', aid: aid, fid: fid, index: i, data: parts[i] });
+        }
+        return fid;
+    }
+
+    /** @override */
+    async removeAssignmentFile(aid, fid)
+    {
+        await this.act({ type: 'removeFile', aid: aid, fid: fid });
+    }
+
+    /** @override */
+    async assignmentFile(aid, fid)
+    {
+        const res = await fetch('/api/file?aid=' + encodeURIComponent(aid) + '&fid=' + encodeURIComponent(fid),
+            { headers: { Authorization: 'Bearer ' + this.token } });
+        if (!res.ok)
+        {
+            return null;
+        }
+        const data = await res.json();
+        return Array.isArray(data.parts) && data.parts.length > 0 ? data.parts.join('') : null;
+    }
+
     /** @override */
     async takeCheck(aid)
     {

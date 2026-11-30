@@ -45,6 +45,7 @@ are explained in the [SRS](03_SRS.md), section 1. Names in "quotes" are the butt
 - 4a. He points at a **photo** of the code that a friend sent: nothing is read. He is not registered.
 - 4b. The code changed while the phone was sending (more than 10 seconds): "The code is no longer valid (it changes every 5 seconds). Scan again."
 - 4c. His phone has no internet: "No internet connection, so the scan was not registered. Connect and scan again, or ask the lecturer to add you." → use case 5.
+- 2c. His phone does not give the camera (the browser was not allowed it, or the site opened inside WhatsApp): the page says how to allow it on his kind of phone, or, when the browser may still ask, to press "Scan the code" again and choose "Allow"; and offers "🙋 My camera does not work – ask the lecturer to mark me", with the note written for him. The lecturer answers it in the live lesson (yes = marked by hand), or presses "Mark present" on his row ("joined, not registered"). (decision 88)
 - 4d. He is already registered (he scans from a second device): "You are already registered for this lesson." Nothing changes.
 - 6a. A second lesson on the same day (a lecture, then a tutorial): it is a new lesson. His phone shows "Scan the code" again and he registers again. The registration of the first lesson stays.
 
@@ -230,7 +231,8 @@ are explained in the [SRS](03_SRS.md), section 1. Names in "quotes" are the butt
 4. Later he presses "Submissions": who submitted, on time or late, and who did not yet.
 
 **Otherwise**
-- 2a. He extends the deadline: "Change deadline". Students who were late by the old time are now on time.
+- 2a. He moves the deadline: "Update" → the date → "Save". Students who were late by the old time are now on time, and every student's card says "📅 The deadline moved: from … to …".
+- 3a. After publishing he adds a file (data for the tests, a corrected sheet) or a note to the class ("in question 2 you may assume n > 0"): "Update" → "Add a file" or "Publish the note". The students see it on the assignment's card, the note marked "new" for two days; he can edit or delete a note and remove a file. (decision 87)
 - 1a. The file is a scan with no text: the site says the students can open it, but the check will go by the title only.
 - 4a. He writes a grade and a sentence of feedback: the student sees them.
 

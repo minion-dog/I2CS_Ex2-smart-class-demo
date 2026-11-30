@@ -70,6 +70,11 @@ MAX_LINK = 500                  # a lesson's recording link
 MAX_COURSE = 120                # the course's name
 REVIEW_KINDS = ("submitted", "draft")
 MAX_PDF_PARTS = 12              # a 5 MB PDF is 10 pieces
+# an assignment changes after it is published (decision 87; web/js/core/assignment-updates.js)
+MAX_ASG_NOTE = 2000             # letters in a note to the class
+MAX_ASG_NOTES = 50              # notes on one assignment (the oldest go first)
+MAX_ASG_FILES = 10              # files the lecturer adds to one assignment
+MAX_ASG_FILE_BYTES = 5 * 1024 * 1024
 MAX_REQUIREMENTS = 60_000       # text of the assignment sheet kept for the AI
 CHECKS_PER_DAY = 5              # AI checks per student, per assignment, per day
 MAX_DIGEST = 400                # one anonymous sentence about a submission
@@ -166,6 +171,18 @@ def sub_pdf_parts(state: dict[str, Any], aid: str, email: str) -> list[str] | No
     have = PDFS.get(f"{aid}/{email}", {})
     parts = [have.get(str(i)) for i in range(sub["pdf"]["parts"])]
     return None if any(p is None for p in parts) else parts
+
+
+def file_key(aid: str, fid: str) -> str:
+    """Where the pieces of a file the lecturer added to an assignment are kept in PDFS."""
+    return f"{aid}:file:{fid}"
+
+
+def file_parts(aid: str, f: dict[str, Any]) -> list[str] | None:
+    """Returns the pieces of a file of an assignment in order, or None while one is missing."""
+    have = PDFS.get(file_key(aid, f["id"]), {})
+    parts = [have.get(str(i)) for i in range(int(f.get("parts", 0)))]
+    return None if not parts or any(p is None for p in parts) else parts
 
 
 def clean_link(url: Any) -> str:
@@ -526,6 +543,63 @@ def apply_action(state: dict[str, Any], user: dict[str, Any], a: dict[str, Any])
         if "dueAt" in f:
             asg["dueAt"] = int(f["dueAt"] or 0)
         return None
+    # ----- an assignment changes after it is published (decision 87): notes to the class
+    #       (a moved deadline is one), and files added later; students read, only the lecturer writes
+    if kind == "addNote":
+        require(lecturer, "lecturer only")
+        asg = state["assignments"][a["aid"]]
+        n = a["note"]
+        if n.get("kind") == "due":
+            frm, to = max(0, int(n.get("from") or 0)), max(0, int(n.get("to") or 0))
+            require(frm != to, "same-due")
+            note = {"id": new_id("n"), "kind": "due", "from": frm, "to": to, "at": now_ms()}
+        else:
+            text = str(n.get("text", "")).replace("\r\n", "\n").replace("\r", "\n").strip()[:MAX_ASG_NOTE]
+            require(text != "", "empty-note")
+            note = {"id": new_id("n"), "kind": "note", "text": text, "at": now_ms()}
+        asg["notes"] = (asg.get("notes", []) + [note])[-MAX_ASG_NOTES:]
+        return note["id"]
+    if kind == "editNote":
+        require(lecturer, "lecturer only")
+        asg = state["assignments"][a["aid"]]
+        text = str(a.get("text", "")).replace("\r\n", "\n").replace("\r", "\n").strip()[:MAX_ASG_NOTE]
+        require(text != "", "empty-note")
+        note = next((x for x in asg.get("notes", []) if x["id"] == a["nid"] and x["kind"] == "note"), None)
+        require(note is not None, "no-note")
+        note["text"], note["editedAt"] = text, now_ms()
+        return None
+    if kind == "deleteNote":
+        require(lecturer, "lecturer only")
+        asg = state["assignments"][a["aid"]]
+        asg["notes"] = [x for x in asg.get("notes", []) if x["id"] != a["nid"]]
+        return None
+    if kind == "addFile":
+        require(lecturer, "lecturer only")
+        asg = state["assignments"][a["aid"]]
+        f = a["file"]
+        size, parts = int(f.get("size", 0)), int(f.get("parts", 0))
+        require(0 < size <= MAX_ASG_FILE_BYTES and 0 < parts <= MAX_PDF_PARTS, "bad file")
+        require(len(asg.get("files", [])) < MAX_ASG_FILES, "too-many-files")
+        name = " ".join(str(f.get("name", "")).replace("/", "_").replace("\\", "_").split())[:200] or "file"
+        meta = {"id": new_id("f"), "name": name, "size": size,
+                "type": str(f.get("type", "") or "application/octet-stream")[:100], "parts": parts, "at": now_ms()}
+        asg["files"] = asg.get("files", []) + [meta]
+        return meta["id"]
+    if kind == "filePart":
+        require(lecturer, "lecturer only")
+        asg = state["assignments"][a["aid"]]
+        f = next((x for x in asg.get("files", []) if x["id"] == a["fid"]), None)
+        index, data = int(a["index"]), str(a["data"])
+        require(f is not None and 0 <= index < f["parts"], "bad part")
+        require(0 < len(data) <= PDF_PART_CHARS, "part too large")
+        PDFS.setdefault(file_key(a["aid"], a["fid"]), {})[str(index)] = data
+        return None
+    if kind == "removeFile":
+        require(lecturer, "lecturer only")
+        asg = state["assignments"][a["aid"]]
+        asg["files"] = [x for x in asg.get("files", []) if x["id"] != a["fid"]]
+        PDFS.pop(file_key(a["aid"], a["fid"]), None)
+        return None
     if kind == "takeCheck":
         require(student, "students only")
         asg = state["assignments"][a["aid"]]
@@ -613,8 +687,10 @@ def view_for(state: dict[str, Any], user: dict[str, Any]) -> dict[str, Any]:
         for sub in v["sub"].values():
             sub["codes"] = {}
             sub.pop("quizKeys", None)          # read with the quizKey action
-        for asg in v["assignments"].values():
+        for aid, asg in v["assignments"].items():
             asg.pop("reviews", None)           # the AI's reviews are the students' own (decision 28-29 Nov 2026)
+            # a file is shown once all of its pieces have come (it is sent after its name)
+            asg["files"] = [f for f in asg.get("files", []) if file_parts(aid, f) is not None]
         return v
     me, uid = user["email"], user["uid"]
     out: dict[str, Any] = {"version": state["version"], "roster": {}, "sessions": state["sessions"],
@@ -637,6 +713,8 @@ def view_for(state: dict[str, Any], user: dict[str, Any]) -> dict[str, Any]:
         out["assignments"][aid] = {
             **a,
             "submissions": {k: s for k, s in a["submissions"].items() if k == me},
+            # a file is shown once all of its pieces have come (it is sent after its name)
+            "files": [f for f in a.get("files", []) if file_parts(aid, f) is not None],
             "checks": {k: c for k, c in a.get("checks", {}).items() if k == me},
             "reviews": {k: r for k, r in a.get("reviews", {}).items() if k == me},
             # the other students' sentences, with no key that tells whose they are
@@ -699,6 +777,19 @@ class Handler(SimpleHTTPRequestHandler):
             if parts is None:
                 return self.reply(HTTPStatus.NOT_FOUND, {"error": "no pdf"})
             return self.reply(HTTPStatus.OK, {"parts": parts})
+        if self.path.startswith("/api/file"):
+            # a file the lecturer added to an assignment (decision 87): any signed-in user
+            if self.user() is None:
+                return self.reply(HTTPStatus.UNAUTHORIZED, {"error": "sign in"})
+            q = parse_qs(urlparse(self.path).query)
+            aid, fid = q.get("aid", [""])[0], q.get("fid", [""])[0]
+            with LOCK:
+                asg = STATE["assignments"].get(aid)
+                f = next((x for x in (asg or {}).get("files", []) if x["id"] == fid), None)
+                parts = file_parts(aid, f) if f is not None else None
+            if parts is None:
+                return self.reply(HTTPStatus.NOT_FOUND, {"error": "no file"})
+            return self.reply(HTTPStatus.OK, {"parts": parts})
         if self.path.startswith("/api/subpdf"):
             # a student's submitted PDF: the lecturer, or the student who sent it
             user = self.user()
@@ -752,7 +843,7 @@ class Handler(SimpleHTTPRequestHandler):
                     return self.reply(HTTPStatus.BAD_REQUEST, {"error": f"bad request: {e}"})
                 STATE["version"] += 1
                 save()
-                if body.get("type") in ("pdfPart", "subPdfPart", "resetDemo"):
+                if body.get("type") in ("pdfPart", "subPdfPart", "resetDemo", "filePart", "removeFile"):
                     save_pdfs()
                 return self.reply(HTTPStatus.OK, {"result": result, "state": view_for(STATE, user)})
         return self.reply(HTTPStatus.NOT_FOUND, {"error": "no such api"})

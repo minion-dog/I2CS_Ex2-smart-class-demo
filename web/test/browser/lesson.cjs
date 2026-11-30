@@ -312,6 +312,7 @@ async function main()
     const errors = [];
     const aiCalls = [];
     const audioAsks = [];                // the pieces of sound sent to be transcribed
+    let audioRefused = false;            // the AI refuses sound (a Worker stopped by its host, 30 Nov 2026)
     // No outside service is called: the face finder's model and the AI are cut off or faked.
     await ctx.route(/jsdelivr|storage\.googleapis/, (r) => r.abort());
     await ctx.route('**/js/ai-key.local.js', (r) => r.fulfill({ contentType: 'text/javascript', body: "export const GEMINI_KEY = 'TEST-KEY';" }));
@@ -324,6 +325,11 @@ async function main()
         // lesson report) gets an unusable one on purpose: the pages must cope with that
         let text = asked.includes('THE ASSIGNMENT SHEET') ? JSON.stringify(FAKE_CHECK) : 'not json';
         const sound = (body.contents[0].parts || []).find((part) => part.inline_data && /^audio\//.test(part.inline_data.mime_type));
+        if (sound && audioRefused)
+        {
+            await r.fulfill({ status: 503, contentType: 'text/html', body: '<html>Worker exceeded resource limits</html>' });
+            return;
+        }
         if (sound)
         {
             audioAsks.push({ type: sound.inline_data.mime_type, bytes: Math.floor(sound.inline_data.data.length * 3 / 4) });
@@ -442,6 +448,33 @@ async function main()
         && await L.locator('#attendance-list tr.att-row').count() === 1);
     await ctx.setOffline(false);
     await noNet.close();
+    // "What if the phone does not give the camera?" (classmates, 30 Nov 2026): how to allow it on his
+    // phone, and a request to be marked instead, with its note written for him
+    const noCam = await enter(ctx, site.url, emails[6], errors);
+    await noCam.evaluate(() =>
+    {
+        navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Permission dismissed', 'NotAllowedError'); };
+    });
+    await noCam.click('#scan-start');
+    await noCam.waitForSelector('#scan-result.error');
+    check('a camera the browser may not use: he is told how to allow it, and offered to ask the lecturer instead',
+        /הרשאות|Permissions|aA|הסמל|icon|אישור|Allow/.test(await noCam.textContent('#scan-result')) && await noCam.isVisible('#scan-ask')
+        && /🙋/.test(await noCam.textContent('#scan-ask')));
+    await noCam.click('#scan-ask');
+    await noCam.waitForSelector('#lesson-list details.lesson[open] .ask-box textarea');
+    check('the request opens with its note already written for him (he may change it)',
+        (await noCam.inputValue('#lesson-list details.lesson[open] .ask-box textarea')).length > 10);
+    await noCam.click('#lesson-list details.lesson[open] .ask-box .row button:not(.secondary)');
+    await noCam.waitForSelector('#lesson-list details.lesson[open] .ask-state.waiting');
+    // projector mode keeps requests off the board: the lecturer turns it off to answer, then on again
+    await L.waitForSelector('#asks-card:not([hidden]) #ask-list .ask-item', { state: 'attached' });
+    check('the lecturer gets it in the live lesson at once, with its note', /מצלמה|camera/i.test(await L.textContent('#ask-list')));
+    await L.click('#projector-btn');
+    await L.click('#ask-list .ask-item .ask-actions button.secondary');            // "no" here: the counts below stay as they are
+    await noCam.waitForSelector('#lesson-list details.lesson[open] .ask-state.no');
+    await L.click('#projector-btn');
+    check('the answer reaches his phone', await L.evaluate(() => document.querySelector('#projector-btn').getAttribute('aria-pressed') === 'true'));
+    await noCam.close();
     // three more are added by hand, by name (no e-mail is typed): 4 registered
     await L.click('#manual-open');
     check('"add by hand" lists the students who are not registered yet', await L.locator('#manual-list li').count() === students.length - 1);
@@ -734,6 +767,33 @@ async function main()
         && fromVideo.includes('[0:00] שלום לכולם') && /\[4:5[78]\] שלום לכולם/.test(fromVideo));
     check('every piece fits one request to the AI (a five-minute piece is about 9.6 MB, the limit is 18 MB)',
         audioAsks.every((a) => a.bytes > 1000000 && a.bytes <= 18 * 1024 * 1024));
+    check('the new transcript opens by itself (it was folded away: Maor, 30 Nov 2026)',
+        await L.evaluate(() => document.querySelector('#transcript-box').closest('details').open));
+    // a recording with no sound: said so, not "✓ transcribed"
+    const silentWav = Buffer.alloc(44 + 16000 * 2 * 3);
+    silentWav.write('RIFF', 0); silentWav.writeUInt32LE(silentWav.length - 8, 4); silentWav.write('WAVEfmt ', 8);
+    silentWav.writeUInt32LE(16, 16); silentWav.writeUInt16LE(1, 20); silentWav.writeUInt16LE(1, 22); silentWav.writeUInt32LE(16000, 24);
+    silentWav.writeUInt32LE(32000, 28); silentWav.writeUInt16LE(2, 32); silentWav.writeUInt16LE(16, 34); silentWav.write('data', 36);
+    silentWav.writeUInt32LE(16000 * 2 * 3, 40);
+    const soundsBefore = audioAsks.length;
+    await L.setInputFiles('#rec-upload', { name: 'silent.wav', mimeType: 'audio/wav', buffer: silentWav });
+    await L.waitForFunction(() => document.querySelector('#rec-upload-stop').hidden && !document.querySelector('#rec-status').textContent.startsWith('✓')
+        && document.querySelector('#rec-status').textContent.length > 10, null, { timeout: 30000 });
+    check('a silent recording: "no sound in this recording", nothing sent to the AI',
+        /לא נמצא קול|no sound/i.test(await L.textContent('#rec-status')) && audioAsks.length === soundsBefore);
+    // the AI refuses every piece (on 30 Nov the free Worker was stopped by its host): never "✓", and the reason is said
+    audioRefused = true;
+    const refusedRun = await L.evaluate(async () =>
+    {
+        const { transcribeRecording } = await import('./js/ui/recorder.js');
+        const file = new File([await (await fetch('test/assets/lesson-sample.webm')).blob()], 'lesson.webm', { type: 'video/webm' });
+        const kept = [];
+        const r = await transcribeRecording({ addTranscript: async (sid, i, text) => kept.push(text) }, 'none', file, () => {}, () => false, [0, 0]);
+        return Object.assign(r, { kept: kept.length });
+    });
+    audioRefused = false;
+    check('when the AI refuses every piece: none saved, each counted as failed, with the AI\'s own answer (HTTP 503) to say',
+        refusedRun.pieces === 2 && refusedRun.failed === 2 && refusedRun.saved === 0 && refusedRun.kept === 0 && /503/.test(refusedRun.error));
 
     await L.click('[data-tab="live"]');
 

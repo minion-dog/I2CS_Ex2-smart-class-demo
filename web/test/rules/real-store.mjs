@@ -707,6 +707,34 @@ async function main()
     await refused('reading which sentence belongs to whom', () => f.getDoc(raw(yossi, 'assignments', aid, 'mine', DANA.uid)));
     await refused('a student removes an assignment', () => f.deleteDoc(raw(dana, 'assignments', aid)));
 
+    // ------------------------------------------------------------------ an assignment changed after it is published (decision 87)
+    scene = 'an assignment changed after it is published';
+    const n1 = await works('the lecturer publishes a note to the class', () => first.addAssignmentNote(aid, { text: ' Use Java 17 ' }));
+    const n2 = await works('a moved deadline is a note of its own', () => first.addAssignmentNote(aid, { kind: 'due', from: 1000, to: 2000 }));
+    const noted = await seen((cb) => dana.watchAssignments(cb), (rows) => rows.length === 1 && Array.isArray(rows[0].notes) && rows[0].notes.length === 2);
+    check('a student sees both notes', noted.ok && noted.value[0].notes[0].text === 'Use Java 17' && noted.value[0].notes[1].kind === 'due'
+        && dana.troubles.length === 0, dana.troubles.join('; '));
+    await works('the lecturer edits his note', () => first.editAssignmentNote(aid, n1, 'Use Java 21'));
+    await stops('"the deadline moved" is not rewritten', () => first.editAssignmentNote(aid, n2, 'tomorrow'), 'no-note');
+    const edited = await seen((cb) => dana.watchAssignments(cb), (rows) => rows.length === 1 && (rows[0].notes || [])[0].text === 'Use Java 21');
+    check('a student sees the edited note, marked edited', edited.ok && typeof edited.value[0].notes[0].editedAt === 'number');
+    await refused('a student adds a note to the assignment', () => dana.addAssignmentNote(aid, { text: 'My own note' }));
+    await refused('a student empties the notes', () => f.updateDoc(raw(dana, 'assignments', aid), { notes: [] }));
+    const twoPieces = 'B'.repeat(HW.PART_CHARS + 10);
+    const fid = await works('the lecturer adds a file (two pieces) after publishing', () => first.addAssignmentFile(aid,
+        { name: 'tests.zip', size: 5000, type: 'application/zip', data: twoPieces }));
+    const filed = await seen((cb) => dana.watchAssignments(cb), (rows) => rows.length === 1 && Array.isArray(rows[0].files) && rows[0].files.length === 1);
+    check('a student sees the file, its name and its two pieces', filed.ok && filed.value[0].files[0].name === 'tests.zip' && filed.value[0].files[0].parts === 2);
+    await gives('a student opens the file, whole', async () => (await dana.assignmentFile(aid, fid)) === twoPieces, true);
+    await refused('a student adds a file of his own', () => dana.addAssignmentFile(aid, { name: 'x.txt', size: 4, type: 'text/plain', data: 'AAAA' }));
+    await refused('a student writes a piece of the lecturer\'s file', () => f.setDoc(raw(dana, 'assignments', aid, 'files', fid + '_0'), { index: 0, data: 'AAAA' }));
+    await refused('a student removes a piece of the lecturer\'s file', () => f.deleteDoc(raw(dana, 'assignments', aid, 'files', fid + '_0')));
+    await refused('a piece with more than its index and data', () => f.setDoc(raw(first, 'assignments', aid, 'files', 'other_0'), { index: 0, data: 'AAAA', note: 'x' }));
+    await works('the lecturer deletes his note', () => first.deleteAssignmentNote(aid, n1));
+    await works('the lecturer removes the file', () => first.removeAssignmentFile(aid, fid));
+    await gives('the file is gone for the student, and its pieces too', async () => [await dana.assignmentFile(aid, fid), await adminGet('assignments', aid, 'files', fid + '_0')], [null, null]);
+    await gives('one note is left: the moved deadline', async () => ((await adminGet('assignments', aid)) || {}).notes.map((n) => n.kind), ['due']);
+
     // ------------------------------------------------------------------ the course page (29 Nov 2026)
     scene = 'the course page';
     await works('the lecturer names the course', () => first.saveCourse({ name: '  Intro to   Software Engineering ' }));

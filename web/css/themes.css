@@ -331,6 +331,26 @@ table.att button.icon { min-height: 30px; width: 30px; padding: 0; border-radius
 .a-actions { margin-block-start: 8px; flex-wrap: wrap; }
 .due-edit { margin-block-start: 10px; flex-wrap: wrap; }
 .due-edit input { width: auto; flex: 1 1 130px; background: var(--card); }
+/* an assignment changes after it is published (decision 87): the lecturer's "Update" panel and
+   what the student's card shows of it */
+.a-added { margin: 6px 0 0; font-size: .85rem; }
+.a-panel { margin-block-start: 12px; padding: 12px 14px; border-radius: 14px; background: var(--card); }
+.a-panel h4 { margin: 14px 0 6px; font-size: .95rem; }
+.a-panel h4:first-of-type { margin-block-start: 4px; }
+.a-panel input[type=text], .a-panel textarea { width: 100%; background: var(--card); }
+.a-panel textarea { min-height: 76px; resize: vertical; }
+.a-panel .a-file-add { align-items: center; gap: 10px; margin-block-start: 6px; }
+.a-panel .a-file-add .btn { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.a-files li, .hw-file-list li { flex-wrap: wrap; padding: 6px 0; }
+.a-files .a-file-open, .hw-file-list button { max-width: 100%; overflow-wrap: anywhere; white-space: normal; text-align: start; }
+.asg-note { align-items: flex-start !important; flex-wrap: wrap; }
+.asg-note .asg-note-body { flex: 1 1 220px; min-width: 0; }
+.asg-note .asg-note-text { margin: 0 0 2px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.asg-note.due .asg-note-text { font-weight: 600; }
+.asg-note .asg-note-actions { gap: 6px; flex-wrap: wrap; }
+.chip.note-new { background: var(--brand-soft); color: var(--brand); font-weight: 700; margin-inline-end: 6px; float: inline-start; }
+.hw-notes, .hw-files { margin-block: 10px; padding: 10px 14px; border-radius: 14px; background: var(--sunk); }
+.hw-notes h3, .hw-files h3 { margin: 2px 0 6px; font-size: .95rem; }
 .badge.open { background: var(--t-blue); color: var(--info); }
 .badge.soon { background: var(--warn-soft); color: var(--warn); }
 .badge.over { background: var(--error-soft); color: var(--error); }

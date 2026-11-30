@@ -36,6 +36,7 @@ export function setupLessonReport(store, getCurrent, getSessions, n)
     //              they are counted again from the stored text whenever it changes;
     //   asked    = the lecturer pressed "Report for the lecturer" (the report card is shown).
     let saved = null;
+    let problem = '';              // why the last report on this page has no AI part: 'off' | 'failed' | 'unreadable' | ''
     let text = '';           // the current transcript text
     let loadedFor = null;    // the lesson `saved` belongs to
 
@@ -131,17 +132,27 @@ export function setupLessonReport(store, getCurrent, getSessions, n)
         let report = null;
         let aiError = '';
         n.status.textContent = t('working');
+        problem = aiReady() ? '' : 'off';
         if (aiReady())
         {
             try
             {
                 // what the class asked, by the minute (decision 84), next to the transcript
                 const asked = typeof n.asked === 'function' ? n.asked() : [];
-                report = parseCoach(await chat(coachPrompt(current.title, text, stats, lang(), asked), { json: true }));
+                const answer = await chat(coachPrompt(current.title, text, stats, lang(), asked), { json: true });
+                report = parseCoach(answer);
+                if (report === null)
+                {
+                    // the AI answered, but not a report that can be read (30 Nov 2026: the page said
+                    // "not available here", which hid it); the start of the answer stays in this browser's console
+                    problem = 'unreadable';
+                    console.warn('[SmartClass] the lesson report from the AI could not be read:', String(answer).slice(0, 300));
+                }
             }
             catch (e)
             {
                 aiError = e.message;        // the AI is down or over its quota: the numbers are still a report
+                problem = 'failed';
             }
         }
         try
@@ -194,7 +205,8 @@ export function setupLessonReport(store, getCurrent, getSessions, n)
         const parts = [];
         if (report === null)
         {
-            parts.push(el('p', { class: 'hint', text: t('coachNoAi') }));
+            // what really happened when the report was asked for on this page; else the AI is not set up here
+            parts.push(el('p', { class: 'hint', text: t(problem === 'unreadable' ? 'coachUnreadable' : problem === 'failed' ? 'coachAiFailed' : 'coachNoAi') }));
         }
         else
         {
