@@ -1,7 +1,8 @@
 // =====================================================================
 //  store.js - picks the data layer (Strategy pattern)
 // =====================================================================
-// Three data layers with the same methods:
+// Three data layers with the same methods (Strategy), seen through one course at a time
+// (course-scope.js, Decorator):
 //   ?lan=1  -> the local server (server/server.py), to test with real phones
 //   ?demo=1 -> the in-browser demo store (or when Firebase is not set up yet)
 //   else    -> real Firebase
@@ -10,6 +11,7 @@ import { FIREBASE_CONFIG } from '../firebase-config.js';
 import { FakeStore } from './fake-store.js';
 import { FirebaseStore } from './firebase-store.js';
 import { LanStore } from './lan-store.js';
+import { scopeToCourse } from './course-scope.js';
 
 let instance = null;
 
@@ -59,21 +61,24 @@ export function modeSuffix()
 }
 
 /**
- * Returns the one store of this page.
+ * Returns the one store of this page: the data layer that was picked, seen through the course
+ * the page works in (course-scope.js, the Decorator pattern; decision 64).
  * @returns {FakeStore|LanStore|FirebaseStore} the store
  */
 export function getStore()
 {
     if (instance === null)
     {
+        let base;
         if (lanMode())
         {
-            instance = new LanStore();
+            base = new LanStore();
         }
         else
         {
-            instance = demoMode() ? new FakeStore() : new FirebaseStore(FIREBASE_CONFIG);
+            base = demoMode() ? new FakeStore() : new FirebaseStore(FIREBASE_CONFIG);
         }
+        instance = scopeToCourse(base);
     }
     return instance;
 }

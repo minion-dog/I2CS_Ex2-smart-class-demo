@@ -24,6 +24,8 @@ import { setupQuizPlay } from './quiz-play.js';
 import { newlyOpened, openLesson, forgotten } from '../core/schedule.js';
 import { setupHomework } from './homework.js';
 import { canCommentNow } from '../core/sheet.js';
+import { MAIN, courseOf, pickCourse } from '../core/courses.js';
+import { savedCourse, rememberCourse } from '../data/course-scope.js';
 
 // ---------------------------------------------------------------------
 //  CONSTANTS & FIELDS
@@ -68,6 +70,8 @@ const fingers = new Map();       // fingers on the scanner (pinch to zoom)
 let pinchStart = null;
 const seenOpen = new Set();
 const seenAttendance = new Set();    // lessons whose "attendance is open" the student was told about (decision 63)
+let myCourses = [];              // the courses this student is in, with their names (decision 64)
+let chosen = MAIN;               // the course his course page shows (with several courses)
 let firstSessions = true;
 const followQuiz = setupQuizPlay(store, user, $('quiz-play'), $('quiz-reopen'));
 const pickView = new FaceView($('face-pick-view'), { mode: 'pick', onPick: askIsThisYou, onPlace: placeMyBox });
@@ -585,6 +589,7 @@ function choosePage(open, step)
  */
 function showRegistered(lesson)
 {
+    chooseCourse(courseOf(lesson));          // home = the course of the lesson he came to
     const rec = myRows.get(lesson.id) || face.record;
     const at = rec && rec.scannedAt ? when(rec.scannedAt).split(', ').pop() : when(Date.now()).split(', ').pop();
     $('reg-done-line').textContent = t('regDoneLine').replace('{title}', lesson.title).replace('{time}', at);
@@ -912,7 +917,7 @@ function watchAllAttendance()
 /** Draws the course page: the numbers on top, then a card for every lesson, newest first. */
 function drawCourse()
 {
-    const rows = lessonRows(sessions, myRows, Date.now());
+    const rows = lessonRows(sessions.filter(inView), myRows, Date.now());
     const tally = attendanceTally(rows);
     $('tile-att-v').textContent = tally.counted > 0 ? tally.came + '/' + tally.counted : '–';
     $('tile-lessons-n').textContent = rows.length;
@@ -1149,17 +1154,69 @@ function drawTicket(tally)
     countTasks();
 }
 
-/** The course's name on top of the course page (the lecturer names it once). */
-store.watchCourse((c) =>
+// ---------------------------------------------------------------------
+//  MY COURSES (decision 64): a student in several courses of the site picks one with a chip;
+//  his course page shows that course's lessons and assignments. "The lesson now" is the open
+//  lesson of any of his courses.
+// ---------------------------------------------------------------------
+
+/**
+ * Is a lesson or an assignment in the course the course page shows?
+ * @param {object} item - a lesson or an assignment
+ * @returns {boolean} true when it is shown
+ */
+function inView(item)
 {
-    $('course-name').textContent = c.name || t('courseDefault');
+    return myCourses.length < 2 || courseOf(item) === chosen;
+}
+
+/**
+ * Shows one of my courses on the course page.
+ * @param {string} cid - the course
+ */
+function chooseCourse(cid)
+{
+    if (cid === chosen || !myCourses.some((c) => c.id === cid))
+    {
+        return;
+    }
+    chosen = cid;
+    rememberCourse(cid);
+    drawCourses();
+    drawCourse();
+    homework.redraw();
+}
+
+/** The chips of my courses (when there are several) and the chosen course's name on top. */
+function drawCourses()
+{
+    const box = $('course-chips');
+    box.hidden = myCourses.length < 2;
+    box.setAttribute('aria-label', t('courseChipsLabel'));
+    fill(box, ...myCourses.map((c) => el('button', {
+        type: 'button', class: 'course-chip' + (c.id === chosen ? ' on' : ''), 'aria-pressed': String(c.id === chosen),
+        text: c.name || t(c.id === MAIN ? 'courseDefault' : 'courseUnnamed'), onclick: () => chooseCourse(c.id)
+    })));
+    const mine = myCourses.find((c) => c.id === chosen);
+    $('course-name').textContent = (mine && mine.name) || t('courseDefault');
+}
+
+const homework = setupHomework(store, user, $('assignment-list'), { shows: (a) => inView(a) });
+store.watchCourses((list) =>
+{
+    myCourses = list;
+    const open = openLesson(sessions, Date.now());
+    chosen = pickCourse(list, myCourses.some((c) => c.id === chosen) && chosen !== MAIN ? chosen : savedCourse(), open ? courseOf(open) : '');
+    drawCourses();
+    drawCourse();
+    homework.redraw();
 });
 
 // ---------------------------------------------------------------------
 //  ASSIGNMENTS (see homework.js: open the PDF, submit, the AI's review)
 // ---------------------------------------------------------------------
 
-setupHomework(store, user, $('assignment-list'));
+// (set up with "my courses" above: the assignment list shows the chosen course only)
 
 // ---------------------------------------------------------------------
 //  START

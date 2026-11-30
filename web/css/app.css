@@ -612,3 +612,23 @@ dialog.pop.reg-done, dialog.pop.reg-done[open] { width: min(440px, calc(100vw - 
 .reg-done h2 { margin: 4px 0 8px; font-size: 1.5rem; }
 .reg-done p { margin: 0; color: var(--muted); line-height: 1.5; }
 .reg-done .big { margin-top: 18px; width: 100%; }
+
+/* ---- several courses (decision 64): the lecturer's course bar, the student's course chips ---- */
+.course-bar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    margin: 0 0 12px; padding: 8px 12px;
+    background: var(--card); border: var(--card-border); border-radius: var(--radius-card);
+}
+.course-bar .ico { width: 20px; height: 20px; color: var(--accent); flex: none; }
+.course-bar label { margin: 0; font-weight: 600; }
+.course-bar .course-pick { width: auto; min-width: 10rem; max-width: 100%; flex: 1 1 12rem; margin: 0; min-height: 44px; }
+.course-bar > button { margin: 0; min-height: 44px; }
+.course-new-box { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 1 100%; }
+.course-new-box input { flex: 1 1 12rem; margin: 0; }
+.course-new-box button { margin: 0; min-height: 44px; }
+.course-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.course-chip {
+    min-height: 44px; padding: 8px 16px; margin: 0; border-radius: 999px;
+    background: var(--card); color: var(--text); border: 1px solid var(--line); font-weight: 600;
+}
+.course-chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }

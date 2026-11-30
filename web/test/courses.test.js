@@ -1,0 +1,234 @@
+// Tests of several courses for one lecturer (decision 64): the pure logic (web/js/core/courses.js)
+// and the wrapper that shows every page one course (web/js/data/course-scope.js), over a tiny
+// store kept in memory. No browser.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { MAIN, COURSES, courseOf, coursesOf, inCourse, mergeRoster, pickCourse } from '../js/core/courses.js';
+import { scopeToCourse } from '../js/data/course-scope.js';
+
+/**
+ * A student of the class list.
+ * @param {string} email - his e-mail
+ * @param {string[]} [courses] - his courses (none = an entry from before there were courses)
+ * @returns {object} the entry
+ */
+function student(email, courses)
+{
+    const e = { first: email.split('@')[0], last: 'X', id: '', email: email, group: '', staff: false };
+    if (courses)
+    {
+        e.courses = courses;
+    }
+    return e;
+}
+
+/**
+ * A store with the methods the wrapper calls, keeping everything in memory.
+ * @param {object} [user] - the signed-in account
+ * @returns {object} the store
+ */
+function memoryStore(user)
+{
+    const s = {
+        kind: 'demo',
+        user: user || { role: 'lecturer', email: 'l@x.org' },
+        roster: [],
+        sessions: [],
+        assignments: [],
+        schedules: {},
+        courses: [],
+        mainName: 'Intro',
+        async listRoster()
+        {
+            return this.roster.map((e) => Object.assign({}, e));
+        },
+        async saveRoster(entries)
+        {
+            this.roster = entries.map((e) => Object.assign({}, e));
+        },
+        async createSession(title, course = MAIN)
+        {
+            const id = 's' + this.sessions.length;
+            this.sessions.unshift(Object.assign({ id: id, title: title }, course !== MAIN ? { course: course } : {}));
+            return id;
+        },
+        watchSessions(cb)
+        {
+            cb(this.sessions.slice());
+            return () => {};
+        },
+        async createAssignment(a)
+        {
+            const id = 'a' + this.assignments.length;
+            this.assignments.unshift(Object.assign({ id: id, title: a.title }, a.course && a.course !== MAIN ? { course: a.course } : {}));
+            return id;
+        },
+        watchAssignments(cb)
+        {
+            cb(this.assignments.slice());
+            return () => {};
+        },
+        async loadSchedule(course = MAIN)
+        {
+            return this.schedules[course] || [];
+        },
+        async saveSchedule(slots, course = MAIN)
+        {
+            this.schedules[course] = slots;
+        },
+        watchCourse(cb)
+        {
+            cb({ name: this.mainName });
+            return () => {};
+        },
+        watchCourseList(cb)
+        {
+            cb(this.courses.slice());
+            return () => {};
+        },
+        watchCourseName(cid, cb)
+        {
+            cb({ name: (this.courses.find((c) => c.id === cid) || { name: '' }).name });
+            return () => {};
+        },
+        async createCourse(name)
+        {
+            const id = 'c' + (this.courses.length + 1);
+            this.courses.push({ id: id, name: name });
+            return id;
+        },
+        async renameCourse(cid, name)
+        {
+            this.courses.find((c) => c.id === cid).name = name;
+        },
+        async saveCourse(c)
+        {
+            this.mainName = c.name;
+        },
+        async answerJoinRequest(req, ok, course)
+        {
+            this.answered = { req: req, ok: ok, course: course };
+        },
+        hello()
+        {
+            return 'hi ' + this.user.email;
+        }
+    };
+    return s;
+}
+
+/**
+ * The last value a watch method gives.
+ * @param {function(function):void} watch - e.g. (cb) => store.watchSessions(cb)
+ * @returns {any} what it gave
+ */
+function seen(watch)
+{
+    let out;
+    watch((v) =>
+    {
+        out = v;
+    });
+    return out;
+}
+
+test('TC-MCR-1: a lesson, an assignment or a student from before there were courses is in the first course', () =>
+{
+    assert.equal(courseOf({ title: 'old lesson' }), MAIN);
+    assert.equal(courseOf({ course: 'c7' }), 'c7');
+    assert.equal(courseOf({ course: '../x' }), MAIN);          // not an id: never a path
+    assert.equal(courseOf(null), MAIN);
+    assert.deepEqual(coursesOf(student('a@x.org')), [MAIN]);
+    assert.deepEqual(coursesOf(student('a@x.org', ['c1', 'c1', 'bad id'])), ['c1']);
+    assert.equal(inCourse(student('a@x.org', [MAIN, 'c1']), 'c1'), true);
+    assert.equal(inCourse(student('a@x.org', ['c1']), MAIN), false);
+    assert.equal(COURSES.ID.test('AbC123'), true);
+});
+
+test('TC-MCR-2: saving one course\'s class list never touches the other courses\' students', () =>
+{
+    const old = [student('only-main@x.org'), student('both@x.org', [MAIN, 'c1']), student('only-c1@x.org', ['c1']), student('leaves@x.org', ['c1'])];
+    const fresh = [student('both@x.org'), student('only-c1@x.org'), student('new@x.org')];
+    const { put, drop } = mergeRoster(old, fresh, 'c1');
+    const byEmail = new Map(put.map((e) => [e.email, e]));
+    assert.deepEqual(byEmail.get('both@x.org').courses, [MAIN, 'c1']);        // keeps the first course too
+    assert.deepEqual(byEmail.get('new@x.org').courses, ['c1']);
+    assert.deepEqual(drop, ['leaves@x.org']);                                 // in no course now
+    assert.equal(byEmail.has('only-main@x.org'), false);                      // not written at all
+    // a student who leaves c1 but is still in the first course only loses c1
+    const second = mergeRoster([student('both@x.org', [MAIN, 'c1'])], [], 'c1');
+    assert.deepEqual(second.put[0].courses, [MAIN]);
+    assert.deepEqual(second.drop, []);
+});
+
+test('TC-MCR-3: the page opens in the course of the open lesson, else the last chosen, else the first', () =>
+{
+    const courses = [{ id: MAIN }, { id: 'c1' }, { id: 'c2' }];
+    assert.equal(pickCourse(courses, 'c2', 'c1'), 'c1');
+    assert.equal(pickCourse(courses, 'c2', ''), 'c2');
+    assert.equal(pickCourse(courses, 'gone', ''), MAIN);
+    assert.equal(pickCourse([], '', ''), MAIN);
+});
+
+test('TC-SCP-1: the lecturer sees and makes the lessons and assignments of his course only', async () =>
+{
+    const inner = memoryStore();
+    inner.sessions = [{ id: 'old', title: 'from before courses' }];
+    const store = scopeToCourse(inner, 'c1');
+    await store.createSession('Lesson in c1');
+    await store.createAssignment({ title: 'HW in c1' });
+    assert.deepEqual(seen((cb) => store.watchSessions(cb)).map((s) => s.title), ['Lesson in c1']);
+    assert.deepEqual(seen((cb) => store.watchAssignments(cb)).map((a) => a.title), ['HW in c1']);
+    const first = scopeToCourse(inner, MAIN);
+    assert.deepEqual(seen((cb) => first.watchSessions(cb)).map((s) => s.title), ['from before courses']);
+    assert.deepEqual(seen((cb) => first.watchAssignments(cb)), []);
+});
+
+test('TC-SCP-2: a course\'s class list, timetable and name are its own', async () =>
+{
+    const inner = memoryStore();
+    inner.roster = [student('main@x.org'), student('both@x.org', [MAIN, 'c1'])];
+    inner.courses = [{ id: 'c1', name: 'Algebra' }];
+    const store = scopeToCourse(inner, 'c1');
+    assert.deepEqual((await store.listRoster()).map((e) => e.email), ['both@x.org']);
+    await store.saveRoster([student('new@x.org')]);           // both@ leaves c1, new@ joins it
+    const all = new Map(inner.roster.map((e) => [e.email, e]));
+    assert.deepEqual(all.get('both@x.org').courses, [MAIN]);
+    assert.deepEqual(all.get('new@x.org').courses, ['c1']);
+    assert.ok(all.has('main@x.org'));                          // the first course's student stays
+    await store.saveSchedule([{ day: 1 }]);
+    assert.deepEqual(inner.schedules.c1, [{ day: 1 }]);
+    assert.equal(inner.schedules[MAIN], undefined);
+    assert.equal(seen((cb) => store.watchCourse(cb)).name, 'Algebra');
+    await store.saveCourse({ name: 'Linear Algebra' });
+    assert.equal(inner.courses[0].name, 'Linear Algebra');
+    assert.equal(inner.mainName, 'Intro');                     // the first course keeps its name
+    await store.answerJoinRequest({ email: 'late@x.org', name: 'Late' }, true);
+    assert.equal(inner.answered.course, 'c1');                  // a late student joins THIS course
+});
+
+test('TC-SCP-3: a student sees the lessons of all his courses, and only his courses\' names', () =>
+{
+    const inner = memoryStore({ role: 'student', email: 's@x.org', courses: [MAIN, 'c2'] });
+    inner.sessions = [{ id: 'a', title: 'main lesson' }, { id: 'b', title: 'c1 lesson', course: 'c1' }, { id: 'c', title: 'c2 lesson', course: 'c2' }];
+    inner.courses = [{ id: 'c1', name: 'Not mine' }, { id: 'c2', name: 'Mine' }];
+    const store = scopeToCourse(inner, 'c1');                  // whatever the device kept
+    assert.deepEqual(seen((cb) => store.watchSessions(cb)).map((s) => s.id), ['a', 'c']);
+    assert.deepEqual(seen((cb) => store.watchCourses(cb)), [{ id: MAIN, name: 'Intro' }, { id: 'c2', name: 'Mine' }]);
+});
+
+test('TC-SCP-4: everything else reaches the store unchanged; the local server keeps one course', async () =>
+{
+    const inner = memoryStore();
+    const store = scopeToCourse(inner, 'c1');
+    assert.equal(store.hello(), 'hi l@x.org');                 // a method of the store, with its own this
+    assert.equal(store.kind, 'demo');
+    store.user = { role: 'lecturer', email: 'other@x.org' };   // written through to the store
+    assert.equal(inner.user.email, 'other@x.org');
+    assert.equal(store.canCourses, true);
+    const lan = scopeToCourse(Object.assign(memoryStore(), { kind: 'lan' }), 'c1');
+    assert.equal(lan.course, MAIN);
+    assert.equal(lan.canCourses, false);
+    await assert.rejects(lan.createCourse('x'), /one-course/);
+    assert.equal(scopeToCourse(memoryStore(), '../bad').course, MAIN);
+});
