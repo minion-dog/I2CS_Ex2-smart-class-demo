@@ -181,7 +181,7 @@ More: [components](docs/05_COMPONENTS.md), [decisions](docs/11_DECISIONS.md).
 |---|---|---|
 | Logic, with a simulated phone camera and photo attacks | `npm test` | 181 of 181 |
 | Rules of the local server, with 40 automatic students at once | `cd server && python -m unittest` | 26 of 26 |
-| **The real store and Firebase's rules:** a whole lesson with ten Google accounts, and every cheat straight against the database (since 30 Nov also requests with a note, a second course, who joined a lesson, and editing a comment), on Google's own Firestore emulator (GitHub runs it on every push) | `npm run test:rules` (here without the emulator: `npm run test:real`, 169 checks) | 301 checks on GitHub |
+| **The real store and Firebase's rules:** a whole lesson with ten Google accounts, and every cheat straight against the database (since 30 Nov also requests with a note, a second course, who joined a lesson, and editing a comment), on Google's own Firestore emulator (GitHub runs it on every push) | `npm run test:rules` (here without the emulator: `npm run test:real`, 169 checks) | 308 checks on GitHub |
 | Automatic lessons in a real browser (a lecturer and students; the join code and who joined, "Take attendance", the camera is a moving picture of the board; a lesson's video transcribed in pieces; the real sign-in page) | `npm run test:browser` | 107 of 107 checks |
 | One day with two lessons on separate devices and the real local server | `npm run test:devices` | 19 of 19 checks |
 | **The live site's real mode on four devices** (Google's sign-in and database replaced by stand-ins): sign-in, a request to join, a scan, one phone one student, the lesson's end | `npm run test:real-browser` | 19 of 19 checks |
@@ -224,7 +224,7 @@ Branches: `main` is the work. `android-app` holds an Android app we started and 
 ## Limits
 
 - **The real system is new (29 Nov).** It runs on Firebase with Google sign-in. Firebase's rules run on
-  Google's emulator on every push (301 checks); a full class of real phones on it was not tried yet.
+  Google's emulator on every push (308 checks); a full class of real phones on it was not tried yet.
   After every change of `firestore.rules` they must be published by hand in the Firebase console (the
   rules of 30 Nov evening, for who joined a lesson and editing a comment, were published at 18:04 that
   day, checked against the file on GitHub). Since 30 Nov (afternoon) the AI runs through our

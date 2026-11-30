@@ -74,7 +74,7 @@ to audit the repository"). What the audit found is in section 7.
 |---|---|---|---|---|---|
 | A simple phone web app (KISS): one next step, words on every button, asks before what cannot be taken back | G-1, G-7, G-13 | 1, 33, 43 | `web/*.html`, `ui/dom.js` (`ask`, `choose`) | phone (every control reachable at 360 and 390 px); lessons (a pop-up is an error) | all along |
 | Hebrew and English | G-2 | 29 | `ui/i18n.js` | TC-I18N-1 (the same keys in both) | slide 1 |
-| Each sees and changes only what is his; the key is never in a browser | G-3, G-4, G-10 | 25, 26, 39 | `firestore.rules`, `worker/src/index.js`, `server/server.py` | emulator (301 checks, every cheat); TC-WRK-1..8; TC-SRV-3, 4, 11; TC-SW-2 | slide 3 |
+| Each sees and changes only what is his; the key is never in a browser | G-3, G-4, G-10 | 25, 26, 39 | `firestore.rules`, `worker/src/index.js`, `server/server.py` | emulator (308 checks, every cheat); TC-WRK-1..8; TC-SRV-3, 4, 11; TC-SW-2 | slide 3 |
 | A class of 40 in the same seconds | G-5 | 27 | `server/server.py`, Firestore | TC-SRV-23 (40 students, 240 requests) | not shown |
 | Free plans only | G-6 | 25, 26 | — | [tools report](01_TOOLS_REPORT.md) | slide 3 |
 | Trying the site without an account | G-8, G-11 | 34, 83 | `data/fake-store.js`, `data/sample-class.js` | lessons (the demo alone) | before the demo |
