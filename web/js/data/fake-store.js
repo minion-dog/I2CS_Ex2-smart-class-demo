@@ -892,6 +892,34 @@ export class FakeStore
         this.commit();
     }
 
+    /** @see FirebaseStore#editComment */
+    async editComment(sid, cid, text)
+    {
+        this.latest();
+        const c = ((this.state.sub[sid] || {}).comments || []).find((x) => x.id === cid);
+        if (!c || c.authorUid !== this.user.uid)
+        {
+            throw new Error('not-yours');            // as the rules: only its author changes it
+        }
+        c.text = text;
+        c.editedAt = Date.now();
+        this.commit();
+    }
+
+    /** @see FirebaseStore#deleteComment */
+    async deleteComment(sid, cid)
+    {
+        this.latest();
+        const sub = this.state.sub[sid];
+        const c = ((sub || {}).comments || []).find((x) => x.id === cid);
+        if (!c || (c.authorUid !== this.user.uid && this.user.role !== 'lecturer'))
+        {
+            throw new Error('not-yours');
+        }
+        sub.comments = sub.comments.filter((x) => x.id !== cid);
+        this.commit();
+    }
+
     /**
      * Watches the comments the signed-in user may see.
      * @param {string} sid - session

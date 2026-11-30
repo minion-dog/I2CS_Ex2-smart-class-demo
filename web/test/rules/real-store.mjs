@@ -588,8 +588,12 @@ async function main()
     await refused('a comment in another student\'s name', () => f.addDoc(f.collection(yossi.db, 'sessions', sid, 'comments'), Object.assign({}, comment, { authorUid: DANA.uid })));
     await refused('a comment longer than 2000 letters', () => f.addDoc(f.collection(yossi.db, 'sessions', sid, 'comments'), Object.assign({}, comment, { text: 'x'.repeat(2001) })));
     await refused('a student reads another student\'s private note', () => f.getDoc(raw(yossi, 'sessions', sid, 'comments', note)));
-    await refused('a student removes a comment', () => f.deleteDoc(raw(yossi, 'sessions', sid, 'comments', question)));
-    await refused('a student changes a comment', () => f.updateDoc(raw(dana, 'sessions', sid, 'comments', question), { text: 'changed' }));
+    await refused('a student removes another student\'s comment', () => f.deleteDoc(raw(yossi, 'sessions', sid, 'comments', question)));
+    await refused('a student changes another student\'s comment', () => f.updateDoc(raw(yossi, 'sessions', sid, 'comments', question), { text: 'changed', editedAt: Date.now() }));
+    await refused('the author changes his comment without its time of change', () => f.updateDoc(raw(dana, 'sessions', sid, 'comments', question), { text: 'changed' }));
+    await refused('the author makes his private note public', () => f.updateDoc(raw(dana, 'sessions', sid, 'comments', note), { visibility: 'public', editedAt: Date.now() }));
+    await refused('the author puts the lecturer\'s mark on his comment', () => f.updateDoc(raw(dana, 'sessions', sid, 'comments', question), { fromLecturer: true, editedAt: Date.now() }));
+    await refused('the author empties his comment', () => f.updateDoc(raw(dana, 'sessions', sid, 'comments', question), { text: '', editedAt: Date.now() }));
     await yossi.react(sid, question, ['like', 'wow', 'not-an-emoji']);
     const emojis = await seen((cb) => first.watchReactions(sid, cb), (rows) => rows.length === 1);
     check('an emoji on a public comment is counted once per student', emojis.ok && emojis.value[0].emojis.join() === 'like,wow' && yossi.troubles.length === 0, yossi.troubles.join('; '));
@@ -598,6 +602,18 @@ async function main()
     check('taking the emoji back removes it', none.ok);
     await refused('an emoji on a private note', () => f.setDoc(raw(yossi, 'sessions', sid, 'reactions', note + '_' + YOSSI.uid), { cid: note, uid: YOSSI.uid, emojis: ['like'] }));
     await refused('an emoji in another student\'s name', () => f.setDoc(raw(yossi, 'sessions', sid, 'reactions', question + '_' + DANA.uid), { cid: question, uid: DANA.uid, emojis: ['like'] }));
+    // the author fixes or deletes his own comment (Maor, 30 Nov 2026)
+    await works('the author fixes his comment', () => dana.editComment(sid, question, 'A public question, fixed'));
+    const fixed = await seen((cb) => first.watchComments(sid, cb), (rows) => rows.some((c) => c.id === question && c.text === 'A public question, fixed'));
+    check('everyone sees the fixed text, marked as edited', fixed.ok && typeof fixed.value.find((c) => c.id === question).editedAt === 'number');
+    await tick();
+    await dana.addComment(sid, { text: 'Sent by mistake', visibility: 'public', anonymous: false });
+    const withMistake = await seen((cb) => first.watchComments(sid, cb), (rows) => rows.some((c) => c.text === 'Sent by mistake'));
+    const mistake = withMistake.ok ? withMistake.value.find((c) => c.text === 'Sent by mistake').id : 'none';
+    await refused('another student deletes it', () => yossi.deleteComment(sid, mistake));
+    await works('the author deletes it', () => dana.deleteComment(sid, mistake));
+    const gone = await seen((cb) => first.watchComments(sid, cb), (rows) => !rows.some((c) => c.text === 'Sent by mistake') && rows.length === 4);
+    check('it is gone for everyone, the other comments stay', gone.ok);
 
     // ------------------------------------------------------------------ a question for the class
     scene = 'a question for the class';

@@ -1050,6 +1050,30 @@ export class FirebaseStore
     }
 
     /**
+     * Changes the text of my own comment (Maor, 30 Nov 2026: a mistake can be fixed). The rules let
+     * only its author change it, and only its text; the page shows it as "edited".
+     * @param {string} sid - session
+     * @param {string} cid - comment id
+     * @param {string} text - the new text (1-2000 characters)
+     */
+    async editComment(sid, cid, text)
+    {
+        await this.ready;
+        await this.fs.updateDoc(this.fs.doc(this.db, 'sessions', sid, 'comments', cid), { text: text, editedAt: Date.now() });
+    }
+
+    /**
+     * Deletes my own comment (the lecturer may delete any). Its reactions stay unread.
+     * @param {string} sid - session
+     * @param {string} cid - comment id
+     */
+    async deleteComment(sid, cid)
+    {
+        await this.ready;
+        await this.fs.deleteDoc(this.fs.doc(this.db, 'sessions', sid, 'comments', cid));
+    }
+
+    /**
      * Watches the comments the user may see. Students need two queries
      * (public + my own), because Firestore only runs queries the rules allow.
      * @param {string} sid - session

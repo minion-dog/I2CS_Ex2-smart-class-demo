@@ -409,8 +409,18 @@ service cloud.firestore {
           // as a student, to try the students' side, writes as a student)
           && request.resource.data.fromLecturer is bool
           && (request.resource.data.fromLecturer == false || isLecturer());
-        allow delete: if isLecturer();
-        allow update: if false;
+        // The author fixes or removes his own comment (Maor, 30 Nov 2026: "if people made a
+        // mistake they can change it"): only its text, with the time of the change (the page
+        // shows "edited"). The lecturer may remove any comment.
+        allow update: if (isStudent() || isLecturer())
+          && resource.data.authorUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'editedAt'])
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 2000
+          && request.resource.data.editedAt is int;
+        allow delete: if isLecturer()
+          || (isStudent() && resource.data.authorUid == request.auth.uid);
       }
 
       // Emoji reactions on PUBLIC comments: one document per comment and user ({cid}_{uid}),

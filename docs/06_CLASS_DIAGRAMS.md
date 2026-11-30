@@ -143,6 +143,8 @@ classDiagram
         savePhoto(sid, photo)
         chooseFace(sid, v, face)
         addComment(sid, c)
+        editComment(sid, cid, text)
+        deleteComment(sid, cid)
         createQuiz(sid, quiz)
         answerQuiz(sid, qid, index, option)
         addTranscript(sid, index, text)
@@ -279,6 +281,7 @@ Plain functions, no screen and no network. Each is tested with no browser.
 | `core/quiz.js` | `validateQuiz`, `presetPoll`, `answerCounts`, `scoreboard`, `questionResults`, `weakestQuestion` | TC-QZ-1 … 8 |
 | `core/transcript.js` | `parseTranscript`, `talkStats`, `tipsFromStats`, `cuesToText`, `parseCoach` | TC-TRN-1 … 9 |
 | `core/audio-pieces.js` | `cutPoints`, `mono`, `loudness`, `wav` | TC-AU-1 … 5 |
+| `core/timeline.js` | `lessonTimeline`, `busiestStretch`, `timelineLines` | TC-TL-1 … 3 |
 | `core/assignments.js` | `dueMs`, `lateBy`, `timeLeft`, `checksUsed`, `parseCheck`, `notSubmitted` | TC-HW-1 … 7 |
 | `core/archive.js` | `buildArchive`, `csv`, `safeName` | TC-ZIP-1, 2, 4 |
 | `core/schedule.js` | `cleanSlots`, `dueSlot`, `newlyOpened`, `openLesson`, `lessonsToEnd`, `askIfSame` | TC-SCH-1 … 6 |

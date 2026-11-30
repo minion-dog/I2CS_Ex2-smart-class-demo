@@ -30,7 +30,7 @@ One website. It opens from a link on any phone or computer; nothing is installed
 | # | For the lesson | In one sentence |
 |---|---|---|
 | 1 | **Attendance** (the main feature) | Three checkpoints for every student: he **joined** (opened the lesson on his phone), he **registered** with a code on the board that a photo cannot copy, and he **marked himself in the class photo**, which also counts the people. The lecturer sees the whole class: "joined 39/44 · registered 38/44 · in the photo 32". In the attendance sheet a click on a student's lesson changes it: "was there" or "was not there". |
-| 2 | **Comments** | A student writes a short note during or after the lesson, with a name or without. |
+| 2 | **Comments** | A student writes a short note during or after the lesson, with a name or without; he can fix or delete his own. In the lesson summary, "what the class asked, by the minute" puts each question, with its 👍, at its minute. |
 | 3 | **A question for the class** | One tap on "Did you understand?"; it opens on every phone and closes by itself after two minutes. After the lesson every question keeps its results (who understood what), and the AI says in one sentence what to explain again. |
 | 4 | **Recorded lesson** | Its own tab, in three steps: the recording's link for the students; the transcript, **made from the lesson's recording itself** (a video or audio file of a whole lesson: the browser takes out the sound, cuts it into five-minute pieces and the AI transcribes each one with its time), from the text file Zoom saves, or from recording on the page; then a short summary for the students and a one-screen report for the lecturer. The student finds every lesson's recording, summary and transcript on his home page. |
 | 5 | **Homework review** | Every submission gets the AI's review: what is met and what is missing, compared with the class. It is kept for the student only, and his ID number, e-mail, phone and name are taken out of the work before the AI reads it (an idea of Maayan Cohen, a classmate). No grade. |
@@ -173,10 +173,10 @@ More: [components](docs/05_COMPONENTS.md), [decisions](docs/11_DECISIONS.md).
 
 | Suite | Command | Result (30 Nov 2026) |
 |---|---|---|
-| Logic, with a simulated phone camera and photo attacks | `npm test` | 162 of 162 |
+| Logic, with a simulated phone camera and photo attacks | `npm test` | 166 of 166 |
 | Rules of the local server, with 40 automatic students at once | `cd server && python -m unittest` | 23 of 23 |
-| **The real store and Firebase's rules:** a whole lesson with ten Google accounts, and every cheat straight against the database (since 30 Nov also requests with a note, a second course, and who joined a lesson), on Google's own Firestore emulator (GitHub runs it on every push) | `npm run test:rules` (here without the emulator: `npm run test:real`, 149 checks) | 273 checks on GitHub |
-| Automatic lessons in a real browser (a lecturer and students; the join code and who joined, "Take attendance", the camera is a moving picture of the board; a lesson's video transcribed in pieces; the real sign-in page) | `npm run test:browser` | 95 of 95 checks |
+| **The real store and Firebase's rules:** a whole lesson with ten Google accounts, and every cheat straight against the database (since 30 Nov also requests with a note, a second course, and who joined a lesson), on Google's own Firestore emulator (GitHub runs it on every push) | `npm run test:rules` (here without the emulator: `npm run test:real`, 153 checks) | 273 checks on GitHub |
+| Automatic lessons in a real browser (a lecturer and students; the join code and who joined, "Take attendance", the camera is a moving picture of the board; a lesson's video transcribed in pieces; the real sign-in page) | `npm run test:browser` | 100 of 100 checks |
 | One day with two lessons on separate devices and the real local server | `npm run test:devices` | 19 of 19 checks |
 | **The live site's real mode on four devices** (Google's sign-in and database replaced by stand-ins): sign-in, a request to join, a scan, one phone one student, the lesson's end | `npm run test:real-browser` | 19 of 19 checks |
 | **The class photo pop-up, the student's home page, the AI's review** (no ID, e-mail or phone reaches the AI), **requests with a note, more time, several courses, a notification, the home tab, the summary tab, the sheet** | `npm run test:course` | 66 of 66 checks |

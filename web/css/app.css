@@ -842,3 +842,15 @@ body.projector .topbar .who { visibility: hidden; }
 label.btn.disabled { pointer-events: none; opacity: .65; }
 /* a row's button on one line where there is room (the joined column made the table tighter) */
 @media (min-width: 701px) { table.att td:last-child button { white-space: nowrap; } }
+/* my own comment: edit or delete it (Maor, 30 Nov 2026) */
+.comment .meta .mine-actions { display: inline-flex; gap: 6px; margin-inline-start: auto; }
+.comment .meta .mine-actions button { min-height: 32px; padding: 0 10px; font-size: .8rem; }
+.comment .meta .edited { color: var(--muted); font-style: italic; }
+.comment-editor { display: grid; gap: 8px; margin-block: 6px; }
+.comment-editor textarea { width: 100%; font: inherit; }
+/* what the class asked, by the minute (decision 84) */
+.timeline { margin-block-start: 16px; }
+.timeline-list { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 4px; max-height: 320px; overflow: auto; }
+.timeline-list li { display: flex; gap: 10px; align-items: baseline; padding: 6px 10px; border-radius: 10px; background: var(--sunk, var(--bg)); }
+.timeline-list li.hot { background: color-mix(in srgb, var(--t-sun) 85%, var(--card)); }
+.timeline-list .marks { white-space: nowrap; }

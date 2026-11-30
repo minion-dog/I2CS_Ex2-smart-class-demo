@@ -179,3 +179,14 @@ test('TC-AI-10: an ID number, e-mail or phone said in the lesson does not reach 
         assert.ok(!text.includes('123456782') && !text.includes('dana.levi@gmail.com') && !text.includes('050-1234567'), 'no ID, e-mail or phone');
     }
 });
+
+test('TC-AI-11: the lecturer\'s report reads what the class asked, each question with its time and its 👍, with no personal detail; none when nobody asked', () =>
+{
+    const asked = ['[23:30] I did not understand the inner loop (👍 3, 🤔 1)', '[31:00] mail me at dana.levi@gmail.com about n squared'];
+    const m = coachPrompt('Sorting', '[0:00] Speaker 1: today bubble sort', null, 'en', asked);
+    assert.match(m[1].content, /public questions during the lesson[\s\S]*\[23:30\] I did not understand the inner loop \(👍 3, 🤔 1\)/);
+    assert.equal(m[1].content.includes('dana.levi@gmail.com'), false, 'an e-mail in a question does not reach the AI');
+    assert.match(m[0].content, /many 👍/);
+    assert.equal(coachPrompt('Sorting', 'x', null, 'en', []).at(1).content.includes('public questions'), false);
+    assert.equal(coachPrompt('Sorting', 'x', null, 'en').at(1).content.includes('public questions'), false);
+});
