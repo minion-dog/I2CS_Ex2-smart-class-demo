@@ -243,7 +243,8 @@ Plain functions, no screen and no network. Each is tested with no browser.
 | `core/assignments.js` | `dueMs`, `lateBy`, `timeLeft`, `checksUsed`, `parseCheck`, `notSubmitted` | TC-HW-1 … 7 |
 | `core/archive.js` | `buildArchive`, `csv`, `safeName` | TC-ZIP-1, 2, 4 |
 | `core/schedule.js` | `cleanSlots`, `dueSlot`, `newlyOpened`, `openLesson`, `lessonsToEnd`, `askIfSame` | TC-SCH-1 … 6 |
-| `core/reactions.js` | `cleanEmojis`, `tally` | TC-RX-1 … 3 |
+| `core/reactions.js` | `cleanEmojis`, `tally`, `byLikes` | TC-RX-1 … 4 |
+| `core/ticket.js` | `lessonTicket`, `ticketClock` | TC-TK-1 … 3 |
 | `core/staff.js`, `core/signin.js` | `cleanEmail`, `lecturerRows`, `phoneId`, `phoneState`, `joinStep`, `authErrorKey` | TC-STF-1 … 8; TC-SGN-1, 2 |
 | `core/course.js` | `cleanCourseName`, `cleanRecordingUrl`, `cleanReview`, `lessonRows`, `attendanceTally`, `landingPage`, `stillToDo` | TC-CRS-1 … 8 |
 | `core/privacy.js` | `israeliIdValid`, `stripPersonal`, `removedCount`, `addRemoved` (idea: Maayan Cohen) | TC-PRV-1 … 8 |
