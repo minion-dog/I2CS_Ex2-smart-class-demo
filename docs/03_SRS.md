@@ -171,6 +171,7 @@ a summary and report of the recorded lesson, and a homework check before submitt
 | G-17 | open the lecturer's page on **one feed of his lessons**: a card per lesson, newest first, with lit notes for requests to answer, new questions and new private notes, and whether the summary is ready; one tap opens the lesson. | I | TC-REQ-4; browser (course page suite) |
 | G-18 | let one account enter as a lecturer or as a student, with a switch in the top bar; a lecturer who is not on the class list is added to it first, after he agrees. | N | by hand on the real site |
 | G-19 | after the user allowed it once (one line on the home page: "Turn on" or "Not now"), show a **notification of the device** when the page is not on the screen: a lesson started, attendance is open, a new class photo, a grade, a quiz; for the lecturer, a new request; a tap brings the site forward. | N | browser (course page suite: the lecturer's hidden page) |
+| G-20 | keep the AI answering when its model is busy, over its free limit or silent: ask the next model, and Groq last; say which model answered (decision 90). | C | TC-WRK-9, TC-WRK-10; live on 30 Nov |
 
 ## 4. What is stored
 

@@ -18,7 +18,7 @@ One website for a physical lesson, with the five features of the assignment:
 
 | Check | Result |
 |---|---|
-| Logic tests | 172 of 172 |
+| Logic tests | 174 of 174 |
 | Rules tests, including 40 automatic students at once | 25 of 25 |
 | The real store and Firebase's rules on Google's own emulator (a whole lesson with ten accounts, every cheat, requests, a second course, who joined, editing a comment) | 301 checks on GitHub |
 | The live site's real mode on four devices, Google replaced by stand-ins | 19 of 19 checks |
@@ -61,7 +61,7 @@ The full list, with dates and costs: [decision log](11_DECISIONS.md).
 - **The real system is one day old.** Since 29 Nov the live site is the real system (Google sign-in, Firebase). Its rules run on Google's emulator on every push; a full class of real phones on it was not tried yet. The AI runs through our Cloudflare Worker since 30 Nov (afternoon): it refuses a request with no sign-in, and it answered a signed-in lecturer from the live site; a whole lesson's summary and a student's check were not yet run there ([setup guide](SETUP_HE.md)).
 - **One phone, one student is a light lock.** A cleared browser or a private window gives a phone a new number; the class photo is the stronger check.
 - **Rules are published by hand.** Every change of `firestore.rules` must be published in the Firebase console (the rules of 30 Nov were published that afternoon and evening, the last at 18:04, for who joined a lesson and editing a comment); the emulator on GitHub tests the file, not what is published.
-- **The new AI requests of 28 Nov** (summary with chapter times, the lecturer's report, the student's check) were tested with faked answers and not yet with the real AI.
+- **The new AI requests of 28 Nov** (summary with chapter times, the lecturer's report, the student's check) were tested with faked answers; with the real AI only short ones went through. On 30 Nov Google's main model said "high demand" to every request, so the AI Worker now asks other models and Groq last (decision 90). A short summary (23 s) and a short recording (4.5 s) then worked on the live site; whole lessons are still to be run.
 - **Courses share one site.** All lecturers see all courses, and the rules know a student of the site, not of a course. No groups inside a course.
 - **The checker's batch check** of a whole class's repositories was asked for in a lecture and is not built.
 
