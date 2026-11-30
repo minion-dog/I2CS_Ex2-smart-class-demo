@@ -17,6 +17,8 @@
         <span class="who"></span>
         <button class="secondary small theme-btn" id="theme-btn" type="button" aria-label="עיצוב"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.9 1.2-1.8l-.4-.9c-.5-1 .2-2.3 1.4-2.3H17a4 4 0 0 0 4-4c0-4.9-4-9-9-9z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7" r="1.2"/><circle cx="15.5" cy="7.5" r="1.2"/></svg><span id="theme-name"></span></button>
         <button class="secondary small" id="lang" data-i18n="langSwitch">English</button>
+        <!-- an account that is lecturer and student moves between the sides here (30 Nov 2026) -->
+        <button class="secondary small" id="switch-side" type="button" hidden></button>
         <button class="secondary small" id="signout" data-i18n="signOut">יציאה</button>
     </header>
     <!-- Two pages (29 Nov 2026): the lesson in the room now, and the student's course page,
@@ -31,12 +33,6 @@
         <div class="ticket" id="me-ticket">
             <div class="ring" id="me-ring" style="--p:0"><span id="me-count">–</span></div>
             <div class="grow"><b id="me-title"></b><small id="me-sub"></small></div>
-        </div>
-        <!-- registered in the open lesson: the live ticket (decision 62): the lesson's colour and
-             shape, the same on every phone of this lesson; a clock that runs, stripes that move -->
-        <div class="live-pass" id="me-pass" hidden>
-            <svg class="pass-mark" viewBox="0 0 24 24" aria-hidden="true"><path id="me-pass-mark"/></svg>
-            <div class="grow"><b class="pass-clock" id="me-pass-clock" dir="ltr"></b><small id="me-pass-name"></small></div>
         </div>
         <!-- registered in the open lesson: what was checked, in one line (decision 60) -->
         <p class="trust" id="me-trust" role="status" hidden></p>

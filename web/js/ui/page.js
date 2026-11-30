@@ -6,6 +6,7 @@ import { getStore, demoMode, lanMode, modeSuffix } from '../data/store.js';
 import { STORE_ERROR } from '../data/firebase-store.js';
 import { applyLanguage, toggleLanguage, t } from './i18n.js';
 import { el, watchConnection, ask } from './dom.js';
+import { rosterEntry } from '../core/staff.js';
 
 /**
  * Starts a page for one role: language, top bar, offline banner, and a
@@ -78,6 +79,7 @@ export function startPage(role)
             }
             document.querySelector('.who').textContent = user.name + ' · ' + user.email;
             heroUser = user;
+            setupSideSwitch(store, user, role, suffix);
             setHero(null);
             if (!done)
             {
@@ -86,6 +88,61 @@ export function startPage(role)
             }
         });
     });
+}
+
+/**
+ * One account can be the lecturer and a student (30 Nov 2026: "so we can be both"). The top bar
+ * of a lecturer has "Student side"; the student side of such an account has "Lecturer side".
+ * A lecturer who is not on the class list yet is added to it first, after he agrees (the student
+ * side reads and writes as a student, which the rules allow only for the class list). The choice
+ * is kept on this device, as on the sign-in page.
+ * @param {object} store - the data store
+ * @param {object} user - the signed-in user
+ * @param {string} role - the page's side: 'lecturer' or 'student'
+ * @param {string} suffix - the mode's part of the address
+ */
+function setupSideSwitch(store, user, role, suffix)
+{
+    const button = document.getElementById('switch-side');
+    const isLecturer = role === 'lecturer' || user.isLecturer === true;
+    if (!button || store.kind !== 'firebase' || !isLecturer)
+    {
+        return;
+    }
+    const to = role === 'lecturer' ? 'student' : 'lecturer';
+    button.textContent = t(to === 'student' ? 'switchToStudent' : 'switchToLecturer');
+    button.hidden = false;
+    button.onclick = async () =>
+    {
+        if (to === 'student' && !user.canStudent)
+        {
+            if (!await ask(t('switchAddMe'), t('switchAddYes'), t('cancel')))
+            {
+                return;
+            }
+            button.disabled = true;
+            try
+            {
+                const now = await store.listRoster();
+                await store.saveRoster(now.filter((r) => r.email !== user.email).concat([rosterEntry(user.name, user.email)]));
+            }
+            catch (e)
+            {
+                button.disabled = false;
+                serverBanner(t('error') + ': ' + e.message);
+                return;
+            }
+        }
+        try
+        {
+            localStorage.setItem('smartclass-enter-as', to);
+        }
+        catch (e)
+        {
+            // private mode: the choice holds for this visit only
+        }
+        location.replace((to === 'student' ? 'student.html' : 'lecturer.html') + suffix);
+    };
 }
 
 /**

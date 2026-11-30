@@ -74,8 +74,6 @@ BUGS = [
      "if (!c || c.visibility !== 'public' || c.fromLecturer === true)", "if (!c)", "js"),
     ("the photo test shows one photo as if it were ten joined", "web/js/core/noisyqr.js",
      "out[i + c] = Math.round(sum / n);", "out[i + c] = photos[0][i + c];", "js"),
-    ("every lesson has the same live ticket (a screenshot from last week passes the ticket check)", "web/js/core/ticket.js",
-     "const h = mix(String(sessionId));", "const h = mix('');", "js"),
 ]
 
 

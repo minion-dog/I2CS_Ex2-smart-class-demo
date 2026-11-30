@@ -125,8 +125,9 @@ button, .btn { font-weight: 600; transition: transform .12s, background-color .1
 /* the main (violet) buttons darken under the mouse. Not the buttons with a look of their own: the tabs, the strong-code
    offer, the quiz board's buttons, the zoom buttons (30 Nov 2026: an accessibility check found dark writing on the dark
    violet when the mouse was over a tab) */
-button:not(.secondary):not(.danger):not(.act):not(.tile):not(.hero-btn):not(.react):not([role="tab"]):not(.qr-strong):not(.qz-go):not(.qz-close):not(.qz-skip):not(.fv-zoom button):not(.zoom-buttons button):hover:not(:disabled) { background: var(--brand-ledge); }
+button:not(.secondary):not(.danger):not(.act):not(.tile):not(.hero-btn):not(.react):not([role="tab"]):not(.qr-strong):not(.qr-back):not(.qz-go):not(.qz-close):not(.qz-skip):not(.fv-zoom button):not(.zoom-buttons button):hover:not(:disabled) { background: var(--brand-ledge); }
 .qr-strong:hover:not(:disabled) { filter: brightness(.96); }
+.qr-back:hover:not(:disabled) { background: #eee; }
 .fv-zoom button:hover:not(:disabled) { background: var(--sunk); }
 .qz-go:hover:not(:disabled) { filter: brightness(.95); }
 .qz-close:hover:not(:disabled), .qz-skip:hover:not(:disabled) { background: rgba(255, 255, 255, .24); }
@@ -296,7 +297,7 @@ table.att button.icon { min-height: 30px; width: 30px; padding: 0; border-radius
 .act-ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--card); flex: none; }
 .act-ico .ico { width: 19px; height: 19px; }
 .act-text b { display: block; font-weight: 600; } .act-text small { display: block; color: var(--muted); font-size: .8rem; }
-.c-violet { color: var(--brand); } .c-teal { color: var(--course); } .c-rose { color: var(--manual); } .c-sun { color: var(--warn); } .c-ok { color: var(--ok); }
+.c-violet { color: var(--brand); } .c-teal { color: var(--course); } .c-rose { color: var(--manual); } .c-sun { color: var(--warn); }
 
 /* =========================================================== assignments (PDF, deadline, AI check) */
 /* the lecturer's "choose the PDF" box */

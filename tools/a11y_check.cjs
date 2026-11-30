@@ -4,10 +4,10 @@
 // Runs the real pages in demo mode and lets axe-core (the open-source checker that browsers'
 // own tools use) test each screen against the WCAG 2.0, 2.1 and 2.2 rules of levels A and AA
 // that a program can check: contrast, names of buttons and fields, roles, the language of
-// the page, and more. Twelve screens: the sign-in page on a phone; the lecturer's new lesson,
-// a live lesson with a full class, the photo test, the ticket check, the class photo, the
+// the page, and more. Ten screens: the sign-in page on a phone; the lecturer's new lesson,
+// a live lesson with a full class, the class photo, the
 // sheet, the class list and the assignments; the student's lesson before and after the scan,
-// and his course page with the live ticket. Each in the light and in the dark look.
+// and his course page. Each in the light and in the dark look.
 // The mouse stays where the last click left it, as a person's does (that is how the check
 // found dark writing on dark violet under the mouse, 30 Nov 2026).
 //
@@ -95,7 +95,7 @@ async function check(page, name, found)
 }
 
 /**
- * Goes through the twelve screens in one look.
+ * Goes through the ten screens in one look.
  * @param {object} browser - Chromium
  * @param {string} base - the site's address
  * @param {'light'|'dark'} look - the phone's light or dark setting (the site follows it)
@@ -125,14 +125,6 @@ async function screens(browser, base, look, found)
     await L.evaluate(() => document.getElementById('demo-class').click());
     await L.waitForFunction(() => document.querySelector('#n-present').textContent.startsWith('43/'));
     await check(L, 'lecturer: a live lesson, full class' + tag, found);
-    await L.click('#qr-photo-test');
-    await L.waitForSelector('#photo-test[open]');
-    await check(L, 'lecturer: what a photo of the code shows' + tag, found);
-    await L.click('#photo-test-close');
-    await L.click('#act-ticket');
-    await L.waitForSelector('#ticket-check[open]');
-    await check(L, 'lecturer: the ticket check' + tag, found);
-    await L.click('#ticket-check-close');
     await L.click('#act-photo');
     await L.waitForSelector('#photo-dialog[open]');
     await check(L, 'lecturer: the class photo' + tag, found);
@@ -154,8 +146,8 @@ async function screens(browser, base, look, found)
     await check(S, 'student: the lesson now, to scan' + tag, found);
     await S.waitForSelector('#demo-join:not([hidden])');
     await S.click('#demo-join');
-    await S.waitForSelector('#me-pass:not([hidden])');
-    await check(S, 'student: course page with the live ticket' + tag, found);
+    await S.waitForFunction(() => document.querySelector('#me-ticket').dataset.state === 'in');
+    await check(S, 'student: course page, registered' + tag, found);
     await S.click('#tabs button[data-tab="scan"]');
     await check(S, 'student: the lesson now, registered' + tag, found);
     await ctx.close();

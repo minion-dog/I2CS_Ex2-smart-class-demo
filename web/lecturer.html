@@ -17,6 +17,8 @@
         <span class="who"></span>
         <button class="secondary small theme-btn" id="theme-btn" type="button" aria-label="עיצוב"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.9 1.2-1.8l-.4-.9c-.5-1 .2-2.3 1.4-2.3H17a4 4 0 0 0 4-4c0-4.9-4-9-9-9z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7" r="1.2"/><circle cx="15.5" cy="7.5" r="1.2"/></svg><span id="theme-name"></span></button>
         <button class="secondary small" id="lang" data-i18n="langSwitch">English</button>
+        <!-- an account that is lecturer and student moves between the sides here (30 Nov 2026) -->
+        <button class="secondary small" id="switch-side" type="button" hidden></button>
         <button class="secondary small" id="signout" data-i18n="signOut">יציאה</button>
     </header>
     <nav class="tabs" id="tabs" role="tablist">
@@ -29,7 +31,6 @@
         <header class="hero" id="hero">
             <div class="hero-text" aria-live="polite"><p class="hero-hi" id="hero-hi"></p><h1 class="hero-title" id="hero-title"></h1><p class="hero-sub" id="hero-sub"></p></div>
             <div class="hero-actions" id="hero-actions" hidden>
-                <button class="hero-btn solid" id="fullscreen"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg><span data-i18n="qrProject"></span></button>
                 <button class="hero-btn ghost" id="end-session" data-i18n="endSession"></button>
                 <button class="hero-btn ghost" id="close-view" data-i18n="backToLessons"></button>
             </div>
@@ -137,19 +138,19 @@
                                 <div class="timer" id="qr-timer"></div>
                                 <!-- the gentle code is not read: one tap brings the strong one back (decision 57) -->
                                 <button type="button" class="qr-strong" id="qr-strong" data-i18n="qrStrong" hidden></button>
-                                <p class="qr-exit" data-i18n="qrExit"></p>
+                                <!-- on the whole screen: a clear way back (a click anywhere works too) -->
+                                <button type="button" class="qr-back" id="qr-back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg><span data-i18n="qrBack"></span></button>
                             </div>
-                            <p class="hint center" data-i18n="qrSmallHint"></p>
+                            <!-- the code's own button, right under it (30 Nov 2026: up in the band it was not found) -->
+                            <div class="qr-actions">
+                                <button type="button" id="fullscreen"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg><span data-i18n="qrProject"></span></button>
+                            </div>
                             <!-- white against grey instead of black: easier on the eyes; off until the lecturer chooses it -->
                             <label class="check qr-gentle"><input type="checkbox" id="qr-gentle"> <span data-i18n="qrGentle"></span></label>
-                            <p class="hint" id="qr-gentle-hint" data-i18n="qrGentleHint" hidden></p>
-                            <!-- the anti-cheat, visible (decision 60): what a photo of this code shows -->
-                            <p class="shield"><span data-i18n="qrShield"></span> <button type="button" class="secondary small" id="qr-photo-test" data-i18n="qrPhotoTest"></button></p>
                         </div>
                         <div class="card now-card t-violet">
                             <h2 data-i18n="nowInLecture"></h2>
                             <button class="act" id="act-photo" type="button" aria-haspopup="dialog" aria-controls="photo-dialog"><span class="act-ico c-teal"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></span><span class="act-text grow"><b data-i18n="actPhoto"></b><small id="act-photo-sub" data-i18n="actPhotoSub"></small></span><span class="act-badge" id="photo-badge" hidden></span></button>
-                            <button class="act" id="act-ticket" type="button" aria-haspopup="dialog" aria-controls="ticket-check"><span class="act-ico c-ok"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4z"/><path d="M14 6v2M14 11v2M14 16v2"/></svg></span><span class="act-text"><b data-i18n="actTicket"></b><small data-i18n="actTicketSub"></small></span></button>
                             <button class="act" id="act-quiz" type="button"><span class="act-ico c-violet"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 3 14 9-14 9V3z"/></svg></span><span class="act-text"><b data-i18n="actQuiz"></b><small data-i18n="actQuizSub"></small></span></button>
                             <button class="act" id="act-record" type="button"><span class="act-ico c-sun"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg></span><span class="act-text"><b data-i18n="actRecord"></b><small data-i18n="actRecordSub"></small></span></button>
                             <button class="act" id="act-export" type="button"><span class="act-ico c-rose"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg></span><span class="act-text"><b data-i18n="actExport"></b><small data-i18n="actExportSub"></small></span></button>
@@ -363,38 +364,6 @@
         </section>
         <!-- the class photo: a pop-up of its own, not a section of the page (Maor, 29 Nov 2026:
              "it's a pop up, easier and more convenient"). "The class photo" on the live tab opens it. -->
-        <!-- what a photo of the code shows: one frame and ten joined, each tried by a normal QR reader (decision 60) -->
-        <dialog id="photo-test" class="pop photo-test" aria-labelledby="photo-test-title">
-            <div class="pop-head">
-                <h2 id="photo-test-title" class="grow" data-i18n="photoTestTitle"></h2>
-                <button id="photo-test-close" class="secondary small" type="button" data-i18n="close"></button>
-            </div>
-            <div class="pop-body">
-                <p class="hint" data-i18n="photoTestHint"></p>
-                <div class="pt-shots">
-                    <figure><canvas id="pt-one"></canvas><figcaption><b data-i18n="photoTestOne"></b><span id="pt-one-v"></span></figcaption></figure>
-                    <figure><canvas id="pt-many"></canvas><figcaption><b data-i18n="photoTestMany"></b><span id="pt-many-v"></span></figcaption></figure>
-                </div>
-                <p data-i18n="photoTestWhy"></p>
-            </div>
-        </dialog>
-        <!-- the ticket check (decision 62): the open lesson's live ticket, big, for the class to compare with their phones -->
-        <dialog id="ticket-check" class="pop ticket-check" aria-labelledby="ticket-check-title">
-            <div class="pop-head">
-                <h2 id="ticket-check-title" class="grow" data-i18n="ticketCheckTitle"></h2>
-                <button id="ticket-check-close" class="secondary small" type="button" data-i18n="close"></button>
-            </div>
-            <div class="pop-body">
-                <p class="hint" data-i18n="ticketCheckHint"></p>
-                <div class="live-pass big" id="tc-pass">
-                    <svg class="pass-mark" viewBox="0 0 24 24" aria-hidden="true"><path id="tc-pass-mark"/></svg>
-                    <div><b class="pass-clock" id="tc-pass-clock" dir="ltr"></b><small id="tc-pass-name"></small></div>
-                </div>
-                <!-- how many registered: the lecturer compares it with the phones that are up -->
-                <p class="tc-count" id="tc-count" role="status"></p>
-                <p data-i18n="ticketCheckWhy"></p>
-            </div>
-        </dialog>
         <dialog id="photo-dialog" class="pop" aria-labelledby="photo-pop-title">
             <div class="pop-head">
                 <h2 id="photo-pop-title" class="grow" data-i18n="classPhoto"></h2>
