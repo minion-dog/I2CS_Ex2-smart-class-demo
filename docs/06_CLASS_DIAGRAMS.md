@@ -269,6 +269,7 @@ Plain functions, no screen and no network. Each is tested with no browser.
 | `core/scan-engine.js` | `ScanEngine` | TC-QR-12 … 17, TC-FRM-4, 5 |
 | `core/frame.js` | `findFrame`, `squareTo`, `straighten` | TC-FRM-1 … 3 |
 | `core/payload.js` | `encodePayload`, `decodePayload`, `isCurrentCode` | TC-PL-1 … 4 |
+| `ui/join.js` | `drawQr` (the plain join code, in the middle of its square) | TC-QR-20 |
 | `core/guide.js` | `boxOnScreen`, `hintFor`, `smooth` | TC-GD-1 … 3 |
 | `core/faces.js` | `mergeBoxes`, `hitTest`, `nextStep`, `photoStats`, `compareWithScans`, `keptCount`, `keepPhotoUntil`, `photosToForget`, `markedInPhoto` | TC-FACE-1 … 13 |
 | `core/sheet.js` | `buildAttendanceSheet`, `commentsSheet`, `canCommentNow`, `lowAttendance` | TC-SH-1 … 6 |

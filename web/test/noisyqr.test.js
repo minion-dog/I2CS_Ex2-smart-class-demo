@@ -1,7 +1,8 @@
 // Tests for the "QR you can't photograph" v2 (core/noisyqr.js): the flicker code.
 // A simulated hand-held 30 fps camera films the screen (exposure blends phases,
-// sensor noise, hand shake). TC-QR-1..17; TC-QR-13 to 15 film the yellow code, TC-QR-16 the
-// blue one, TC-QR-17 the dark one, with a camera that sees colour (color-camera.js). Run: npm test
+// sensor noise, hand shake). TC-QR-1..20; TC-QR-13 to 15 film the yellow code, TC-QR-16 the
+// blue one, TC-QR-17 the dark one, with a camera that sees colour (color-camera.js); TC-QR-20 checks
+// that the plain join code sits in the middle of its square. Run: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -821,3 +822,47 @@ test('TC-QR-19: "what a photo of the code shows": one frame of the board and ten
     }
 });
 
+
+test('TC-QR-20: the plain join code sits in the middle of its square: the same white on the left and the right, on top and at the bottom', async () =>
+{
+    // Maor, 30 Nov: "beside the QR code at the beginning is off center". A square of 480 pixels does
+    // not divide into whole squares of the code; all the rest went to the right and the bottom.
+    const { drawQr } = await import('../js/ui/join.js');
+    globalThis.qrcode = qrcode;
+    const cases = [[480, 'https://minion-dog.github.io/I2CS_Ex2-smart-class-demo/student.html?s=Lx7Qe2M9X4TBfR3k'],
+        [232, 'http://192.168.1.20:8000/'], [480, 'https://minion-dog.github.io/I2CS_Ex2-smart-class-demo/']];
+    for (const [side, text] of cases)
+    {
+        const dark = [];
+        const g = { fillStyle: '', fillRect(x, y, w, h)
+        {
+            if (this.fillStyle === '#000')
+            {
+                dark.push([x, y, w, h]);
+            }
+        } };
+        drawQr({ width: side, height: side, getContext: () => g }, text);
+        const cell = dark[0][2];
+        const left = Math.min(...dark.map((d) => d[0]));
+        const right = side - Math.max(...dark.map((d) => d[0] + d[2]));
+        const top = Math.min(...dark.map((d) => d[1]));
+        const bottom = side - Math.max(...dark.map((d) => d[1] + d[3]));
+        assert.ok(Math.abs(left - right) <= 1 && Math.abs(top - bottom) <= 1,
+            side + ' px: white left ' + left + ', right ' + right + ', top ' + top + ', bottom ' + bottom);
+        assert.ok(Math.min(left, right, top, bottom) >= 2 * cell, 'at least two white squares around the code (' + side + ' px)');
+        assert.ok(dark.every((d) => Number.isInteger(d[0]) && Number.isInteger(d[1])), 'whole pixels: sharp edges (' + side + ' px)');
+        const rgba = new Uint8ClampedArray(side * side * 4).fill(255);
+        for (const [x, y, w, h] of dark)
+        {
+            for (let yy = y; yy < y + h; yy++)
+            {
+                for (let xx = x; xx < x + w; xx++)
+                {
+                    rgba.fill(0, 4 * (yy * side + xx), 4 * (yy * side + xx) + 3);
+                }
+            }
+        }
+        const read = jsQR(rgba, side, side);
+        assert.equal(read && read.data, text, 'a normal QR reader reads the centred code (' + side + ' px)');
+    }
+});

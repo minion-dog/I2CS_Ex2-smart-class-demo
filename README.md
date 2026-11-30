@@ -162,7 +162,7 @@ More: [components](docs/05_COMPONENTS.md), [decisions](docs/11_DECISIONS.md).
 
 | Suite | Command | Result (30 Nov 2026) |
 |---|---|---|
-| Logic, with a simulated phone camera and photo attacks | `npm test` | 150 of 150 |
+| Logic, with a simulated phone camera and photo attacks | `npm test` | 151 of 151 |
 | Rules of the local server, with 40 automatic students at once | `cd server && python -m unittest` | 23 of 23 |
 | **The real store and Firebase's rules:** a whole lesson with ten Google accounts, and every cheat straight against the database (since 30 Nov also requests with a note and a second course), on Google's own Firestore emulator (GitHub runs it on every push) | `npm run test:rules` (here without the emulator: `npm run test:real`, 146 checks) | 264 checks on GitHub |
 | Automatic lessons in a real browser (a lecturer and students; the join code, "Take attendance", the camera is a moving picture of the board; the real sign-in page) | `npm run test:browser` | 84 of 84 checks |
