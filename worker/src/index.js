@@ -30,7 +30,7 @@
 // "This model is currently experiencing high demand" for every request, and a recording got no
 // answer at all for 100 s (Cloudflare gave 524). So the Worker no longer depends on one model:
 // it asks the main model (MODEL), and when that one is busy, over its free limit, gone, or silent
-// for 45 s, it asks the next model of FALLBACK_MODELS, all with the same key and the same request,
+// for 35 s, it asks the next model of FALLBACK_MODELS, all with the same key and the same request,
 // and all within 95 s. A wrong request or key (400, 401, 403) is not tried again: every model
 // would refuse it the same way. The answer says which model answered (X-SmartClass-Model) and
 // what each one said (X-SmartClass-Tried), so a problem can be seen without logs. When the Worker
