@@ -26,7 +26,7 @@ const DEMO_ANSWERS_AT_ONCE = 5;         // demo sample class: answers to a quest
 const DEMO_ANSWER_EVERY_MS = 800;
 const DEMO_SILENT_EVERY = 6;            // demo sample class: about one student in six does not answer
 const CHANNEL = 'smartclass-demo';
-const LECTURER = Object.freeze({ uid: 'demo-lecturer', email: 'lecturer@demo', name: 'המרצה (הדגמה)' });
+const LECTURER = Object.freeze({ uid: 'demo-lecturer', email: 'lecturer@demo', name: 'המרצה (ניסיון)' });
 
 /** A Store backed by localStorage. */
 export class FakeStore

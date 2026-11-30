@@ -282,6 +282,7 @@ Plain functions, no screen and no network. Each is tested with no browser.
 | `core/transcript.js` | `parseTranscript`, `talkStats`, `tipsFromStats`, `cuesToText`, `parseCoach` | TC-TRN-1 … 9 |
 | `core/audio-pieces.js` | `cutPoints`, `mono`, `loudness`, `wav` | TC-AU-1 … 5 |
 | `core/timeline.js` | `lessonTimeline`, `busiestStretch`, `timelineLines` | TC-TL-1 … 3 |
+| `core/overview.js` | `courseCards` | TC-OV-1 |
 | `core/assignments.js` | `dueMs`, `lateBy`, `timeLeft`, `checksUsed`, `parseCheck`, `notSubmitted` | TC-HW-1 … 7 |
 | `core/archive.js` | `buildArchive`, `csv`, `safeName` | TC-ZIP-1, 2, 4 |
 | `core/schedule.js` | `cleanSlots`, `dueSlot`, `newlyOpened`, `openLesson`, `lessonsToEnd`, `askIfSame` | TC-SCH-1 … 6 |

@@ -584,6 +584,27 @@ async function main()
     await L.waitForSelector('#past-sessions .feed-card');
     check('back in the first course: only its own lesson is on the home page', await L.locator('#past-sessions .feed-card').count() === 1);
     await picture(L, '12-lecturer-course-bar');
+    // my courses (decision 86, Maor, 30 Nov 2026): the home tab starts with a card per course, a card opens its page
+    check('inside a course its page has the way back to all the courses', await L.isVisible('#back-courses') && await L.isHidden('#courses-home'));
+    await L.click('#back-courses');
+    await L.waitForSelector('#courses-home:not([hidden])');
+    const algebra = L.locator('#course-cards .course-card', { hasText: 'אלגברה ליניארית' });
+    check('"← All courses": a card per course, each with what matters in it, and the course of the page marked',
+        await L.locator('#course-cards .course-card').count() === 2 && await L.isHidden('#no-session')
+        && await L.locator('#course-cards .course-card.here').count() === 1 && await algebra.count() === 1
+        && /👥/.test(await L.textContent('#course-cards .course-card.here')) && /📝/.test(await algebra.textContent()));
+    check('the new course\'s card counts its one lesson; no lesson is open in it', /אחד|One/.test(await algebra.textContent())
+        && await algebra.locator('.cc-live').count() === 0);
+    await picture(L, '12b-my-courses');
+    await L.reload();
+    await L.waitForSelector('#courses-home:not([hidden])');
+    check('the page opened again in this tab: still the cards, until a course is opened', await L.isHidden('#no-session'));
+    await Promise.all([L.waitForNavigation(), algebra.click()]);
+    await L.waitForSelector('#no-session:not([hidden])');
+    check('a card opens that course\'s own page', await L.inputValue('#course-pick') !== 'main' && await L.isVisible('#back-courses')
+        && await L.isHidden('#courses-home'));
+    await Promise.all([L.waitForNavigation(), L.selectOption('#course-pick', 'main')]);
+    await L.waitForSelector('#no-session:not([hidden])');
 
     // ------------------------------------------------------------ the end
     scene = 'the end';

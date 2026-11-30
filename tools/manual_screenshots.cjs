@@ -684,6 +684,21 @@ async function main()
     await L.setViewportSize({ width: 1280, height: 560 });
     await shot(L, '26-same-lesson-question');
 
+    // my courses (decision 86): with a second course the home tab starts with a card per course
+    await L.click('#still-yes');
+    await L.click('[data-tab="home"]');
+    await L.click('#course-new');
+    await L.fill('#course-new-name', 'אלגברה ליניארית 1');
+    await Promise.all([L.waitForNavigation(), L.click('#course-new-make')]);
+    await L.waitForFunction(() => document.querySelector('#course-pick').options.length === 2);
+    await L.addStyleTag({ content: NO_DEMO });
+    await L.click('[data-tab="home"]');
+    await L.click('#back-courses');
+    await L.waitForSelector('#course-cards .course-card');
+    await L.setViewportSize({ width: 1280, height: 700 });
+    await L.waitForTimeout(400);
+    await shot(L, '35-my-courses');
+
     await browser.close();
     site.close();
     console.log('pictures written to docs/manual: ' + fs.readdirSync(OUT).filter((f) => f.endsWith('.png')).length);

@@ -18,17 +18,17 @@ One website for a physical lesson, with the five features of the assignment:
 
 | Check | Result |
 |---|---|
-| Logic tests | 166 of 166 |
+| Logic tests | 167 of 167 |
 | Rules tests, including 40 automatic students at once | 23 of 23 |
-| The real store and Firebase's rules on Google's own emulator (a whole lesson with ten accounts, every cheat, requests, a second course, who joined) | 273 checks on GitHub |
+| The real store and Firebase's rules on Google's own emulator (a whole lesson with ten accounts, every cheat, requests, a second course, who joined, editing a comment) | 282 checks on GitHub |
 | The live site's real mode on four devices, Google replaced by stand-ins | 19 of 19 checks |
-| Automatic lessons in a real browser (a lecturer and students, the camera replaced by a picture of the board) | 100 of 100 checks |
+| Automatic lessons in a real browser (a lecturer and students, the camera replaced by a picture of the board) | 98 of 98 checks |
 | One day with two lessons on separate devices and the real local server | 19 of 19 checks |
-| The class photo pop-up, the home pages, the AI's review (no ID reaches the AI), requests, more time, several courses, the summary tab, the sheet | 66 of 66 checks |
+| The class photo pop-up, the home pages, the AI's review (no ID reaches the AI), requests, more time, several courses, the summary tab, the sheet | 71 of 71 checks |
 | Every control on a phone-size screen can be reached | 33 of 33 checks |
 | An update of the site in a browser that still holds the old version | 4 of 4 checks |
 | Thirty planted bugs | 30 of 30 caught |
-| Accessibility check (axe-core, WCAG 2.2 A and AA), 19 screens in two looks | 38 screens, 0 violations |
+| Accessibility check (axe-core, WCAG 2.2 A and AA), 20 screens in two looks | 40 screens, 0 violations |
 | A photo, joined photos, a film sent to a friend | Never registered |
 | Real phones | The scanner reads the code; a normal camera sees blur |
 

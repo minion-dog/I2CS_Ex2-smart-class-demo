@@ -375,15 +375,12 @@ async function main()
         await L.locator('#attendance-list tr.joined-row .badge.joined').count() === 1
         && /\d:\d\d/.test(await L.textContent('#attendance-list tr.joined-row td:nth-child(2)'))
         && (await L.textContent('#n-joined')).startsWith('1/') && (await L.textContent('#n-present')).startsWith('0'));
-    check('the rest of the class is one press away, with how many they are',
-        (await L.textContent('#class-rest')).includes(String(students.length - 1)));
-    await L.click('#class-rest');
-    check('the press shows the whole class list: each one "did not join", with "mark present"',
+    // Maor, 30 Nov 2026: the whole class in view, with no button to show or hide it
+    check('the rest of the class list is in view: each one "did not join", with "mark present", and no button to hide them',
         await L.locator('#attendance-list tr.rest-row').count() === students.length - 1
         && await L.locator('#attendance-list tr.rest-row .badge.absent').count() === students.length - 1
-        && await L.locator('#attendance-list tr.rest-row button').count() === students.length - 1);
-    await L.click('#class-rest');
-    check('and a second press hides them again', await L.locator('#attendance-list tr.rest-row').count() === 0);
+        && await L.locator('#attendance-list tr.rest-row button').count() === students.length - 1
+        && await L.locator('#class-rest').count() === 0);
     await waiter.close();
     await L.click('#att-open');
     await L.waitForSelector('#photo-dialog[open]');

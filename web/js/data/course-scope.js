@@ -10,6 +10,7 @@
 // Everything else goes to the store unchanged. Old data has no course: it is the course "main".
 
 import { MAIN, COURSES, courseOf, coursesOf, inCourse, mergeRoster } from '../core/courses.js';
+import { courseCards } from '../core/overview.js';
 
 const SAVED = 'smartclass-course';
 
@@ -224,6 +225,54 @@ export function scopeToCourse(inner, course = savedCourse() || MAIN)
         async createCourse(name)
         {
             return inner.createCourse(name);
+        },
+
+        /**
+         * The lecturer's courses at a glance (decision 86): every course with what matters in it,
+         * from every lesson, assignment and class-list entry of the site (not only this page's course).
+         * @param {function(object[]):void} cb - receives the cards of core/overview.js courseCards
+         * @returns {function():void} unsubscribe
+         */
+        watchOverview(cb)
+        {
+            let courses = null;
+            let lessons = null;
+            let tasks = null;
+            let roster = null;
+            const send = () =>
+            {
+                if (courses !== null && lessons !== null && tasks !== null && roster !== null)
+                {
+                    cb(courseCards(courses, lessons, tasks, roster, Date.now()));
+                }
+            };
+            inner.listRoster().then((r) =>
+            {
+                roster = r;
+                send();
+            }, () =>
+            {
+                roster = [];
+                send();
+            });
+            const stops = [
+                scope.watchCourses((list) =>
+                {
+                    courses = list;
+                    send();
+                }),
+                inner.watchSessions((list) =>
+                {
+                    lessons = list;
+                    send();
+                }),
+                inner.watchAssignments((list) =>
+                {
+                    tasks = list;
+                    send();
+                })
+            ];
+            return () => stops.forEach((stop) => stop());
         }
     };
     if (!canCourses)
