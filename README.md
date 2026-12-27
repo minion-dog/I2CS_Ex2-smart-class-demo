@@ -1,6 +1,6 @@
 # SmartClass: one website for the lesson (Intro2SE Ex2)
 
-**Team:** Maor Kron (---------), Noam Yaakov Ohayon (---------) · Ariel University · Introduction to Software Engineering · Ex2 "Vibe Coding & Deep Designing"
+**Team:** Maor Kron, Noam Yaakov Ohayon · Ariel University · Introduction to Software Engineering · Ex2 "Vibe Coding & Deep Designing"
 
 **Live site:** https://minion-dog.github.io/I2CS_Ex2-smart-class-demo/ (real: sign in with Google; or the button "try it without an account") · **Repository:** https://github.com/minion-dog/I2CS_Ex2-smart-class-demo
 
