@@ -1,6 +1,6 @@
 # SmartClass: a teaching tool for the classroom (Intro2SE Ex2)
 
-**Team:** Maor Kron (---------), Noam Yaakov Ohayon (---------) · Ariel University · Introduction to Software Engineering (OOP, OOD) · Ex2 "Vibe Coding & Deep Designing"
+**Team:** Maor Kron, Noam Yaakov Ohayon · Ariel University · Introduction to Software Engineering (OOP, OOD) · Ex2 "Vibe Coding & Deep Designing"
 
 **Live site (demo mode):** https://minion-dog.github.io/I2CS_Ex2-smart-class-demo/ · **Repository:** https://github.com/minion-dog/I2CS_Ex2-smart-class-demo
 

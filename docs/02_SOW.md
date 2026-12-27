@@ -1,7 +1,7 @@
 # Statement of Work (SoW): SmartClass
 
 **Course:** Introduction to Software Engineering (OOP, OOD), Ariel University · **Assignment:** Ex2, "Vibe Coding & Deep Designing: Web-based Teaching Tool"
-**Team:** Maor Kron (---------), Noam Yaakov Ohayon (---------) · **Deadline:** 25 November 2026 (demo in class)
+**Team:** Maor Kron, Noam Yaakov Ohayon · **Deadline:** 25 November 2026 (demo in class)
 
 ## 1. Background
 
